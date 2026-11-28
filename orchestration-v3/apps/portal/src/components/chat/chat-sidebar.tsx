@@ -11,6 +11,7 @@ import {
   Mic,
   PanelLeft,
   Plus,
+  Puzzle,
   Search,
   Settings,
   Sparkles,
@@ -47,6 +48,7 @@ const NAV = [
   { href: '/projects', label: '프로젝트', icon: FolderKanban },
   { href: '/chat', label: '채팅', icon: MessageSquare },
   { href: '/meeting-minutes', label: '회의록', icon: Mic },
+  { href: '/plugins', label: '플러그인', icon: Puzzle },
 ];
 
 export function ChatSidebar({
