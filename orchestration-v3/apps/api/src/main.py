@@ -25,6 +25,7 @@ from src.domains.connector.api import router as connector_router
 from src.domains.gpts.api import router as gpts_router
 from src.domains.llm_resource.api import router as llm_resource_router
 from src.domains.meeting.api import router as meeting_router
+from src.domains.plugin.api import router as plugin_router
 from src.domains.project.api import router as project_router
 from src.domains.rag.api import router as rag_router
 from src.domains.skill.api import router as skill_router
@@ -134,6 +135,9 @@ app.include_router(skill_router, prefix="/api/v1/skills", tags=["skills"])
 
 # connector: 챗 도구를 사내 MCP 서버로 확장 — CRUD·도구 미리보기 (ADR-0022)
 app.include_router(connector_router, prefix="/api/v1/connectors", tags=["connectors"])
+
+# plugin: 설치형 능력 번들 + 카테고리 마켓플레이스 — 저작(admin)·설치(portal) (ADR-0030)
+app.include_router(plugin_router, prefix="/api/v1/plugins", tags=["plugins"])
 
 # rag: 지식베이스 그룹·키·문서 + 검색 (ADR-0012)
 app.include_router(rag_router, prefix="/api/v1/rag", tags=["rag"])

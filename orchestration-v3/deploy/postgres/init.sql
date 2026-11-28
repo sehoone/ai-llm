@@ -541,3 +541,73 @@ CREATE TABLE IF NOT EXISTS llmonl.revoked_token (
     revoked_at TIMESTAMP   NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_revoked_token_expires ON llmonl.revoked_token (expires_at);
+
+-- ─────────────────────────────────────────────────────────────
+-- plugin 도메인 (ADR-0030): 설치형 능력 번들 + 카테고리 마켓플레이스.
+-- 플러그인은 원시(connector·skill·rag·tool_policy)를 참조·합성만 한다(재구현 없음, engine 무변경).
+-- 저작·발행은 admin(require_admin), 설치·활성은 portal 사용자. FK 없음(도메인 관례 — 앱이 연쇄 정리).
+-- ─────────────────────────────────────────────────────────────
+
+-- 관리형 분류 — 마켓플레이스 섹션 그룹핑(claude.ai/plugins 패리티).
+CREATE TABLE IF NOT EXISTS llmonl.plugin_category (
+    id          TEXT      PRIMARY KEY,                  -- uuid
+    slug        TEXT      NOT NULL,
+    name        TEXT      NOT NULL,
+    description TEXT,
+    icon        TEXT      NOT NULL DEFAULT 'puzzle',
+    sort_order  INT       NOT NULL DEFAULT 0,           -- 섹션 노출 순서
+    created_at  TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_category_slug ON llmonl.plugin_category (slug);
+
+-- 카탈로그 엔트리(admin 저작). draft → published → deprecated.
+CREATE TABLE IF NOT EXISTS llmonl.plugin (
+    id          TEXT      PRIMARY KEY,                  -- uuid
+    category_id TEXT,                                   -- → plugin_category.id (nullable, FK 없음)
+    name        TEXT      NOT NULL,
+    description TEXT,
+    icon        TEXT      NOT NULL DEFAULT 'puzzle',
+    color       TEXT      NOT NULL DEFAULT '#6366f1',
+    version     TEXT      NOT NULL DEFAULT '0.1.0',
+    status      TEXT      NOT NULL DEFAULT 'draft',     -- draft | published | deprecated
+    visibility  TEXT      NOT NULL DEFAULT 'all',       -- all | role:<name>
+    sort_order  INT       NOT NULL DEFAULT 0,
+    author_id   BIGINT,                                 -- 저작 관리자
+    created_at  TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_category_id ON llmonl.plugin (category_id);
+CREATE INDEX IF NOT EXISTS idx_plugin_status ON llmonl.plugin (status);
+
+-- 번들 구성 — 플러그인이 참조하는 원시(connector/skill/rag/tool_policy).
+CREATE TABLE IF NOT EXISTS llmonl.plugin_item (
+    id        TEXT  PRIMARY KEY,                        -- uuid
+    plugin_id TEXT  NOT NULL,
+    item_type TEXT  NOT NULL,                           -- connector | skill | rag | tool_policy
+    ref_id    TEXT,                                     -- 참조 원시 id(tool_policy면 NULL)
+    config    JSONB NOT NULL DEFAULT '{}',              -- tool_policy 등 부가 설정
+    sort      INT   NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_item_plugin ON llmonl.plugin_item (plugin_id);
+
+-- 사용자 설치(다대다). enabled 토글.
+CREATE TABLE IF NOT EXISTS llmonl.plugin_installation (
+    id           TEXT      PRIMARY KEY,                 -- uuid
+    plugin_id    TEXT      NOT NULL,
+    user_id      BIGINT    NOT NULL,
+    enabled      BOOLEAN   NOT NULL DEFAULT true,
+    installed_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMP,
+    UNIQUE (plugin_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_installation_user ON llmonl.plugin_installation (user_id);
+
+-- 카탈로그 스코프 마커 (ADR-0030 §3): 기존 능력 테이블에 nullable plugin_id를 더해 행 복제 없이
+-- "카탈로그 스코프 원시"를 표시한다. NULL = 현행 사용자 소유(동작 불변), 설정됨 = 플러그인 소유.
+ALTER TABLE llmonl.connector        ADD COLUMN IF NOT EXISTS plugin_id TEXT;
+ALTER TABLE llmonl.skill            ADD COLUMN IF NOT EXISTS plugin_id TEXT;
+ALTER TABLE llmonl.rag_group_config ADD COLUMN IF NOT EXISTS plugin_id TEXT;
+CREATE INDEX IF NOT EXISTS idx_connector_plugin_id ON llmonl.connector (plugin_id);
+CREATE INDEX IF NOT EXISTS idx_skill_plugin_id ON llmonl.skill (plugin_id);
+CREATE INDEX IF NOT EXISTS idx_rag_group_plugin_id ON llmonl.rag_group_config (plugin_id);
