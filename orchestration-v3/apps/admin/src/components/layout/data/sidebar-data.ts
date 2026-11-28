@@ -11,6 +11,7 @@ import {
   Users,
   Key,
   Shapes,
+  Puzzle,
   // GalleryVerticalEnd,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
@@ -77,6 +78,11 @@ export const sidebarData: SidebarData = {
           title: 'Workflows',
           url: '/workflows',
           icon: Zap,
+        },
+        {
+          title: 'Plugins',
+          url: '/plugins',
+          icon: Puzzle,
         },
         // {
         //   title: 'AI Voice Evaluation',
