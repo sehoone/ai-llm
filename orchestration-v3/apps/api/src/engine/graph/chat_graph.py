@@ -92,15 +92,25 @@ def build_chat_graph(
     def route(state: ChatState) -> str:
         return "gate" if _tool_calls(state["messages"][-1]) else END
 
+    def _resolve_registry(config: RunnableConfig) -> ToolRegistry:
+        """요청별 레지스트리(커넥터·플러그인 포함)를 config에서 해석. 없으면 closure 기본(ADR-0005 주입)."""
+        return (config or {}).get("configurable", {}).get("tool_registry") or registry
+
+    def _resolve_policy(reg: ToolRegistry) -> ApprovalPolicy:
+        """요청별 레지스트리면 그 위에 정책을 구성, 기본 레지스트리면 closure 정책 재사용."""
+        return policy if reg is registry else ApprovalPolicy(reg)
+
     def approval_gate(state: ChatState, config: RunnableConfig) -> dict[str, Any]:
         ai = state["messages"][-1]
         ctx = _policy_ctx(config)
+        reg = _resolve_registry(config)
+        pol = _resolve_policy(reg)
         calls = _tool_calls(ai)
 
         # 되묻기(INTERRUPT 도구) 우선 (ADR-0025 §3): ask_user가 있으면 이번 턴은 되묻기만 처리하고
         # 외부 도구 호출은 보류(거부)한다 — 사용자 답변 후 모델이 재계획한다.
         clarify_tc = next(
-            (tc for tc in calls if _is_interrupt_tool(registry, tc["name"])), None
+            (tc for tc in calls if _is_interrupt_tool(reg, tc["name"])), None
         )
         if clarify_tc is not None:
             req = {
@@ -126,7 +136,7 @@ def build_chat_graph(
         confirm_requests: list[dict[str, Any]] = []
 
         for tc in calls:
-            result = policy.evaluate(ToolCall(id=tc["id"], name=tc["name"], args=tc["args"]), ctx)
+            result = pol.evaluate(ToolCall(id=tc["id"], name=tc["name"], args=tc["args"]), ctx)
             if result.decision is Decision.ALLOW:
                 decisions[tc["id"]] = {"approved": True, "args": tc["args"]}
             elif result.decision is Decision.BLOCK:
@@ -160,13 +170,14 @@ def build_chat_graph(
 
         return {"decisions": decisions}
 
-    async def tools(state: ChatState) -> dict[str, Any]:
+    async def tools(state: ChatState, config: RunnableConfig) -> dict[str, Any]:
         ai = state["messages"][-1]
         decisions = state.get("decisions", {})
+        reg = _resolve_registry(config)
         out: list[BaseMessage] = []
         for tc in _tool_calls(ai):
             d = decisions.get(tc["id"], {"approved": False, "reason": "미결정"})
-            spec = registry.get(tc["name"])
+            spec = reg.get(tc["name"])
             # 되묻기(INTERRUPT): 핸들러를 실행하지 않고 사용자 답변을 도구 결과로 주입 (ADR-0025 §3).
             if spec is not None and spec.kind is ToolKind.INTERRUPT:
                 out.append(

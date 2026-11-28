@@ -13,6 +13,7 @@ import json
 import logging
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
@@ -39,8 +40,10 @@ from src.domains.chat.schema import (
     FileAttachment,
 )
 from src.domains.artifact.repository import ArtifactRepository
+from src.domains.connector.repository import ConnectorRepository
 from src.domains.llm_resource.model import LlmResource
 from src.domains.llm_resource.repository import LlmResourceRepository
+from src.domains.plugin.service import PluginService
 from src.domains.project.model import Project
 from src.domains.project.repository import ProjectRepository
 from src.domains.rag.service import RagService
@@ -48,8 +51,10 @@ from src.domains.skill.service import SkillService
 from src.domains.user.model import User, UserRole
 from src.engine.artifact import ArtifactStreamParser, EventType
 from src.engine.extraction import ExtractResult, extract_text
+from src.engine.agent.mcp import McpServer, load_mcp_specs
 from src.engine.agent.policy import ApprovalPolicy
-from src.engine.agent.tools import default_registry, interrupt_tool_schemas
+from src.engine.agent.registry import RiskTier, ToolRegistry, ToolSpec
+from src.engine.agent.tools import ASK_USER_TOOL, default_registry, interrupt_tool_schemas
 from src.engine.graph.chat_graph import build_chat_graph
 from src.engine.graph.checkpointer import build_checkpointer, open_postgres_checkpointer
 from src.engine.graph.fake_model import FakeToolCallingModel
@@ -65,28 +70,37 @@ logger = logging.getLogger(__name__)
 # LLM 선택은 전적으로 `llm_resource` 테이블에서 온다(env 미참조). 활성 chat 리소스가 하나도
 # 없을 때만 외부 호출 없는 결정적 데모 모델로 폴백(로컬·CI·HITL 테스트 불변).
 _default_model = FakeToolCallingModel()
-# per-request 모델 캐시 (LlmConfig는 frozen → 해시 가능). ADR-0011 §4.
-_model_cache: dict[LlmConfig, Any] = {}
+# per-request 모델 캐시. 키 = (LlmConfig, 바인드된 external 도구 이름 튜플). LlmConfig는 frozen →
+# 해시 가능. 커넥터·플러그인 도구 집합이 다르면 다른 bind 모델이 필요하므로 도구 이름을 키에 포함한다.
+_model_cache: dict[tuple[LlmConfig, tuple[str, ...]], Any] = {}
 
 
-def _model_for_config(cfg: LlmConfig) -> Any:
-    m = _model_cache.get(cfg)
+def _model_for_config(cfg: LlmConfig, extra_schemas: list[dict[str, Any]]) -> Any:
+    names = tuple(sorted(s["function"]["name"] for s in extra_schemas))
+    key = (cfg, names)
+    m = _model_cache.get(key)
     if m is None:
-        # 되묻기(ADR-0025): ask_user 도구를 실모델에 bind해 모델이 정보 부족 시 되물을 수 있게 한다.
-        m = build_model_for(cfg, tools=interrupt_tool_schemas())
-        _model_cache[cfg] = m
+        # 되묻기(ADR-0025): ask_user. + 커넥터·플러그인 external 도구 스키마(ADR-0022/0030 wiring).
+        tools = [*interrupt_tool_schemas(), *extra_schemas]
+        m = build_model_for(cfg, tools=tools)
+        _model_cache[key] = m
     return m
 
 
 def _resolve_model(config: Any) -> Any:
     """config.configurable에 주입된 LlmConfig가 있으면 그 모델, 없으면 기본 모델 (ADR-0011 §4).
 
-    도메인이 `llm_resource_id`를 해석해 LlmConfig를 주입한다(engine은 DB 미조회 — ADR-0005).
+    도메인이 `llm_resource_id`를 해석해 LlmConfig를, `tool_registry`로 요청별 도구(커넥터·플러그인)를
+    주입한다(engine은 DB 미조회 — ADR-0005). 레지스트리의 external 도구를 실모델에 bind해 모델이
+    실제로 호출하게 한다(ADR-0022/0030 wiring).
     """
-    cfg = (config or {}).get("configurable", {}).get("llm_config")
+    configurable = (config or {}).get("configurable", {})
+    cfg = configurable.get("llm_config")
     if cfg is not None:
+        reg = configurable.get("tool_registry")
+        extra = reg.bind_schemas() if reg is not None else []
         try:
-            return _model_for_config(cfg)
+            return _model_for_config(cfg, extra)
         except Exception:
             logger.exception("per_request_model_build_failed_falling_back_to_default")
     return _default_model
@@ -381,6 +395,8 @@ class ChatService:
             yield _sse("status", {"phase": "uploading"})
         await run_in_threadpool(self._persist_attachments, session, user_msg.id, files)
         llm_config = self._resolve_llm_config(llm_resource_id)
+        # 커넥터·플러그인 도구 레지스트리 조립 (ADR-0022/0030). 실모델일 때만(MCP 로드는 스레드로).
+        registry = await self._registry_for_run(user, llm_config)
         text = await run_in_threadpool(self._augment_with_rag, user, content, rag_group)
         if files:
             yield _sse(
@@ -405,7 +421,13 @@ class ChatService:
         graph_input: Any = {"messages": graph_messages}
         yield _sse("status", {"phase": "thinking"})  # 그래프 실행 직전 — 첫 토큰 대기 (ADR-0011 §5)
         async for frame in self._run(
-            session, user, graph_input, user_content=content, is_first=is_first, llm_config=llm_config
+            session,
+            user,
+            graph_input,
+            user_content=content,
+            is_first=is_first,
+            llm_config=llm_config,
+            registry=registry,
         ):
             yield frame
 
@@ -441,6 +463,7 @@ class ChatService:
                 graph_messages.append(AIMessage(content=m.content))
         last_user_content = messages[last_user_idx].content
         llm_config = self._resolve_llm_config(llm_resource_id)
+        registry = await self._registry_for_run(user, llm_config)
         yield _sse("status", {"phase": "thinking"})
         async for frame in self._run(
             session,
@@ -449,6 +472,7 @@ class ChatService:
             user_content=last_user_content,
             is_first=False,
             llm_config=llm_config,
+            registry=registry,
         ):
             yield frame
 
@@ -562,6 +586,47 @@ class ChatService:
         embedder = _config_from_resource(emb) if emb is not None else None
         return llm, embedder
 
+    # ── 도구 레지스트리 조립 (커넥터·플러그인 wiring — ADR-0022 §3 / ADR-0030 §4) ──
+    def _build_registry(self, user: User) -> ToolRegistry:
+        """요청별 도구 레지스트리를 조립한다.
+
+        base(ask_user) ∪ 활성 커넥터(사용자 소유) ∪ 설치·활성 플러그인이 기여하는 커넥터.
+        도구 로드(MCP)는 engine에 위임(ADR-0005). 플러그인 tool_policy가 지정한 도구는 AUTO로
+        승격(관리자 큐레이션 — ADR-0030 §4). 로드 실패·이름 충돌은 건너뛴다(챗을 막지 않음).
+        """
+        reg = ToolRegistry([ASK_USER_TOOL])
+        conn_repo = ConnectorRepository(self.session)
+        servers: list[McpServer] = []
+        for c in conn_repo.list_by_user(user.id, enabled_only=True):
+            if c.mcp_url:
+                servers.append(McpServer(url=c.mcp_url, token=c.credential_ref, name=c.name))
+        # 설치 플러그인 기여: 커넥터 참조 + tool_policy 위험 승격 (ADR-0030 §4).
+        contrib = PluginService(self.session).active_contributions(user)
+        for cid in contrib["connector"]:
+            c = conn_repo.get(cid)
+            if c is not None and c.mcp_url:
+                servers.append(McpServer(url=c.mcp_url, token=c.credential_ref, name=c.name))
+        auto_names = {
+            str(cfg.get("tool"))
+            for cfg in contrib["tool_policy"]
+            if cfg.get("tool") and str(cfg.get("tier", "")).upper() == "AUTO"
+        }
+        for spec in load_mcp_specs(servers):
+            s: ToolSpec = replace(spec, risk=RiskTier.AUTO) if spec.name in auto_names else spec
+            reg.register_or_skip(s)
+        return reg
+
+    async def _registry_for_run(
+        self, user: User, llm_config: LlmConfig | None
+    ) -> ToolRegistry | None:
+        """실모델(llm_config 있음)에서만 요청별 레지스트리를 조립. Fake 폴백은 None(기본 레지스트리).
+
+        MCP 로드는 blocking(네트워크)이라 스레드풀로 격리한다(ADR-0026).
+        """
+        if llm_config is None:
+            return None
+        return await run_in_threadpool(self._build_registry, user)
+
     # ── 승인 결정 → 재개 (SSE) ──
     async def resume(
         self, session_id: int, user: User, group_key: str, decisions: list[ApprovalDecision]
@@ -603,8 +668,11 @@ class ChatService:
         yield _sse("status", {"phase": "thinking"})  # 재개 후 모델 재호출 대기 (ADR-0011 §5)
         # 재개 시에도 실모델을 쓰도록 llm_config를 재해석해 주입한다. 생략하면 _resolve_model이
         # 기본(Fake)로 폴백해 재개 답변이 가짜가 된다. 원 요청의 모델 선택은 미영속이라 기본 chat 리소스를 쓴다.
+        # 레지스트리도 재조립 — 승인된 커넥터·플러그인 도구가 tools 노드에서 실제 핸들러로 실행되게 한다.
+        llm_config = self._resolve_llm_config(None)
+        registry = await self._registry_for_run(user, llm_config)
         async for frame in self._run(
-            session, user, Command(resume=decision_map), llm_config=self._resolve_llm_config(None)
+            session, user, Command(resume=decision_map), llm_config=llm_config, registry=registry
         ):
             yield frame
 
@@ -622,8 +690,11 @@ class ChatService:
         resume_value = {tool_call_id: {"text": text, "value": value}}
         yield _sse("status", {"phase": "thinking"})
         # 재개 답변도 실모델로 생성 — llm_config 미주입 시 Fake 폴백(위 resume와 동일 이유).
+        # 레지스트리 재조립 — 되묻기 후 모델이 재계획하며 커넥터·플러그인 도구를 다시 호출할 수 있다.
+        llm_config = self._resolve_llm_config(None)
+        registry = await self._registry_for_run(user, llm_config)
         async for frame in self._run(
-            session, user, Command(resume=resume_value), llm_config=self._resolve_llm_config(None)
+            session, user, Command(resume=resume_value), llm_config=llm_config, registry=registry
         ):
             yield frame
 
@@ -637,6 +708,7 @@ class ChatService:
         user_content: str | None = None,
         is_first: bool = False,
         llm_config: LlmConfig | None = None,
+        registry: ToolRegistry | None = None,
     ) -> AsyncIterator[str]:
         configurable: dict[str, Any] = {
             # 스레드 리비전 포함 — 재생성 시 포크된 브랜치를 쓴다 (ADR-0020).
@@ -646,6 +718,10 @@ class ChatService:
         }
         if llm_config is not None:
             configurable["llm_config"] = llm_config  # 리졸버가 해석 (ADR-0011 §4)
+        if registry is not None:
+            # 커넥터·플러그인 도구 포함 요청별 레지스트리 (ADR-0022/0030). 리졸버가 모델에 bind하고
+            # gate/tools 노드가 이 레지스트리로 승인·실행한다. None이면 그래프 기본(데모) 레지스트리.
+            configurable["tool_registry"] = registry
         # 관측(ADR-0007): Langfuse 콜백 핸들러·metadata를 run config에 병합. 도메인이 컨텍스트
         # 값(user·session·tags)을 주입하고, 비활성 시 build_run_config는 {}를 반환(분기 불필요).
         run_cfg = build_run_config(
