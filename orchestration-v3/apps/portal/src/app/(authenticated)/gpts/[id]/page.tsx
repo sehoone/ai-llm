@@ -2,76 +2,34 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
 import { ArrowLeft, ArrowUp, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Markdown } from '@/components/markdown';
-import { gptsApi, streamGptChat, type CustomGpt, type GptMessage } from '@/api/gpts';
+import { useGptChat } from '@/hooks/use-gpt-chat';
 
 export default function GptChatPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = React.use(params);
   const router = useRouter();
-  const [gpt, setGpt] = React.useState<CustomGpt | null>(null);
-  const [sessionId, setSessionId] = React.useState<string | null>(null);
-  const [messages, setMessages] = React.useState<GptMessage[]>([]);
+  const { gpt, messages, sending, send, stop } = useGptChat(id);
   const [input, setInput] = React.useState('');
-  const [sending, setSending] = React.useState(false);
-  const abortRef = React.useRef<AbortController | null>(null);
   const scrollRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    (async () => {
-      try {
-        const [g, s] = await Promise.all([gptsApi.get(id), gptsApi.createSession(id)]);
-        setGpt(g);
-        setSessionId(s.session_id);
-      } catch {
-        toast.error('GPT를 불러오지 못했습니다.');
-      }
-    })();
-  }, [id]);
 
   React.useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages]);
 
-  async function send() {
+  function submit() {
     const text = input.trim();
-    if (!text || sending || !sessionId) return;
+    if (!text || sending) return;
     setInput('');
-    setSending(true);
-    const next: GptMessage[] = [...messages, { role: 'user', content: text }];
-    setMessages([...next, { role: 'assistant', content: '' }]);
-    const controller = new AbortController();
-    abortRef.current = controller;
-    await streamGptChat(
-      id,
-      { session_id: sessionId, messages: next },
-      {
-        onContent: (t) =>
-          setMessages((prev) => {
-            const n = [...prev];
-            n[n.length - 1] = { ...n[n.length - 1], content: n[n.length - 1].content + t };
-            return n;
-          }),
-        onError: (d) => toast.error(d),
-      },
-      controller.signal
-    );
-    setSending(false);
-    abortRef.current = null;
-  }
-
-  function stop() {
-    abortRef.current?.abort();
-    setSending(false);
+    void send(text);
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      send();
+      submit();
     }
   }
 
@@ -133,7 +91,7 @@ export default function GptChatPage({ params }: { params: Promise<{ id: string }
           <Button
             size="icon"
             className="size-9 shrink-0 rounded-full"
-            onClick={sending ? stop : send}
+            onClick={sending ? stop : submit}
             disabled={!sending && !input.trim()}
             aria-label={sending ? '중단' : '전송'}
           >

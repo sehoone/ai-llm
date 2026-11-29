@@ -1,6 +1,5 @@
 import api from './axios';
-import { readSSE } from '@/lib/sse';
-import { useAuthStore } from '@/stores/auth-store';
+import { postStream } from '@/lib/sse';
 
 // 커스텀 GPT 도메인 — 사용자 정의 GPT. 채팅은 단순 Q/A(도구·HITL 없음), V2 SSE `data:{content,done}`.
 const BASE = 'v1/gpts';
@@ -53,30 +52,17 @@ export interface GptStreamCallbacks {
   onDone?: () => void;
 }
 
-/** GPT 채팅 스트리밍(SSE V2: `data:{content,done,type?,title?}`). */
+/** GPT 채팅 스트리밍(SSE V2: `data:{content,done,type?,title?}`). 전송은 공용 postStream. */
 export async function streamGptChat(
   gptId: string,
   body: { session_id: string; messages: GptMessage[]; llm_resource_id?: number },
   cb: GptStreamCallbacks,
   signal?: AbortSignal
 ): Promise<void> {
-  const token = useAuthStore.getState().auth.accessToken;
-  const base = process.env.NEXT_PUBLIC_API_URL || '';
-  try {
-    const res = await fetch(`${base}/api/${BASE}/${gptId}/chat/stream`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(body),
-      signal,
-    });
-    if (!res.ok || !res.body) {
-      cb.onError?.('메시지 전송에 실패했습니다.');
-      return;
-    }
-    await readSSE(res, (_event, data) => {
+  await postStream(
+    `${BASE}/${gptId}/chat/stream`,
+    body,
+    (_event, data) => {
       const d = (data ?? {}) as Record<string, unknown>;
       if (d.type === 'title') {
         cb.onTitle?.(String(d.title ?? ''));
@@ -84,9 +70,12 @@ export async function streamGptChat(
       }
       if (d.content) cb.onContent(String(d.content));
       if (d.done) cb.onDone?.();
-    });
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return;
-    cb.onError?.('네트워크 오류가 발생했습니다.');
-  }
+    },
+    {
+      signal,
+      onUnauthorized: () => cb.onError?.('인증이 만료되었습니다. 다시 로그인하세요.'),
+      onHttpError: () => cb.onError?.('메시지 전송에 실패했습니다.'),
+      onNetworkError: () => cb.onError?.('네트워크 오류가 발생했습니다.'),
+    }
+  );
 }
