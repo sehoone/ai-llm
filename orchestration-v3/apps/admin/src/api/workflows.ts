@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createSSEProgressHandler } from '@/lib/sse-stream'
 import api from './axios'
+import { postStream } from '@/lib/sse'
+import { keysToCamel, keysToSnake } from '@/lib/case'
+import type { Camel, Schemas } from '@/types/contracts'
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+// ── Graph definition (camel; node.data는 자유형 opaque) ─────────────────────────
 
 export interface WorkflowNode {
   id: string
@@ -24,242 +26,132 @@ export interface WorkflowDefinition {
   edges: WorkflowEdge[]
 }
 
-export interface Workflow {
-  id: string
-  user_id: number
-  name: string
-  description: string
-  definition: WorkflowDefinition
-  is_published: boolean
-  webhook_token: string | null
-  created_at: string
-  updated_at: string
-}
+// ── REST 응답 — 생성 스키마 파생 + axios 경계 camelCase 변환(ADR-0003) ──────────
 
-export interface WorkflowListItem {
-  id: string
-  user_id: number
-  name: string
-  description: string
-  is_published: boolean
-  created_at: string
-  updated_at: string
-}
-
-export interface NodeExecution {
-  id: string
-  execution_id: string
-  node_id: string
-  node_type: string
-  status: ExecutionStatus
-  input_data: Record<string, any>
-  output_data: Record<string, any> | null
-  error: string | null
-  created_at: string
-  completed_at: string | null
-}
-
-export interface WorkflowExecution {
-  id: string
-  workflow_id: string
-  user_id: number
-  status: ExecutionStatus
-  input_data: Record<string, any>
-  output_data: Record<string, any> | null
-  error: string | null
-  created_at: string
-  completed_at: string | null
-  node_executions: NodeExecution[]
-}
-
-export interface ExecutionListItem {
-  id: string
-  workflow_id: string
-  status: ExecutionStatus
-  created_at: string
-  completed_at: string | null
-}
+export type Workflow = Camel<Schemas['WorkflowResponse']>
+export type WorkflowListItem = Camel<Schemas['WorkflowListItem']>
+export type NodeExecution = Camel<Schemas['NodeExecutionResponse']>
+export type WorkflowExecution = Camel<Schemas['WorkflowExecutionResponse']>
+export type ExecutionListItem = Camel<Schemas['ExecutionListItem']>
+export type WorkflowSchedule = Camel<Schemas['WorkflowScheduleResponse']>
+export type NodeType = Camel<Schemas['NodeTypeResponse']>
+export type WorkflowEndpoint = Camel<Schemas['WorkflowEndpointResponse']>
 
 export type ExecutionStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped'
 
-export interface WorkflowSchedule {
-  id: string
-  workflow_id: string
-  label: string
-  cron_expr: string
-  input_data: Record<string, any>
-  is_active: boolean
-  created_at: string
-  next_run_at: string | null
-}
-
-export interface NodeType {
-  type: string
-  input_schema: Record<string, any>
-  output_schema: Record<string, any>
-}
-
-export interface WorkflowEndpoint {
-  id: string
-  workflow_id: string
-  user_id: number
-  path: string
-  method: string
-  is_active: boolean
-  description: string
-  created_at: string
-  updated_at: string
-}
-
-// ── SSE Event Types ───────────────────────────────────────────────────────────
-
+// ── SSE Event Types (camel; runStream 핸들러에서 keysToCamel 변환) ──────────────
+// 실행 스트림은 axios onDownloadProgress로 받아(응답 인터셉터 밖) 핸들러에서 직접 camel 변환한다.
+// inputData/outputData 값은 자유형 dict라 opaque 보존.
 export type SSEEvent =
-  | { type: 'node_start'; node_id: string; node_type: string; input_data: Record<string, any> }
-  | { type: 'node_complete'; node_id: string; node_type: string; output_data: Record<string, any> }
-  | { type: 'node_failed'; node_id: string; node_type: string; error: string }
-  | { type: 'node_skipped'; node_id: string }
-  | { type: 'execution_complete'; execution_id: string; output_data: Record<string, any> }
-  | { type: 'execution_failed'; execution_id: string; error: string }
+  | { type: 'node_start'; nodeId: string; nodeType: string; inputData: Record<string, any> }
+  | { type: 'node_complete'; nodeId: string; nodeType: string; outputData: Record<string, any> }
+  | { type: 'node_failed'; nodeId: string; nodeType: string; error: string }
+  | { type: 'node_skipped'; nodeId: string }
+  | { type: 'execution_complete'; executionId: string; outputData: Record<string, any> }
+  | { type: 'execution_failed'; executionId: string; error: string }
 
-// ── API Service ───────────────────────────────────────────────────────────────
+// ── API Service — 요청 바디는 camel(인터셉터가 snake화, inputData는 opaque 보존) ──
 
 export const workflowApi = {
-  // Workflow CRUD
-  list: async (limit = 50, offset = 0): Promise<WorkflowListItem[]> => {
-    const res = await api.get('v1/workflows', { params: { limit, offset } })
-    return res.data
-  },
+  list: async (limit = 50, offset = 0): Promise<WorkflowListItem[]> =>
+    (await api.get('v1/workflows', { params: { limit, offset } })).data,
 
-  get: async (id: string): Promise<Workflow> => {
-    const res = await api.get(`v1/workflows/${id}`)
-    return res.data
-  },
+  get: async (id: string): Promise<Workflow> => (await api.get(`v1/workflows/${id}`)).data,
 
-  create: async (data: { name: string; description?: string; definition?: WorkflowDefinition }): Promise<Workflow> => {
-    const res = await api.post('v1/workflows', data)
-    return res.data
-  },
+  create: async (data: { name: string; description?: string; definition?: WorkflowDefinition }): Promise<Workflow> =>
+    (await api.post('v1/workflows', data)).data,
 
   update: async (
     id: string,
-    data: { name?: string; description?: string; definition?: WorkflowDefinition; is_published?: boolean }
-  ): Promise<Workflow> => {
-    const res = await api.put(`v1/workflows/${id}`, data)
-    return res.data
-  },
+    data: { name?: string; description?: string; definition?: WorkflowDefinition; isPublished?: boolean }
+  ): Promise<Workflow> => (await api.put(`v1/workflows/${id}`, data)).data,
 
   delete: async (id: string): Promise<void> => {
     await api.delete(`v1/workflows/${id}`)
   },
 
-  togglePublish: async (id: string): Promise<Workflow> => {
-    const res = await api.patch(`v1/workflows/${id}/publish`)
-    return res.data
-  },
+  togglePublish: async (id: string): Promise<Workflow> =>
+    (await api.patch(`v1/workflows/${id}/publish`)).data,
 
-  // Node types palette
-  getNodeTypes: async (): Promise<NodeType[]> => {
-    const res = await api.get('v1/workflows/node-types')
-    return res.data
-  },
+  getNodeTypes: async (): Promise<NodeType[]> => (await api.get('v1/workflows/node-types')).data,
 
-  // Executions
-  run: async (workflowId: string, inputData: Record<string, any>): Promise<WorkflowExecution> => {
-    const res = await api.post(`v1/workflows/${workflowId}/executions`, { input_data: inputData })
-    return res.data
-  },
+  run: async (workflowId: string, inputData: Record<string, any>): Promise<WorkflowExecution> =>
+    (await api.post(`v1/workflows/${workflowId}/executions`, { inputData })).data,
 
-  listExecutions: async (workflowId: string): Promise<ExecutionListItem[]> => {
-    const res = await api.get(`v1/workflows/${workflowId}/executions`)
-    return res.data
-  },
+  listExecutions: async (workflowId: string): Promise<ExecutionListItem[]> =>
+    (await api.get(`v1/workflows/${workflowId}/executions`)).data,
 
-  getExecution: async (executionId: string): Promise<WorkflowExecution> => {
-    const res = await api.get(`v1/workflows/executions/${executionId}`)
-    return res.data
-  },
+  getExecution: async (executionId: string): Promise<WorkflowExecution> =>
+    (await api.get(`v1/workflows/executions/${executionId}`)).data,
 
-  // Webhook management
-  manageWebhook: async (workflowId: string, action: 'generate' | 'revoke'): Promise<{ webhook_token: string | null }> => {
-    const res = await api.patch(`v1/workflows/${workflowId}/webhook`, null, { params: { action } })
-    return res.data
-  },
+  manageWebhook: async (workflowId: string, action: 'generate' | 'revoke'): Promise<{ webhookToken: string | null }> =>
+    (await api.patch(`v1/workflows/${workflowId}/webhook`, null, { params: { action } })).data,
 
-  // Schedule CRUD
-  listSchedules: async (workflowId: string): Promise<WorkflowSchedule[]> => {
-    const res = await api.get(`v1/workflows/${workflowId}/schedules`)
-    return res.data
-  },
+  listSchedules: async (workflowId: string): Promise<WorkflowSchedule[]> =>
+    (await api.get(`v1/workflows/${workflowId}/schedules`)).data,
 
   createSchedule: async (
     workflowId: string,
-    data: { label?: string; cron_expr: string; input_data?: Record<string, any> }
-  ): Promise<WorkflowSchedule> => {
-    const res = await api.post(`v1/workflows/${workflowId}/schedules`, data)
-    return res.data
-  },
+    data: { label?: string; cronExpr: string; inputData?: Record<string, any> }
+  ): Promise<WorkflowSchedule> => (await api.post(`v1/workflows/${workflowId}/schedules`, data)).data,
 
   updateSchedule: async (
     workflowId: string,
     scheduleId: string,
-    data: Partial<{ label: string; cron_expr: string; input_data: Record<string, any>; is_active: boolean }>
-  ): Promise<WorkflowSchedule> => {
-    const res = await api.patch(`v1/workflows/${workflowId}/schedules/${scheduleId}`, data)
-    return res.data
-  },
+    data: Partial<{ label: string; cronExpr: string; inputData: Record<string, any>; isActive: boolean }>
+  ): Promise<WorkflowSchedule> =>
+    (await api.patch(`v1/workflows/${workflowId}/schedules/${scheduleId}`, data)).data,
 
   deleteSchedule: async (workflowId: string, scheduleId: string): Promise<void> => {
     await api.delete(`v1/workflows/${workflowId}/schedules/${scheduleId}`)
   },
 
-  // Dynamic API endpoint CRUD
-  listEndpoints: async (workflowId: string): Promise<WorkflowEndpoint[]> => {
-    const res = await api.get(`v1/workflows/${workflowId}/endpoints`)
-    return res.data
-  },
+  listEndpoints: async (workflowId: string): Promise<WorkflowEndpoint[]> =>
+    (await api.get(`v1/workflows/${workflowId}/endpoints`)).data,
 
   createEndpoint: async (
     workflowId: string,
-    data: { path: string; method: string; description?: string; is_active?: boolean }
-  ): Promise<WorkflowEndpoint> => {
-    const res = await api.post(`v1/workflows/${workflowId}/endpoints`, data)
-    return res.data
-  },
+    data: { path: string; method: string; description?: string; isActive?: boolean }
+  ): Promise<WorkflowEndpoint> => (await api.post(`v1/workflows/${workflowId}/endpoints`, data)).data,
 
   updateEndpoint: async (
     workflowId: string,
     endpointId: string,
-    data: Partial<{ path: string; method: string; description: string; is_active: boolean }>
-  ): Promise<WorkflowEndpoint> => {
-    const res = await api.put(`v1/workflows/${workflowId}/endpoints/${endpointId}`, data)
-    return res.data
-  },
+    data: Partial<{ path: string; method: string; description: string; isActive: boolean }>
+  ): Promise<WorkflowEndpoint> =>
+    (await api.put(`v1/workflows/${workflowId}/endpoints/${endpointId}`, data)).data,
 
   deleteEndpoint: async (workflowId: string, endpointId: string): Promise<void> => {
     await api.delete(`v1/workflows/${workflowId}/endpoints/${endpointId}`)
   },
 
-  // SSE streaming execution
-  runStream: async (
+  // SSE 실행 스트림 — 전송은 공용 postStream(fetch, ADR-0011). SSEEvent는 여기서 camel 변환.
+  runStream: (
     workflowId: string,
     inputData: Record<string, any>,
     onEvent: (event: SSEEvent) => void,
     onDone: () => void,
     onError: (err: string) => void
-  ): Promise<() => void> => {
+  ): (() => void) => {
     const controller = new AbortController()
-    const handler = createSSEProgressHandler<SSEEvent>((evt) => onEvent(evt))
+    let aborted = false
 
-    api
-      .post(
-        `v1/workflows/${workflowId}/executions/stream`,
-        { input_data: inputData },
-        { signal: controller.signal, onDownloadProgress: handler.onDownloadProgress }
-      )
-      .then(() => onDone())
-      .catch((err) => {
-        if (err.code !== 'ERR_CANCELED') onError(String(err))
-      })
+    postStream(
+      `v1/workflows/${workflowId}/executions/stream`,
+      keysToSnake({ inputData }),
+      (_event, data) => onEvent(keysToCamel<SSEEvent>(data)),
+      {
+        signal: controller.signal,
+        onUnauthorized: () => onError('인증이 만료되었습니다. 다시 로그인하세요.'),
+        onHttpError: () => onError('실행 요청에 실패했습니다.'),
+        onNetworkError: () => onError('네트워크 오류가 발생했습니다.'),
+        onAbort: () => {
+          aborted = true
+        },
+      }
+    ).then(() => {
+      if (!aborted) onDone()
+    })
 
     return () => controller.abort()
   },

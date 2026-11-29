@@ -50,9 +50,9 @@ export function UploadForm({ onSuccess, groups = [], keys = [], defaultGroup = '
       try {
         const params: DocumentUploadParams = {
           file: files[i],
-          rag_key: ragKey,
-          rag_group: ragGroup || 'default',
-          rag_type: ragType,
+          ragKey: ragKey,
+          ragGroup: ragGroup || 'default',
+          ragType: ragType,
           tags,
         }
         await ragApi.uploadDocument(params)

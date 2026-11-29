@@ -1,15 +1,19 @@
 name: CI
+# ⚠️ GitHub는 리포 루트(ai-llm-1/)의 .github/workflows만 실행한다. 이 파일은 orchestration-v3/ 하위라
+#    현재 dormant — 동작시키려면 루트로 옮겨야 한다(CLAUDE.md "GitHub Actions 위치" 참고).
 on:
   pull_request:
     branches: [main]
 
 jobs:
-  # 변경 경로로 잡 분기 (moon 없이 affected-only — ADR-0003)
+  # 변경 경로로 잡 분기 (moon 없이 affected-only — ADR-0003).
+  # 프론트(admin·portal)는 백엔드(apps/api) 변경에도 트리거한다 — 계약 drift를 잡기 위함.
   changes:
     runs-on: ubuntu-latest
     outputs:
       api: ${{ steps.filter.outputs.api }}
       admin: ${{ steps.filter.outputs.admin }}
+      portal: ${{ steps.filter.outputs.portal }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -20,6 +24,12 @@ jobs:
               - 'apps/api/**'
             admin:
               - 'apps/admin/**'
+              - 'apps/api/**'
+              - 'packages/contracts/**'
+            portal:
+              - 'apps/portal/**'
+              - 'apps/api/**'
+              - 'packages/contracts/**'
 
   api:
     needs: changes
@@ -35,15 +45,32 @@ jobs:
       - run: uv run poe lint
       - run: uv run poe test
 
-  admin:
+  # 백엔드 OpenAPI → packages/contracts/openapi.json (생성물·gitignore). 프론트 타입 drift 가드의 소스.
+  contracts:
     needs: changes
-    if: needs.changes.outputs.admin == 'true'
+    if: needs.changes.outputs.admin == 'true' || needs.changes.outputs.portal == 'true'
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/admin
     steps:
       - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - run: uv sync --group dev
+        working-directory: apps/api
+      - run: uv run --project apps/api python tools/export_openapi.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: packages/contracts/openapi.json
+
+  admin:
+    needs: [changes, contracts]
+    if: needs.changes.outputs.admin == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: openapi
+          path: packages/contracts
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -51,5 +78,37 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/admin/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+        working-directory: apps/admin
+      # 백엔드 HEAD에서 TS 타입 재생성 → 프론트가 stale 계약을 쓰면 build(tsc)가 실패 = drift 가드.
+      - run: pnpm gen:types
+        working-directory: apps/admin
       - run: pnpm lint
+        working-directory: apps/admin
       - run: pnpm build
+        working-directory: apps/admin
+
+  portal:
+    needs: [changes, contracts]
+    if: needs.changes.outputs.portal == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: openapi
+          path: packages/contracts
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/portal/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: apps/portal
+      # 백엔드 HEAD에서 TS 타입 재생성 → 프론트가 stale 계약을 쓰면 build(tsc)가 실패 = drift 가드.
+      - run: pnpm gen:types
+        working-directory: apps/portal
+      - run: pnpm lint
+        working-directory: apps/portal
+      - run: pnpm build
+        working-directory: apps/portal

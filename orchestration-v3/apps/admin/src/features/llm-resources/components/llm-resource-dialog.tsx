@@ -2,7 +2,8 @@ import { useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { type z } from 'zod'
-import { type LLMResource, llmResourceSchema } from '../data/schema'
+import { type LLMResourceForm, llmResourceSchema } from '../data/schema'
+import { type LlmResource } from '@/api/llm-resources'
 import {
   Dialog,
   DialogContent,
@@ -33,8 +34,8 @@ import {
 interface LLMResourceDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  resource?: LLMResource
-  onSubmit: (data: LLMResource) => Promise<void>
+  resource?: LlmResource
+  onSubmit: (data: LLMResourceForm) => Promise<void>
 }
 
 const DEFAULT_VALUES = {
@@ -58,7 +59,7 @@ export function LLMResourceDialog({
   resource,
   onSubmit,
 }: LLMResourceDialogProps) {
-  const form = useForm<z.input<typeof llmResourceSchema>, unknown, LLMResource>({
+  const form = useForm<z.input<typeof llmResourceSchema>, unknown, LLMResourceForm>({
     resolver: zodResolver(llmResourceSchema),
     defaultValues: DEFAULT_VALUES,
   })
@@ -67,10 +68,15 @@ export function LLMResourceDialog({
   const isAzure = provider === 'azure'
 
   useEffect(() => {
-    form.reset(resource ?? DEFAULT_VALUES)
+    // 응답 행(LlmResource, apiKey 미포함)으로 폼 프리필 — 기본값과 병합해 누락 필드 채움.
+    form.reset(
+      resource
+        ? ({ ...DEFAULT_VALUES, ...resource } as z.input<typeof llmResourceSchema>)
+        : DEFAULT_VALUES
+    )
   }, [resource, form, open])
 
-  const handleSubmit = async (data: LLMResource) => {
+  const handleSubmit = async (data: LLMResourceForm) => {
     await onSubmit(data)
     form.reset()
     onOpenChange(false)

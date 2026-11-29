@@ -16,7 +16,7 @@ export function ClarificationCard({ onSubmit }: { onSubmit: (answer: ClarifyAnsw
   // 되묻기가 바뀌면 입력 초기화.
   React.useEffect(() => {
     setText('');
-  }, [pending?.tool_call_id]);
+  }, [pending?.toolCallId]);
 
   if (!pending) return null;
 
@@ -49,7 +49,7 @@ export function ClarificationCard({ onSubmit }: { onSubmit: (answer: ClarifyAnsw
         </div>
       )}
 
-      {pending.allow_free_text && (
+      {pending.allowFreeText && (
         <form
           className="flex items-center gap-2"
           onSubmit={(e) => {

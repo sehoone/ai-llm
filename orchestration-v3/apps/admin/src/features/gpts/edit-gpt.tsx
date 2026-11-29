@@ -90,7 +90,7 @@ export function EditGpt() {
                         <p className='text-sm text-muted-foreground mb-4'>
                             Documents uploaded here will be used by this GPT to answer questions.
                         </p>
-                        <RagDocuments ragKey={gpt.rag_key} ragType="chatbot_shared" />
+                        <RagDocuments ragKey={gpt.ragKey} ragType="chatbot_shared" />
                     </div>
                 </div>
             </div>

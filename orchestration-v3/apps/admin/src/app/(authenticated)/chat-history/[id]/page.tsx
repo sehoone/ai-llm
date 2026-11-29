@@ -37,7 +37,7 @@ function AttachmentItem({ attachment }: { attachment: AttachmentMeta }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
       <div className="flex items-center gap-2 min-w-0">
-        {attachment.content_type.startsWith('image/') ? (
+        {attachment.contentType.startsWith('image/') ? (
           <ImageIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
         ) : (
           <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -46,7 +46,7 @@ function AttachmentItem({ attachment }: { attachment: AttachmentMeta }) {
           <p className="truncate text-sm font-medium" title={attachment.filename}>
             {attachment.filename}
           </p>
-          <p className="text-xs text-muted-foreground">{formatBytes(attachment.file_size)}</p>
+          <p className="text-xs text-muted-foreground">{formatBytes(attachment.fileSize)}</p>
         </div>
       </div>
       <Button
@@ -188,21 +188,21 @@ export default function ChatHistoryDetailPage() {
                 <span className="text-xs font-medium text-muted-foreground">Date</span>
                 <span className="flex items-center gap-2 text-sm">
                   <Calendar className="h-3 w-3 text-muted-foreground" />
-                  {format(new Date(data.created_at), 'yyyy-MM-dd HH:mm:ss')}
+                  {format(new Date(data.createdAt), 'yyyy-MM-dd HH:mm:ss')}
                 </span>
               </div>
               
               <div className="flex flex-col space-y-1">
                 <span className="text-xs font-medium text-muted-foreground">Session</span>
-                <span className="text-sm font-medium">{data.session_name || 'No Name'}</span>
+                <span className="text-sm font-medium">{data.sessionName || 'No Name'}</span>
                 <span className="text-xs font-mono text-muted-foreground break-all">
-                  {data.session_id}
+                  {data.sessionId}
                 </span>
               </div>
 
               <div className="flex flex-col space-y-1">
                 <span className="text-xs font-medium text-muted-foreground">User Email</span>
-                <span className="text-sm break-all">{data.user_email}</span>
+                <span className="text-sm break-all">{data.userEmail}</span>
               </div>
 
               <div className="flex flex-col space-y-1">

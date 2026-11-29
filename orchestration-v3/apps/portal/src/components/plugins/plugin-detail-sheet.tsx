@@ -83,7 +83,7 @@ export function PluginDetailSheet({
               <div className="min-w-0 flex-1">
                 <SheetTitle className="truncate">{plugin.name}</SheetTitle>
                 <div className="text-xs text-muted-foreground">
-                  {catName(plugin.category_id)} · v{plugin.version}
+                  {catName(plugin.categoryId)} · v{plugin.version}
                 </div>
               </div>
             </div>
@@ -96,16 +96,16 @@ export function PluginDetailSheet({
                 <ul className="space-y-1.5">
                   {items.map((it) => (
                     <li key={it.id} className="flex items-center gap-2 text-sm">
-                      {it.item_type === 'skill' ? (
+                      {it.itemType === 'skill' ? (
                         <Sparkles className="size-4 text-muted-foreground" />
                       ) : (
                         <Plug className="size-4 text-muted-foreground" />
                       )}
                       <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                        {ITEM_LABEL[it.item_type] ?? it.item_type}
+                        {ITEM_LABEL[it.itemType] ?? it.itemType}
                       </span>
                       <span className="truncate text-muted-foreground">
-                        {it.ref_id || (it.config?.tool as string) || '—'}
+                        {it.refId || (it.config?.tool as string) || '—'}
                       </span>
                     </li>
                   ))}

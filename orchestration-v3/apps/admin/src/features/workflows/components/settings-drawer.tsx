@@ -90,7 +90,7 @@ export function SettingsDrawer({ open, workflow, onClose, onWebhookChange, class
   const handleToggleEndpoint = async (ep: WorkflowEndpoint) => {
     if (!workflow) return
     try {
-      const updated = await workflowApi.updateEndpoint(workflow.id, ep.id, { is_active: !ep.is_active })
+      const updated = await workflowApi.updateEndpoint(workflow.id, ep.id, { isActive: !ep.isActive })
       setEndpoints((prev) => prev.map((x) => (x.id === ep.id ? updated : x)))
     } catch {
       toast.error('엔드포인트 수정 실패')
@@ -112,8 +112,8 @@ export function SettingsDrawer({ open, workflow, onClose, onWebhookChange, class
     if (!workflow) return
     setWebhookLoading(true)
     try {
-      const { webhook_token } = await workflowApi.manageWebhook(workflow.id, action)
-      onWebhookChange(webhook_token)
+      const { webhookToken } = await workflowApi.manageWebhook(workflow.id, action)
+      onWebhookChange(webhookToken)
       toast.success(action === 'generate' ? 'Webhook 생성됨' : 'Webhook 삭제됨')
     } catch {
       toast.error('Webhook 처리 실패')
@@ -128,8 +128,8 @@ export function SettingsDrawer({ open, workflow, onClose, onWebhookChange, class
     try {
       const s = await workflowApi.createSchedule(workflow.id, {
         label: newLabel,
-        cron_expr: newCron.trim(),
-        input_data: {},
+        cronExpr: newCron.trim(),
+        inputData: {},
       })
       setSchedules((prev) => [s, ...prev])
       setNewCron('')
@@ -145,7 +145,7 @@ export function SettingsDrawer({ open, workflow, onClose, onWebhookChange, class
   const handleToggleSchedule = async (s: WorkflowSchedule) => {
     if (!workflow) return
     try {
-      const updated = await workflowApi.updateSchedule(workflow.id, s.id, { is_active: !s.is_active })
+      const updated = await workflowApi.updateSchedule(workflow.id, s.id, { isActive: !s.isActive })
       setSchedules((prev) => prev.map((x) => (x.id === s.id ? updated : x)))
     } catch {
       toast.error('스케줄 수정 실패')
@@ -163,8 +163,8 @@ export function SettingsDrawer({ open, workflow, onClose, onWebhookChange, class
     }
   }
 
-  const webhookUrl = workflow?.webhook_token
-    ? `${process.env.NEXT_PUBLIC_API_URL ?? ''}/api/v1/webhooks/${workflow.webhook_token}`
+  const webhookUrl = workflow?.webhookToken
+    ? `${process.env.NEXT_PUBLIC_API_URL ?? ''}/api/v1/webhooks/${workflow.webhookToken}`
     : null
 
   return (
@@ -194,7 +194,7 @@ export function SettingsDrawer({ open, workflow, onClose, onWebhookChange, class
             <div className='flex items-center gap-2'>
               <ExternalLink className='h-4 w-4 text-muted-foreground' />
               <p className='text-sm font-semibold'>Webhook 트리거</p>
-              {workflow.webhook_token && (
+              {workflow.webhookToken && (
                 <Badge variant='secondary' className='text-[10px]'>활성</Badge>
               )}
             </div>
@@ -221,7 +221,7 @@ export function SettingsDrawer({ open, workflow, onClose, onWebhookChange, class
             )}
 
             <div className='flex gap-2'>
-              {!workflow.webhook_token ? (
+              {!workflow.webhookToken ? (
                 <Button
                   size='sm'
                   variant='outline'
@@ -262,7 +262,7 @@ export function SettingsDrawer({ open, workflow, onClose, onWebhookChange, class
                 <p className='font-semibold'>예시:</p>
                 <pre className='whitespace-pre-wrap break-all'>{`curl -X POST "${webhookUrl}" \\
   -H "Content-Type: application/json" \\
-  -d '{"input_data": {"key": "value"}}'`}</pre>
+  -d '{"inputData": {"key": "value"}}'`}</pre>
               </div>
             )}
           </section>
@@ -321,16 +321,16 @@ export function SettingsDrawer({ open, workflow, onClose, onWebhookChange, class
                   {s.label && (
                     <p className='text-xs font-medium truncate'>{s.label}</p>
                   )}
-                  <p className='text-[11px] font-mono text-muted-foreground'>{s.cron_expr}</p>
+                  <p className='text-[11px] font-mono text-muted-foreground'>{s.cronExpr}</p>
                 </div>
                 <label className='flex items-center gap-1.5 cursor-pointer shrink-0'>
                   <input
                     type='checkbox'
-                    checked={s.is_active}
+                    checked={s.isActive}
                     onChange={() => handleToggleSchedule(s)}
                     className='h-3.5 w-3.5'
                   />
-                  <span className='text-[11px] text-muted-foreground'>{s.is_active ? '활성' : '비활성'}</span>
+                  <span className='text-[11px] text-muted-foreground'>{s.isActive ? '활성' : '비활성'}</span>
                 </label>
                 <Button
                   size='icon'
@@ -358,7 +358,7 @@ export function SettingsDrawer({ open, workflow, onClose, onWebhookChange, class
               prefix: <span className='font-mono'>/api/v1/run/</span>
             </p>
 
-            {!workflow.is_published && (
+            {!workflow.isPublished && (
               <div className='text-[11px] text-amber-600 bg-amber-50 dark:bg-amber-950/30 dark:text-amber-400 rounded-lg px-3 py-2'>
                 발행되지 않은 워크플로우는 JWT 인증이 필요합니다.
               </div>
@@ -454,11 +454,11 @@ export function SettingsDrawer({ open, workflow, onClose, onWebhookChange, class
                     <label className='flex items-center gap-1.5 cursor-pointer'>
                       <input
                         type='checkbox'
-                        checked={ep.is_active}
+                        checked={ep.isActive}
                         onChange={() => handleToggleEndpoint(ep)}
                         className='h-3.5 w-3.5'
                       />
-                      <span className='text-[11px] text-muted-foreground'>{ep.is_active ? '활성' : '비활성'}</span>
+                      <span className='text-[11px] text-muted-foreground'>{ep.isActive ? '활성' : '비활성'}</span>
                     </label>
                   </div>
                 </div>

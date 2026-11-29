@@ -9,14 +9,14 @@ export function TranscriptTimeline({ segments }: { segments: Segment[] }) {
     <div className='h-[calc(100vh-16rem)] overflow-y-auto'>
       <div className='space-y-4 p-4'>
         {segments.map((s) => {
-          const speaker = s.speaker_name || s.speaker_label
+          const speaker = s.speakerName || s.speakerLabel
           return (
             <div key={s.seq} className='space-y-1'>
               <div className='flex items-center gap-2'>
-                <span className={`rounded px-2 py-0.5 text-xs font-medium ${speakerColor(s.speaker_label)}`}>
+                <span className={`rounded px-2 py-0.5 text-xs font-medium ${speakerColor(s.speakerLabel)}`}>
                   {speaker}
                 </span>
-                <span className='text-xs text-muted-foreground'>{formatTimestamp(s.start_ms)}</span>
+                <span className='text-xs text-muted-foreground'>{formatTimestamp(s.startMs)}</span>
               </div>
               <p className='text-sm leading-relaxed'>{s.text}</p>
             </div>

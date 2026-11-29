@@ -1,19 +1,10 @@
 import api from './axios';
+import type { Camel, Schemas } from '@/types/contracts';
 
 // skill 도메인 (ADR-0024). 재사용 지침 프리셋 — 활성 스킬 본문이 chat system prompt에 합성된다.
 const BASE = 'v1/skills';
 
-export interface Skill {
-  id: string;
-  user_id: number;
-  name: string;
-  description: string | null;
-  body: string;
-  icon: string;
-  color: string;
-  created_at: string;
-  updated_at: string | null;
-}
+export type Skill = Camel<Schemas['SkillResponse']>;
 
 export const skillsApi = {
   list: async (): Promise<Skill[]> => (await api.get<Skill[]>(BASE)).data,

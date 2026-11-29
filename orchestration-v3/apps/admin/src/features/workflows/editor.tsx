@@ -204,7 +204,7 @@ export function WorkflowEditor({ workflowId }: WorkflowEditorProps) {
     try {
       const updated = await workflowApi.togglePublish(workflow.id)
       setWorkflow(updated)
-      toast.success(updated.is_published ? '발행됨' : '발행 해제됨')
+      toast.success(updated.isPublished ? '발행됨' : '발행 해제됨')
     } catch (err) {
       logger.error('Publish failed', err)
       toast.error('발행 실패')
@@ -237,11 +237,11 @@ export function WorkflowEditor({ workflowId }: WorkflowEditorProps) {
           { id: `${Date.now()}-${Math.random()}`, event, timestamp: new Date() },
         ])
         // Update node status overlays
-        if (event.type === 'node_start') applyNodeStatus(event.node_id, 'running')
-        if (event.type === 'node_complete') applyNodeStatus(event.node_id, 'completed')
-        if (event.type === 'node_failed') applyNodeStatus(event.node_id, 'failed')
-        if (event.type === 'node_skipped') applyNodeStatus(event.node_id, 'skipped')
-        if (event.type === 'execution_complete') setFinalOutput(event.output_data)
+        if (event.type === 'node_start') applyNodeStatus(event.nodeId, 'running')
+        if (event.type === 'node_complete') applyNodeStatus(event.nodeId, 'completed')
+        if (event.type === 'node_failed') applyNodeStatus(event.nodeId, 'failed')
+        if (event.type === 'node_skipped') applyNodeStatus(event.nodeId, 'skipped')
+        if (event.type === 'execution_complete') setFinalOutput(event.outputData)
         if (event.type === 'execution_failed') setExecutionError(event.error)
       },
       () => setIsRunning(false),
@@ -276,7 +276,7 @@ export function WorkflowEditor({ workflowId }: WorkflowEditorProps) {
           className='h-8 w-56 text-sm font-medium border-0 shadow-none focus-visible:ring-0 px-1'
           placeholder='워크플로우 이름'
         />
-        {workflow?.is_published && (
+        {workflow?.isPublished && (
           <Badge variant='secondary' className='text-xs ml-2'>Published</Badge>
         )}
         <div className='ml-auto flex items-center gap-2'>
@@ -307,7 +307,7 @@ export function WorkflowEditor({ workflowId }: WorkflowEditorProps) {
             disabled={isPublishing || !workflow}
           >
             {isPublishing ? <Loader2 className='h-3.5 w-3.5 animate-spin mr-1' /> : <Globe className='h-3.5 w-3.5 mr-1' />}
-            {workflow?.is_published ? '발행 해제' : '발행'}
+            {workflow?.isPublished ? '발행 해제' : '발행'}
           </Button>
           <Button size='sm' variant='outline' onClick={handleSave} disabled={isSaving}>
             {isSaving ? <Loader2 className='h-3.5 w-3.5 animate-spin mr-1' /> : <Save className='h-3.5 w-3.5 mr-1' />}
@@ -385,7 +385,7 @@ export function WorkflowEditor({ workflowId }: WorkflowEditorProps) {
         open={settingsOpen}
         workflow={workflow}
         onClose={() => setSettingsOpen(false)}
-        onWebhookChange={(token) => setWorkflow((wf) => wf ? { ...wf, webhook_token: token } : wf)}
+        onWebhookChange={(token) => setWorkflow((wf) => wf ? { ...wf, webhookToken: token } : wf)}
         className='w-96'
       />
     </div>
@@ -400,7 +400,7 @@ function getDefaultData(type: string): Record<string, any> {
     case 'end': return { outputs: [] }
     case 'llm': return { model: 'gpt-4o-mini', system_prompt: '', prompt: '' }
     case 'condition': return { left: '', operator: 'not_empty', right: '' }
-    case 'rag': return { rag_key: '', rag_type: 'chatbot_shared', query: '', limit: 5 }
+    case 'rag': return { ragKey: '', ragType: 'chatbot_shared', query: '', limit: 5 }
     case 'http': return { url: '', method: 'GET', headers: {}, body: '', timeout: 30 }
     case 'code': return { code: '# result = {}\nresult = {}' }
     case 'tool': return { tool: 'web_search', query: '' }

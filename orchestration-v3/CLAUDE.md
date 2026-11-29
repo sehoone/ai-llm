@@ -79,6 +79,11 @@ packages/contracts/     # api OpenAPI → admin·portal TS (생성물, 커밋 �
 - **응답 래퍼**: 백엔드는 `ApiResponse[T]`(`{success, message, data}`)로 감싼다(`core/response.py`). admin `src/api/axios.ts` 인터셉터가 `{success,data}`를 **자동 unwrap**하므로 admin 호출부는 `data`만 다룬다.
 - **인증 흐름(admin)**: ID/PW 자체 로그인(ADR-0009). `(authenticated)` 레이아웃이 `access_token` 쿠키 없으면 `/login` → ID/PW 폼이 `POST /api/v1/auth/login` 호출(전역 401 인터셉터 우회 위해 기본 axios 직접 사용) → 반환 JWT를 `auth-store`에 저장. axios는 Bearer 첨부 + **401이면 refresh 없이 `/login?redirect=…`로 이동**.
 - **엔진 격리**: `engine`은 `domains`·FastAPI를 import하지 않는다. `import-linter` 계약(pyproject)이 강제하며 `poe lint`에 포함.
+- **web api 레이어 (admin·portal 공통)**: 도메인당 `src/api/<domain>.ts` 1파일 + export는 `<domain>Api` 객체 1개. 경로는 `const BASE='v1/<resource>'` 파생, delete는 `remove`. 계약 변경 시 `task gen-types`로 **양쪽** 재생성.
+  - **타입 = 생성 스키마 파생**: DTO는 전부 gen-types(`src/types/api-schema.d.ts` → `types/contracts.ts`의 `Schemas`)에서 파생 — **수기 `interface` 금지**(백엔드가 유일 진실원, ADR-0003). 응답·요청 모두 `Camel<Schemas['XxxResponse']>` 형태로 쓴다(`Camel`은 `contracts.ts`의 deep snake→camel 매핑 타입).
+  - **케이싱 = camelCase, 변환은 경계 한 곳**: 프론트는 camelCase, 백엔드는 snake_case. 변환은 **axios 인터셉터 한 곳**(`lib/case.ts`의 `keysToCamel` 응답 / `keysToSnake` 요청)에서만 — **도메인별 수기 `toCamel`/`toSnake` 금지**. 자유형 dict(`data`·`config`·`args`·`input_data`·`tool_calls`·`mapping`·`metadata` 등 사용자 임의 키)는 `lib/case.ts`의 `OPAQUE_KEYS`로 값 보존(재귀 변환 제외).
+  - **axios 밖 경계는 직접 변환**: SSE 스트리밍(`lib/sse.ts` fetch, 또는 admin workflow의 onDownloadProgress)과 로그인/토큰은 인터셉터를 안 타므로, 해당 코드에서 `keysToCamel`(수신)·`keysToSnake`(송신)를 직접 호출한다. FormData(멀티파트 업로드)는 변환 제외 — append 키는 백엔드 snake 그대로.
+  - 스트리밍 전송은 두 앱 모두 `lib/sse.ts`의 `postStream`(ADR-0011 fetch+event-framed)으로 통일. 이벤트 payload는 수신 핸들러에서 `keysToCamel`, 송신 바디는 `keysToSnake`로 변환(fetch는 인터셉터 밖).
 
 ## 명령
 

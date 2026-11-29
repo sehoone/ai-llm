@@ -55,7 +55,7 @@ const downloadInline = (file: FileAttachment) => {
   for (let i = 0; i < byteCharacters.length; i++) {
     byteArray[i] = byteCharacters.charCodeAt(i)
   }
-  const blob = new Blob([byteArray], { type: file.content_type })
+  const blob = new Blob([byteArray], { type: file.contentType })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -316,7 +316,7 @@ export const ChatArea = memo(function ChatArea({ messages, isLoading, streamPhas
                             key={i}
                             className='flex w-fit max-w-full items-center gap-2 rounded-md border bg-background p-2 text-sm text-muted-foreground'
                           >
-                            {file.content_type.startsWith('image/') ? (
+                            {file.contentType.startsWith('image/') ? (
                               <ImageIcon className='h-4 w-4 shrink-0' />
                             ) : (
                               <FileText className='h-4 w-4 shrink-0' />
@@ -344,7 +344,7 @@ export const ChatArea = memo(function ChatArea({ messages, isLoading, streamPhas
                             key={att.id}
                             className='flex w-fit max-w-full items-center gap-2 rounded-md border bg-background p-2 text-sm text-muted-foreground'
                           >
-                            {att.content_type.startsWith('image/') ? (
+                            {att.contentType.startsWith('image/') ? (
                               <ImageIcon className='h-4 w-4 shrink-0' />
                             ) : (
                               <FileText className='h-4 w-4 shrink-0' />
@@ -356,7 +356,7 @@ export const ChatArea = memo(function ChatArea({ messages, isLoading, streamPhas
                               >
                                 {att.filename}
                               </span>
-                              <span className='text-xs opacity-60'>{formatBytes(att.file_size)}</span>
+                              <span className='text-xs opacity-60'>{formatBytes(att.fileSize)}</span>
                             </div>
                             <button
                               type='button'

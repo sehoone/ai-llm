@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/stores/auth-store';
+import { keysToCamel, keysToSnake } from '@/lib/case';
 
 // 단일 백엔드(ADR-0003) — 모든 호출은 /api 로. next.config rewrite가 API_URL로 프록시.
 const api = axios.create({
@@ -20,19 +21,23 @@ function reauthenticate() {
   window.location.href = `/login?redirect=${redirect}`;
 }
 
-// 요청: access token을 Bearer로 첨부
+// 요청: access token을 Bearer로 첨부 + 바디 camelCase→snake_case (FormData는 제외)
 api.interceptors.request.use((config) => {
   const token = useAuthStore.getState().auth.accessToken;
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (config.data && !(config.data instanceof FormData)) {
+    config.data = keysToSnake(config.data);
+  }
   return config;
 });
 
-// 응답: 백엔드 ApiResponse<T> 래퍼 { success, data } 자동 unwrap, 401 → 재로그인
+// 응답: ApiResponse<T> 래퍼 unwrap → snake_case→camelCase 변환(Blob 등 비객체는 보존), 401 → 재로그인
 api.interceptors.response.use(
   (response) => {
     if (response.data && typeof response.data.success === 'boolean' && 'data' in response.data) {
       response.data = response.data.data;
     }
+    response.data = keysToCamel(response.data);
     return response;
   },
   (error) => {

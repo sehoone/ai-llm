@@ -44,7 +44,7 @@ export function RagSelector() {
         {groups.map((g) => (
           <DropdownMenuItem key={g.id} onClick={() => setSelected(g.name)}>
             {g.name}
-            <span className="ms-auto text-xs text-muted-foreground">{g.doc_count}</span>
+            <span className="ms-auto text-xs text-muted-foreground">{g.docCount}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

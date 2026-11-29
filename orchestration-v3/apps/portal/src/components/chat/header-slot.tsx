@@ -49,7 +49,7 @@ export function ChatHeaderTitle() {
       )
       .catch(() => {});
   }, []);
-  const project = active?.project_id ? projectMeta[active.project_id] : undefined;
+  const project = active?.projectId ? projectMeta[active.projectId] : undefined;
 
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState('');

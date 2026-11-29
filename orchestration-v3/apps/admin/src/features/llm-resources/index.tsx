@@ -16,17 +16,17 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { getLLMResources, createLLMResource, updateLLMResource, deleteLLMResource } from '@/api/llm-resources'
-import type { LLMResource } from './data/schema'
+import { llmResourceApi, type LlmResource, type LlmResourceCreate } from '@/api/llm-resources'
+import type { LLMResourceForm } from './data/schema'
 import { LLMResourceDialog } from './components/llm-resource-dialog'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { logger } from '@/lib/logger'
 
 export default function LLMResources() {
-  const [resources, setResources] = useState<LLMResource[]>([])
+  const [resources, setResources] = useState<LlmResource[]>([])
   const [open, setOpen] = useState(false)
-  const [selectedResource, setSelectedResource] = useState<LLMResource | undefined>()
+  const [selectedResource, setSelectedResource] = useState<LlmResource | undefined>()
   const [deleteId, setDeleteId] = useState<number | null>(null)
 
   useEffect(() => {
@@ -35,14 +35,14 @@ export default function LLMResources() {
 
   const fetchResources = async () => {
     try {
-      const data = await getLLMResources()
+      const data = await llmResourceApi.list()
       setResources(data)
     } catch (e) {
       logger.error('Failed to fetch resources', e as Error)
     }
   }
 
-  const handleEdit = (resource: LLMResource) => {
+  const handleEdit = (resource: LlmResource) => {
     setSelectedResource(resource)
     setOpen(true)
   }
@@ -55,7 +55,7 @@ export default function LLMResources() {
   const handleDelete = async () => {
     if (deleteId) {
        try {
-        await deleteLLMResource(deleteId)
+        await llmResourceApi.remove(deleteId)
         fetchResources()
         toast.success('Resource deleted')
       } catch (e) {
@@ -66,13 +66,13 @@ export default function LLMResources() {
     }
   }
 
-  const handleSubmit = async (data: LLMResource) => {
+  const handleSubmit = async (data: LLMResourceForm) => {
     try {
       if (selectedResource && selectedResource.id) {
-        await updateLLMResource(selectedResource.id, data)
+        await llmResourceApi.update(selectedResource.id, data)
         toast.success('Resource updated')
       } else {
-        await createLLMResource(data)
+        await llmResourceApi.create(data as LlmResourceCreate)
         toast.success('Resource created')
       }
       fetchResources()

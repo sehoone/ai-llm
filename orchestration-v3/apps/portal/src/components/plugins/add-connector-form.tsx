@@ -31,8 +31,8 @@ export function AddConnectorForm({
       const created = await connectorsApi.create({
         name: form.name.trim(),
         description: form.description.trim() || undefined,
-        mcp_url: form.mcpUrl.trim(),
-        credential_ref: form.credential.trim() || undefined,
+        mcpUrl: form.mcpUrl.trim(),
+        credentialRef: form.credential.trim() || undefined,
       });
       onCreated(created);
       onClose();

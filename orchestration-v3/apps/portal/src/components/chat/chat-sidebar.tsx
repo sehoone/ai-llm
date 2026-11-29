@@ -93,16 +93,16 @@ export function ChatSidebar({
 
   // 계층 구성(ADR-0021): 프로젝트 소속 대화는 프로젝트별로 묶고, 나머지는 일반("최근 대화").
   // 세션은 백엔드에서 최신순 → 그룹 순서도 최근 활동 프로젝트가 위로 온다.
-  const generalSessions = filtered.filter((s) => !s.project_id);
+  const generalSessions = filtered.filter((s) => !s.projectId);
   const projectOrder: string[] = [];
   const byProject: Record<string, ChatSession[]> = {};
   for (const s of filtered) {
-    if (!s.project_id) continue;
-    if (!byProject[s.project_id]) {
-      byProject[s.project_id] = [];
-      projectOrder.push(s.project_id);
+    if (!s.projectId) continue;
+    if (!byProject[s.projectId]) {
+      byProject[s.projectId] = [];
+      projectOrder.push(s.projectId);
     }
-    byProject[s.project_id].push(s);
+    byProject[s.projectId].push(s);
   }
 
   const name = auth.user?.username || auth.user?.email || '사용자';

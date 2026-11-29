@@ -1,30 +1,13 @@
 import api from './axios';
 import { postStream } from '@/lib/sse';
+import type { Camel, Schemas } from '@/types/contracts';
 
 // 커스텀 GPT 도메인 — 사용자 정의 GPT. 채팅은 단순 Q/A(도구·HITL 없음), V2 SSE `data:{content,done}`.
 const BASE = 'v1/gpts';
 
-export interface CustomGpt {
-  id: string;
-  user_id: number;
-  name: string;
-  description: string | null;
-  instructions: string;
-  rag_key: string;
-  is_public: boolean;
-  model: string;
-}
-
-export interface GptSession {
-  session_id: string;
-  name: string;
-  custom_gpt_id: string;
-}
-
-export interface GptMessage {
-  role: string; // 'user' | 'assistant'
-  content: string;
-}
+export type CustomGpt = Camel<Schemas['CustomGptResponse']>;
+export type GptSession = Camel<Schemas['GptSessionResponse']>;
+export type GptMessage = Camel<Schemas['GptMessage']>;
 
 export const gptsApi = {
   list: async (): Promise<CustomGpt[]> => (await api.get<CustomGpt[]>(BASE)).data,

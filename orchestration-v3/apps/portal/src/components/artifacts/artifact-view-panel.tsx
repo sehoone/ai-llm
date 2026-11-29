@@ -36,18 +36,18 @@ export function ArtifactViewPanel({
 }) {
   const [copied, setCopied] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
-  const [publicToken, setPublicToken] = React.useState<string | null>(artifact.public_token);
+  const [publicToken, setPublicToken] = React.useState<string | null>(artifact.publicToken ?? null);
   // 이전 버전 미리보기 — 선택 시 라이브 콘텐츠를 덮어쓴다.
   const [preview, setPreview] = React.useState<{ content: string; version: number } | null>(null);
 
   // 다른 아티팩트/버전으로 바뀌면 미리보기 초기화.
   React.useEffect(() => {
     setPreview(null);
-    setPublicToken(artifact.public_token);
-  }, [artifact.id, artifact.content, artifact.public_token]);
+    setPublicToken(artifact.publicToken ?? null);
+  }, [artifact.id, artifact.content, artifact.publicToken]);
 
   const displayContent = preview?.content ?? artifact.content;
-  const displayVersion = preview?.version ?? artifact.current_version;
+  const displayVersion = preview?.version ?? artifact.currentVersion;
 
   async function handleCopy() {
     await navigator.clipboard.writeText(displayContent);
@@ -56,7 +56,7 @@ export function ArtifactViewPanel({
   }
 
   function handleDownload() {
-    const ext = TYPE_EXTENSIONS[artifact.artifact_type] ?? 'txt';
+    const ext = TYPE_EXTENSIONS[artifact.artifactType] ?? 'txt';
     const blob = new Blob([displayContent], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -86,7 +86,7 @@ export function ArtifactViewPanel({
     <div className="flex h-full flex-col overflow-hidden rounded-md border border-border bg-card">
       <div className="flex flex-none items-center gap-2 border-b border-border bg-background px-3 py-2">
         <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-          {TYPE_LABELS[artifact.artifact_type] ?? artifact.artifact_type}
+          {TYPE_LABELS[artifact.artifactType] ?? artifact.artifactType}
         </span>
         <span
           className="truncate text-sm font-medium"
@@ -98,7 +98,7 @@ export function ArtifactViewPanel({
         <div className="ms-auto flex items-center gap-1">
           <VersionSwitcher
             artifactId={artifact.id}
-            currentVersion={artifact.current_version}
+            currentVersion={artifact.currentVersion}
             onSelectVersion={(content, version) => setPreview({ content, version })}
           />
           {onOpenChat && (
@@ -158,7 +158,7 @@ export function ArtifactViewPanel({
 
       <div className="min-h-0 flex-1">
         <ArtifactRenderer
-          type={artifact.artifact_type}
+          type={artifact.artifactType}
           content={displayContent}
           dataGet={() => artifactApi.getData(artifact.id)}
           dataSet={(data) => artifactApi.setData(artifact.id, data)}

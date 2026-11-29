@@ -167,7 +167,7 @@ export function useChat() {
       let sessionId = st.activeId;
       if (sessionId == null) {
         try {
-          // 새 대화가 프로젝트 소속이면 project_id를 실어 생성 — 지침·지식 자동 주입(ADR-0021).
+          // 새 대화가 프로젝트 소속이면 projectId를 실어 생성 — 지침·지식 자동 주입(ADR-0021).
           const s = await chatApi.createSession(undefined, st.activeProjectId);
           sessionId = s.id;
           getState().setActiveId(s.id);
@@ -192,7 +192,7 @@ export function useChat() {
           fileAttachments = await Promise.all(
             files.map(async (f) => ({
               filename: f.name,
-              content_type: f.type || 'application/octet-stream',
+              contentType: f.type || 'application/octet-stream',
               data: await fileToBase64(f),
             }))
           );
@@ -203,8 +203,8 @@ export function useChat() {
         }
         optimistic = files.map((f) => ({
           filename: f.name,
-          content_type: f.type,
-          file_size: f.size,
+          contentType: f.type,
+          fileSize: f.size,
         }));
       }
       const sendText = text || '첨부한 파일을 확인해줘.';
@@ -248,7 +248,7 @@ export function useChat() {
       const pending = getState().pendingApproval;
       if (!pending || getState().sending) return;
       const decisions: ApprovalDecision[] = pending.requests.map((r) => ({
-        tool_call_id: r.tool_call_id,
+        toolCallId: r.toolCallId,
         approved,
       }));
       getState().setPendingApproval(null);
@@ -259,7 +259,7 @@ export function useChat() {
         getState().appendMessages({ id: Date.now(), role: 'assistant', content: '' });
       }
       await drive(pending.sessionId, (cb, signal) =>
-        submitApprovals(pending.sessionId, pending.group_key, decisions, cb, signal)
+        submitApprovals(pending.sessionId, pending.groupKey, decisions, cb, signal)
       );
     },
     [drive]
@@ -278,7 +278,7 @@ export function useChat() {
         getState().appendMessages({ id: Date.now(), role: 'assistant', content: '' });
       }
       await drive(pending.sessionId, (cb, signal) =>
-        submitClarify(pending.sessionId, pending.tool_call_id, answer, cb, signal)
+        submitClarify(pending.sessionId, pending.toolCallId, answer, cb, signal)
       );
     },
     [drive]

@@ -4,8 +4,8 @@ import { BaseNodeWrapper } from './base-node'
 import type { ExecutionStatus } from '@/api/workflows'
 
 interface RAGNodeData {
-  rag_key?: string
-  rag_type?: string
+  ragKey?: string
+  ragType?: string
   query?: string
   limit?: number
   __status?: ExecutionStatus | 'skipped'
@@ -22,9 +22,9 @@ export function RAGNode({ data, selected }: NodeProps) {
           <Database className='h-3.5 w-3.5 text-cyan-600' />
         </div>
         <span className='text-xs font-semibold text-cyan-700 dark:text-cyan-400'>RAG</span>
-        {d.rag_key && (
+        {d.ragKey && (
           <span className='ml-auto text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded font-mono truncate max-w-[90px]'>
-            {d.rag_key}
+            {d.ragKey}
           </span>
         )}
       </div>
@@ -35,7 +35,7 @@ export function RAGNode({ data, selected }: NodeProps) {
           <p className='text-[11px] text-muted-foreground italic'>쿼리 미설정</p>
         )}
         <p className='text-[10px] text-muted-foreground mt-1'>
-          {d.rag_type ?? 'chatbot_shared'} · limit {d.limit ?? 5}
+          {d.ragType ?? 'chatbot_shared'} · limit {d.limit ?? 5}
         </p>
       </div>
     </BaseNodeWrapper>

@@ -11,20 +11,20 @@ export interface PluginCategory {
   name: string;
   description: string | null;
   icon: string;
-  sort_order: number;
+  sortOrder: number;
 }
 
 export interface PluginItem {
   id: string;
-  item_type: 'connector' | 'skill' | 'rag' | 'tool_policy';
-  ref_id: string | null;
-  config: Record<string, unknown>;
+  itemType: 'connector' | 'skill' | 'rag' | 'tool_policy';
+  refId: string | null;
+  config: Record<string, unknown>; // 자유형 — case 변환 opaque
   sort: number;
 }
 
 export interface Plugin {
   id: string;
-  category_id: string | null;
+  categoryId: string | null;
   name: string;
   description: string | null;
   icon: string;
@@ -32,13 +32,13 @@ export interface Plugin {
   version: string;
   status: 'draft' | 'published' | 'deprecated';
   visibility: string;
-  sort_order: number;
-  author_id: number | null;
-  created_at: string;
-  updated_at: string | null;
+  sortOrder: number;
+  authorId: number | null;
+  createdAt: string;
+  updatedAt: string | null;
   items: PluginItem[];
   installed: boolean;
-  install_enabled: boolean;
+  installEnabled: boolean;
 }
 
 export interface MarketplaceSection {
@@ -48,9 +48,9 @@ export interface MarketplaceSection {
 
 export interface Installation {
   id: string;
-  plugin_id: string;
+  pluginId: string;
   enabled: boolean;
-  installed_at: string;
+  installedAt: string;
 }
 
 export const pluginsApi = {

@@ -259,7 +259,7 @@ export default function PluginsPage() {
                     icon={<Plug className="size-5" />}
                     color={c.enabled ? '#6366f1' : '#9ca3af'}
                     name={c.name}
-                    desc={c.mcp_url}
+                    desc={c.mcpUrl}
                     trailing={
                       <Button size="sm" variant="ghost" onClick={() => setDelConn(c)} aria-label="연결 해제">
                         <Wrench className="size-4" />
@@ -293,7 +293,7 @@ export default function PluginsPage() {
             ) : (
               <Grid>
                 {mktPlugins.map((p) => (
-                  <PluginRow key={p.id} p={p} catName={catName(p.category_id)} onClick={() => setDetail(p)} />
+                  <PluginRow key={p.id} p={p} catName={catName(p.categoryId)} onClick={() => setDetail(p)} />
                 ))}
               </Grid>
             )}
@@ -311,7 +311,7 @@ export default function PluginsPage() {
                     <PluginRow
                       key={p.id}
                       p={p}
-                      catName={catName(p.category_id)}
+                      catName={catName(p.categoryId)}
                       onClick={() => setDetail(p)}
                     />
                   ))}

@@ -25,7 +25,7 @@ export function CreateGpt() {
     try {
       await customGptApi.create({
         ...data,
-        rag_key: ragKey,
+        ragKey: ragKey,
       })
       toast.success('GPT created successfully')
       router.push('/gpts')

@@ -1,88 +1,54 @@
 import api from './axios'
+import type { Camel, Schemas } from '@/types/contracts'
 
-export interface RagGroupResponse {
-  id: string
-  name: string
-  description?: string
-  color: string
-  key_count: number
-  doc_count: number
-  created_at: string
-}
+// 응답은 생성 스키마 파생 + axios 경계 camelCase 변환(ADR-0003).
+export type RagGroupResponse = Camel<Schemas['GroupResponse']>
+export type DocumentResponse = Camel<Schemas['DocumentResponse']>
+export type DocumentDetailResponse = DocumentResponse & { content: string }
 
+// 업로드 파라미터는 프론트 camelCase. multipart append 시 백엔드 snake 키로 매핑(FormData는 경계 변환 제외).
 export interface DocumentUploadParams {
-    file: File
-    rag_key: string
-    rag_group: string
-    rag_type: 'user_isolated' | 'chatbot_shared' | 'natural_search'
-    tags?: string
+  file: File
+  ragKey: string
+  ragGroup: string
+  ragType: 'user_isolated' | 'chatbot_shared' | 'natural_search'
+  tags?: string
 }
 
-export interface DocumentResponse {
-    id: number
-    filename: string
-    rag_key: string
-    rag_group: string
-    rag_type: string
-    user_id?: number
-    size: number
-    created_at: string
-}
-
-export interface DocumentDetailResponse extends DocumentResponse {
-    content: string
-}
+const BASE = 'v1/rag'
 
 export const ragApi = {
-  getRagGroups: async (): Promise<RagGroupResponse[]> => {
-    const response = await api.get<RagGroupResponse[]>('v1/rag/groups')
-    return response.data
-  },
+  getRagGroups: async (): Promise<RagGroupResponse[]> =>
+    (await api.get<RagGroupResponse[]>(`${BASE}/groups`)).data,
 
   uploadDocument: async (params: DocumentUploadParams) => {
     const formData = new FormData()
     formData.append('file', params.file)
-    formData.append('rag_key', params.rag_key)
-    formData.append('rag_group', params.rag_group)
-    formData.append('rag_type', params.rag_type)
+    formData.append('rag_key', params.ragKey)
+    formData.append('rag_group', params.ragGroup)
+    formData.append('rag_type', params.ragType)
     if (params.tags) formData.append('tags', params.tags)
 
-    const response = await api.post<DocumentResponse>(
-        'v1/rag/upload',
-        formData,
-        {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            }
-        }
-    )
+    const response = await api.post<DocumentResponse>(`${BASE}/upload`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
     return response.data
   },
 
-  getDocuments: async (rag_key?: string, rag_type?: string) => {
-      const params = new URLSearchParams()
-      if (rag_key) params.append('rag_key', rag_key)
-      if (rag_type) params.append('rag_type', rag_type)
-      
-      const response = await api.get<DocumentResponse[]>(`v1/rag/documents?${params.toString()}`)
-      return response.data
+  getDocuments: async (ragKey?: string, ragType?: string) => {
+    const params = new URLSearchParams()
+    if (ragKey) params.append('rag_key', ragKey)
+    if (ragType) params.append('rag_type', ragType)
+    const response = await api.get<DocumentResponse[]>(`${BASE}/documents?${params.toString()}`)
+    return response.data
   },
 
   getDocument: async (id: number) => {
-    const response = await api.get<DocumentDetailResponse>(`v1/rag/documents/${id}`)
+    const response = await api.get<DocumentDetailResponse>(`${BASE}/documents/${id}`)
     return response.data
   },
 
   deleteDocument: async (id: number) => {
-    await api.delete(`v1/rag/documents/${id}`)
+    await api.delete(`${BASE}/documents/${id}`)
   },
-
-  // getDocuments: async (rag_key?: string, rag_type?: string) => {
-  //   const params = new URLSearchParams()
-  //   if (rag_key) params.append('rag_key', rag_key)
-  //   if (rag_type) params.append('rag_type', rag_type)
-    
-  //   const response = await api.get<DocumentResponse[]>(`/rag/documents?${params.toString()}`)
-  //   return response.data
-  // },
 }

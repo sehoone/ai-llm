@@ -62,10 +62,10 @@ export function RagDocuments({ ragKey, ragType = 'chatbot_shared' }: RagDocument
     try {
       const result = await ragApi.uploadDocument({
         file,
-        rag_key: ragKey,
-        rag_group: 'custom_gpt',
+        ragKey: ragKey,
+        ragGroup: 'custom_gpt',
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        rag_type: ragType as any,
+        ragType: ragType as any,
         tags: 'custom_gpt_knowledge',
       })
       toast.success(`Uploaded ${file.name}`)
@@ -128,7 +128,7 @@ export function RagDocuments({ ragKey, ragType = 'chatbot_shared' }: RagDocument
                                         <div className="flex flex-col overflow-hidden">
                                             <span className="text-sm font-medium truncate">{doc.filename}</span>
                                             <span className="text-xs text-muted-foreground">
-                                                {(doc.size / 1024).toFixed(1)} KB • {new Date(doc.created_at).toLocaleDateString()}
+                                                {new Date(doc.createdAt).toLocaleDateString()}
                                             </span>
                                         </div>
                                     </div>

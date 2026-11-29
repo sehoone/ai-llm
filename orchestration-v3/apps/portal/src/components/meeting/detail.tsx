@@ -128,9 +128,9 @@ export function MeetingDetail() {
 
   const handlePublish = async () => {
     try {
-      const { public_token } = await meetingApi.publish(id)
+      const { publicToken } = await meetingApi.publish(id)
       // portal은 nginx 루트(`/`) — 공개 뷰는 /artifact/{token} (ADR-0020).
-      const url = `${window.location.origin}/artifact/${public_token}`
+      const url = `${window.location.origin}/artifact/${publicToken}`
       await navigator.clipboard.writeText(url)
       toast.success('공개 링크를 클립보드에 복사했습니다.')
       refetch()
@@ -157,10 +157,10 @@ export function MeetingDetail() {
             <ArrowLeft className='h-4 w-4' />
           </Button>
           <h2 className='text-2xl font-bold tracking-tight'>
-            {meeting.title || meeting.audio_filename || '회의록'}
+            {meeting.title || meeting.audioFilename || '회의록'}
           </h2>
           <StatusBadge status={meeting.status} />
-          <span className='text-sm text-muted-foreground'>{formatDuration(meeting.audio_duration_sec)}</span>
+          <span className='text-sm text-muted-foreground'>{formatDuration(meeting.audioDurationSec)}</span>
         </div>
         {completed && (
           <div className='flex items-center gap-2'>
@@ -177,13 +177,13 @@ export function MeetingDetail() {
         )}
       </div>
 
-      <AudioPlayer meetingId={id} filename={meeting.audio_filename} />
+      <AudioPlayer meetingId={id} filename={meeting.audioFilename} />
 
       {meeting.status === 'FAILED' ? (
         <div className='mx-auto mt-16 max-w-md rounded-lg border border-red-200 bg-red-50 p-6 text-center dark:border-red-900/50 dark:bg-red-950/30'>
           <p className='font-medium text-red-700 dark:text-red-300'>{STATUS_LABEL.FAILED}</p>
           <p className='mt-2 text-sm text-red-600 dark:text-red-400'>
-            {meeting.error_message || '처리 중 오류가 발생했습니다.'}
+            {meeting.errorMessage || '처리 중 오류가 발생했습니다.'}
           </p>
         </div>
       ) : meeting.status === 'SAVED' ? (
@@ -195,8 +195,8 @@ export function MeetingDetail() {
             파일 업로드·저장은 정상 완료되었습니다. 전사(STT)를 사용할 수 없어 회의록은 생성되지 않았습니다.
           </p>
           <p className='mt-1 text-xs text-muted-foreground'>
-            {meeting.audio_filename}
-            {meeting.audio_duration_sec ? ` · ${formatDuration(meeting.audio_duration_sec)}` : ''}
+            {meeting.audioFilename}
+            {meeting.audioDurationSec ? ` · ${formatDuration(meeting.audioDurationSec)}` : ''}
           </p>
         </div>
       ) : !completed ? (

@@ -31,13 +31,13 @@ function Attachments({ items, alignEnd }: { items: AttachmentMeta[]; alignEnd?: 
             title={clickable ? '다운로드' : a.filename}
             className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs transition enabled:hover:bg-accent disabled:cursor-default"
           >
-            {isImageType(a.content_type) ? (
+            {isImageType(a.contentType) ? (
               <ImageIcon className="size-4 shrink-0 text-muted-foreground" />
             ) : (
               <FileText className="size-4 shrink-0 text-muted-foreground" />
             )}
             <span className="max-w-[160px] truncate">{a.filename}</span>
-            <span className="text-muted-foreground">{formatSize(a.file_size)}</span>
+            <span className="text-muted-foreground">{formatSize(a.fileSize)}</span>
             {clickable && <Download className="size-3.5 shrink-0 text-muted-foreground" />}
           </button>
         );

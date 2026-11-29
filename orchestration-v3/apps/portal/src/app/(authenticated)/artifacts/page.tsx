@@ -67,8 +67,8 @@ export default function ArtifactsPage() {
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
     return artifacts.filter((a) => {
-      if (typeFilter !== 'all' && a.artifact_type !== typeFilter) return false;
-      if (publishedOnly && !a.is_published) return false;
+      if (typeFilter !== 'all' && a.artifactType !== typeFilter) return false;
+      if (publishedOnly && !a.isPublished) return false;
       if (q && !(a.title || a.identifier).toLowerCase().includes(q)) return false;
       return true;
     });
@@ -108,7 +108,7 @@ export default function ArtifactsPage() {
 
   function openOriginalChat() {
     if (!selected) return;
-    const sid = Number(selected.session_id);
+    const sid = Number(selected.sessionId);
     if (!Number.isNaN(sid)) selectSession(sid);
     router.push('/chat');
   }
@@ -177,7 +177,7 @@ export default function ArtifactsPage() {
             <ArtifactCard
               key={a.id}
               artifact={a}
-              sessionName={sessionNames[a.session_id]}
+              sessionName={sessionNames[a.sessionId]}
               selected={selected?.id === a.id}
               onClick={() => handleSelect(a)}
               onDelete={() => setToDelete(a)}
@@ -205,7 +205,7 @@ export default function ArtifactsPage() {
             artifact={selected}
             onClose={() => setSelected(null)}
             // standalone(세션 0) 아티팩트는 원본 대화가 없으므로 버튼 숨김.
-            onOpenChat={Number(selected.session_id) > 0 ? openOriginalChat : undefined}
+            onOpenChat={Number(selected.sessionId) > 0 ? openOriginalChat : undefined}
           />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 rounded-md border border-dashed border-border text-muted-foreground">

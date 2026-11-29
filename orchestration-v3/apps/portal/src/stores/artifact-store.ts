@@ -80,14 +80,14 @@ export const useArtifactStore = create<ArtifactStore>((set) => ({
         const prev = next[it.identifier];
         next[it.identifier] = {
           identifier: it.identifier,
-          type: it.artifact_type,
+          type: it.artifactType,
           title: it.title,
           content: prev?.content ?? '', // content는 지연 로드
           complete: true, // 영속된 아티팩트는 완료 상태
           id: it.id,
-          version: it.current_version,
-          isPublished: it.is_published,
-          publicToken: it.public_token,
+          version: it.currentVersion,
+          isPublished: it.isPublished,
+          publicToken: it.publicToken,
         };
       }
       return { artifacts: next };

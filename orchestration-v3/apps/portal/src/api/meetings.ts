@@ -13,15 +13,15 @@ export interface MeetingSummary {
   id: string
   title: string
   status: MeetingStatus
-  audio_filename: string
-  audio_duration_sec?: number | null
+  audioFilename: string
+  audioDurationSec?: number | null
   language: string
-  transcription_provider?: string | null
-  artifact_id?: string | null
-  public_token?: string | null
-  error_message?: string | null
-  created_at: string
-  updated_at: string
+  transcriptionProvider?: string | null
+  artifactId?: string | null
+  publicToken?: string | null
+  errorMessage?: string | null
+  createdAt: string
+  updatedAt: string
 }
 
 export interface ActionItem {
@@ -42,15 +42,15 @@ export interface MinutesContent {
   agenda?: string[]
   discussion?: DiscussionItem[]
   decisions?: string[]
-  action_items?: ActionItem[]
+  actionItems?: ActionItem[]
   summary?: string
-  next_steps?: string[]
+  nextSteps?: string[]
 }
 
 export interface MinutesResponse {
   summary: string
   content: MinutesContent
-  model_used: string
+  modelUsed: string
   version: number
 }
 
@@ -60,15 +60,15 @@ export interface MeetingDetail extends MeetingSummary {
 
 export interface Segment {
   seq: number
-  speaker_label: string
-  speaker_name?: string | null
-  start_ms: number
-  end_ms: number
+  speakerLabel: string
+  speakerName?: string | null
+  startMs: number
+  endMs: number
   text: string
 }
 
 export interface TranscriptResponse {
-  meeting_id: string
+  meetingId: string
   segments: Segment[]
 }
 
@@ -126,7 +126,7 @@ export const meetingApi = {
     return res.data
   },
 
-  publish: async (id: string): Promise<{ public_token: string; artifact_id: string }> => {
+  publish: async (id: string): Promise<{ publicToken: string; artifactId: string }> => {
     const res = await api.post(`v1/meetings/${id}/publish`)
     return res.data
   },

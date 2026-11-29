@@ -94,8 +94,8 @@ export function GptChat() {
       setSessions(data)
       // Auto-select the most recent session
       if (data.length > 0) {
-        setSelectedSessionId(data[0].session_id)
-        setMobileSelectedSessionId(data[0].session_id)
+        setSelectedSessionId(data[0].sessionId)
+        setMobileSelectedSessionId(data[0].sessionId)
       }
     } catch (error) {
       logger.error('Failed to load GPT sessions', error)
@@ -117,8 +117,8 @@ export function GptChat() {
     try {
       const newSession = await customGptApi.createSession(gptId)
       setSessions((prev) => [newSession, ...prev])
-      setSelectedSessionId(newSession.session_id)
-      setMobileSelectedSessionId(newSession.session_id)
+      setSelectedSessionId(newSession.sessionId)
+      setMobileSelectedSessionId(newSession.sessionId)
       setMessages([])
     } catch (error) {
       logger.error('Failed to create GPT session', error)
@@ -130,7 +130,7 @@ export function GptChat() {
     if (!sessionToDelete) return
     try {
       await customGptApi.deleteSession(gptId, sessionToDelete)
-      setSessions((prev) => prev.filter((s) => s.session_id !== sessionToDelete))
+      setSessions((prev) => prev.filter((s) => s.sessionId !== sessionToDelete))
       if (selectedSessionId === sessionToDelete) {
         setSelectedSessionId(null)
         setMobileSelectedSessionId(null)
@@ -177,7 +177,7 @@ export function GptChat() {
           if (title) {
             setSessions((prev) =>
               prev.map((s) =>
-                s.session_id === selectedSessionId ? { ...s, name: title } : s
+                s.sessionId === selectedSessionId ? { ...s, name: title } : s
               )
             )
           }
@@ -203,7 +203,7 @@ export function GptChat() {
     }
   }
 
-  const currentSessionName = sessions.find((s) => s.session_id === selectedSessionId)?.name
+  const currentSessionName = sessions.find((s) => s.sessionId === selectedSessionId)?.name
 
   return (
     <>
@@ -245,18 +245,18 @@ export function GptChat() {
 
             <ScrollArea className="-mx-3 h-full overflow-y-auto p-3">
               {sessions.map((session) => (
-                <Fragment key={session.session_id}>
+                <Fragment key={session.sessionId}>
                   <div className="group flex items-center gap-2">
                     <button
                       type="button"
                       className={cn(
                         'hover:bg-accent hover:text-accent-foreground',
                         'flex flex-1 rounded-md px-2 py-2 text-start text-sm',
-                        selectedSessionId === session.session_id && 'bg-muted'
+                        selectedSessionId === session.sessionId && 'bg-muted'
                       )}
                       onClick={() => {
-                        setSelectedSessionId(session.session_id)
-                        setMobileSelectedSessionId(session.session_id)
+                        setSelectedSessionId(session.sessionId)
+                        setMobileSelectedSessionId(session.sessionId)
                       }}
                     >
                       <div className="overflow-hidden text-left">
@@ -264,7 +264,7 @@ export function GptChat() {
                           {session.name || 'New Chat'}
                         </span>
                         <span className="text-xs text-muted-foreground truncate block">
-                          {session.session_id.substring(0, 8)}...
+                          {session.sessionId.substring(0, 8)}...
                         </span>
                       </div>
                     </button>
@@ -274,7 +274,7 @@ export function GptChat() {
                       className="opacity-0 group-hover:opacity-100 h-8 w-8"
                       onClick={(e) => {
                         e.stopPropagation()
-                        setSessionToDelete(session.session_id)
+                        setSessionToDelete(session.sessionId)
                         setDeleteDialogOpen(true)
                       }}
                     >

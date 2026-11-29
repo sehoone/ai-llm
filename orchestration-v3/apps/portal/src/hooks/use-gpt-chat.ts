@@ -25,7 +25,7 @@ export function useGptChat(id: string) {
         const [g, s] = await Promise.all([gptsApi.get(id), gptsApi.createSession(id)]);
         if (cancelled) return;
         setGpt(g);
-        setSessionId(s.session_id);
+        setSessionId(s.sessionId);
       } catch {
         if (!cancelled) toast.error('GPT를 불러오지 못했습니다.');
       }

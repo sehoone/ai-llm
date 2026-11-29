@@ -50,10 +50,10 @@ export function ArtifactCard({ artifact, sessionName, selected, onClick, onDelet
     >
       <div className="flex items-center gap-2">
         <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-          {TYPE_LABELS[artifact.artifact_type] ?? artifact.artifact_type}
+          {TYPE_LABELS[artifact.artifactType] ?? artifact.artifactType}
         </span>
-        <span className="text-[10px] text-muted-foreground">v{artifact.current_version}</span>
-        {artifact.is_published && <Globe className="size-3 text-green-500" aria-label="공개됨" />}
+        <span className="text-[10px] text-muted-foreground">v{artifact.currentVersion}</span>
+        {artifact.isPublished && <Globe className="size-3 text-green-500" aria-label="공개됨" />}
         <button
           type="button"
           onClick={(e) => {
@@ -72,7 +72,7 @@ export function ArtifactCard({ artifact, sessionName, selected, onClick, onDelet
       </div>
 
       <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-        <span>{formatWhen(artifact.updated_at)}</span>
+        <span>{formatWhen(artifact.updatedAt)}</span>
         {sessionName && (
           <>
             <span>·</span>

@@ -23,7 +23,7 @@ const formSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   description: z.string().optional(),
   instructions: z.string().min(1, 'Instructions are required'),
-  is_public: z.boolean(),
+  isPublic: z.boolean(),
   // model: z.string().default('gpt-4-turbo'),
 })
 
@@ -40,7 +40,7 @@ export function GptForm({ initialData, onSubmit, isLoading }: GptFormProps) {
       name: '',
       description: '',
       instructions: '',
-      is_public: false,
+      isPublic: false,
     },
   })
 
@@ -50,7 +50,7 @@ export function GptForm({ initialData, onSubmit, isLoading }: GptFormProps) {
         name: initialData.name,
         description: initialData.description || '',
         instructions: initialData.instructions,
-        is_public: initialData.is_public,
+        isPublic: initialData.isPublic,
       })
     }
   }, [initialData, form])
@@ -116,7 +116,7 @@ export function GptForm({ initialData, onSubmit, isLoading }: GptFormProps) {
         />
         <FormField
           control={form.control}
-          name='is_public'
+          name='isPublic'
           render={({ field }) => (
             <FormItem className='flex flex-row items-center justify-between rounded-lg border p-4'>
               <div className='space-y-0.5'>

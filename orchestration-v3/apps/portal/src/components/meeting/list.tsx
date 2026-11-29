@@ -88,14 +88,14 @@ export function MeetingList() {
               onClick={() => router.push(`/meeting-minutes/${m.id}`)}
             >
               <span className='min-w-0 flex-1 truncate font-medium'>
-                {m.title || m.audio_filename || '제목 없음'}
+                {m.title || m.audioFilename || '제목 없음'}
               </span>
               <span className='w-28 shrink-0'>
                 <StatusBadge status={m.status} />
               </span>
-              <span className='w-16 shrink-0'>{formatDuration(m.audio_duration_sec)}</span>
+              <span className='w-16 shrink-0'>{formatDuration(m.audioDurationSec)}</span>
               <span className='hidden w-40 shrink-0 text-muted-foreground sm:block'>
-                {new Date(m.created_at).toLocaleString('ko-KR')}
+                {new Date(m.createdAt).toLocaleString('ko-KR')}
               </span>
               <span className='w-8 shrink-0'>
                 <Button

@@ -15,9 +15,9 @@ export function MinutesPanel({ content }: { content: MinutesContent }) {
     agenda = [],
     discussion = [],
     decisions = [],
-    action_items = [],
+    actionItems = [],
     summary,
-    next_steps = [],
+    nextSteps = [],
   } = content
 
   return (
@@ -74,10 +74,10 @@ export function MinutesPanel({ content }: { content: MinutesContent }) {
           </Section>
         )}
 
-        {action_items.length > 0 && (
+        {actionItems.length > 0 && (
           <Section title='액션 아이템'>
             <ul className='space-y-1.5 text-sm'>
-              {action_items.map((a, i) => (
+              {actionItems.map((a, i) => (
                 <li key={i} className='flex items-start gap-2'>
                   <input type='checkbox' disabled className='mt-1' />
                   <span>
@@ -102,10 +102,10 @@ export function MinutesPanel({ content }: { content: MinutesContent }) {
           </Section>
         )}
 
-        {next_steps.length > 0 && (
+        {nextSteps.length > 0 && (
           <Section title='다음 단계'>
             <ul className='list-inside list-disc space-y-1 text-sm'>
-              {next_steps.map((n, i) => (
+              {nextSteps.map((n, i) => (
                 <li key={i}>{n}</li>
               ))}
             </ul>
