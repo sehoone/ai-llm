@@ -11,8 +11,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Upload } from 'lucide-react'
-import { ragApi, type DocumentResponse, type DocumentDetailResponse } from '@/api/rag'
-import { ragGroupApi, type RagGroup, type RagKey } from '@/api/rag-groups'
+import {
+  ragApi,
+  type DocumentResponse,
+  type DocumentDetailResponse,
+  type RagGroup,
+  type RagKey,
+} from '@/api/rag'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 import { UploadForm } from './components/upload-form'
@@ -51,7 +56,7 @@ export default function RagDocuments() {
 
   const fetchGroupsAndKeys = async () => {
     try {
-      const [g, k] = await Promise.all([ragGroupApi.listGroups(), ragGroupApi.listKeys()])
+      const [g, k] = await Promise.all([ragApi.listGroups(), ragApi.listKeys()])
       setGroups(g)
       setKeys(k)
     } catch (error) {

@@ -18,7 +18,7 @@ function toHistoryItem(h: V3HistoryItem): ChatHistoryResponse {
   return { ...h, sessionId: String(h.sessionId) }
 }
 
-export const chatService = {
+export const chatApi = {
   // ── 관리자 대화 이력 (v3: /api/v1/chat/history/*, 관리자 전용 — 403이면 권한 없음) ──
   // 한 행 = user 메시지(질문) + 뒤이은 assistant 메시지(답변). id는 user 메시지 id.
   getAllChatHistory: async (limit = 10, offset = 0, search = ''): Promise<ChatHistoryListResponse> => {

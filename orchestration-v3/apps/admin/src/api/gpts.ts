@@ -33,7 +33,7 @@ export interface GPTChatRequest {
   llmResourceId?: number
 }
 
-export const customGptApi = {
+export const gptsApi = {
   // ── CRUD ─────────────────────────────────────────────────────────────────
   create: async (data: CreateCustomGPTData) => (await api.post<CustomGPT>('v1/gpts/', data)).data,
   getAll: async () => (await api.get<CustomGPT[]>('v1/gpts/')).data,

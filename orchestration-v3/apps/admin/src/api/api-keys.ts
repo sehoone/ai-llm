@@ -11,11 +11,13 @@ export interface CreateApiKeyRequest {
 
 const BASE = 'v1/api-keys'
 
-export const getApiKeys = async (): Promise<ApiKey[]> => (await api.get<ApiKey[]>(BASE)).data
+export const apiKeysApi = {
+  list: async (): Promise<ApiKey[]> => (await api.get<ApiKey[]>(BASE)).data,
 
-export const createApiKey = async (data: CreateApiKeyRequest): Promise<ApiKey> =>
-  (await api.post<ApiKey>(BASE, data)).data
+  create: async (data: CreateApiKeyRequest): Promise<ApiKey> =>
+    (await api.post<ApiKey>(BASE, data)).data,
 
-export const revokeApiKey = async (id: number): Promise<void> => {
-  await api.delete(`${BASE}/${id}`)
+  remove: async (id: number): Promise<void> => {
+    await api.delete(`${BASE}/${id}`)
+  },
 }

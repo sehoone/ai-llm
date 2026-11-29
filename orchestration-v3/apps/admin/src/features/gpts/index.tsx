@@ -11,7 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { customGptApi, type CustomGPT } from '@/api/custom-gpts'
+import { gptsApi, type CustomGPT } from '@/api/gpts'
 import { useRouter } from 'next/navigation'
 import { Main } from '@/components/layout/main'
 import { Header } from '@/components/layout/header'
@@ -29,7 +29,7 @@ export function Gpts() {
   useEffect(() => {
     const loadGpts = async () => {
       try {
-        const data = await customGptApi.getAll()
+        const data = await gptsApi.getAll()
         setGpts(data)
       } catch (error) {
         logger.error('Failed to load GPTs', error)
@@ -42,7 +42,7 @@ export function Gpts() {
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this GPT?')) return
     try {
-      await customGptApi.delete(id)
+      await gptsApi.delete(id)
       setGpts(gpts.filter((g) => g.id !== id))
       toast.success('GPT deleted successfully')
     } catch (error) {

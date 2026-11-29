@@ -16,7 +16,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
-import { type CreateCustomGPTData, type CustomGPT } from '@/api/custom-gpts'
+import { type CreateCustomGPTData, type CustomGPT } from '@/api/gpts'
 import { useEffect } from 'react'
 
 const formSchema = z.object({

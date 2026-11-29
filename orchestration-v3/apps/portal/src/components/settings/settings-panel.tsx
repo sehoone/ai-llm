@@ -18,7 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { userApi, type Me } from '@/api/user';
+import { usersApi, type Me } from '@/api/users';
 import { chatApi } from '@/api/chat';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -67,7 +67,7 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
 
   React.useEffect(() => setMounted(true), []);
   React.useEffect(() => {
-    userApi
+    usersApi
       .me()
       .then((m) => {
         setMe(m);
@@ -91,7 +91,7 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
         toast.message('변경 사항이 없습니다.');
         return;
       }
-      const updated = await userApi.updateMe(body);
+      const updated = await usersApi.updateMe(body);
       setMe(updated);
       toast.success('프로필을 저장했습니다.');
     } catch {
@@ -112,7 +112,7 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
     }
     setSavingPw(true);
     try {
-      await userApi.changePassword(curPw, newPw);
+      await usersApi.changePassword(curPw, newPw);
       setCurPw('');
       setNewPw('');
       setConfirmPw('');

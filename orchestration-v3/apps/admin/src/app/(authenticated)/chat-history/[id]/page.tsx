@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { chatService } from '@/api/chat'
+import { chatApi } from '@/api/chat'
 import { type AttachmentMeta, type ChatHistoryResponse } from '@/types/chat-api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -25,7 +25,7 @@ function AttachmentItem({ attachment }: { attachment: AttachmentMeta }) {
   const handleDownload = async () => {
     try {
       setDownloading(true)
-      await chatService.downloadAttachment(attachment)
+      await chatApi.downloadAttachment(attachment)
     } catch (err) {
       logger.error('Download failed', err)
       toast.error('다운로드에 실패했습니다')
@@ -76,7 +76,7 @@ export default function ChatHistoryDetailPage() {
       try {
         setLoading(true)
         const id = Array.isArray(params.id) ? params.id[0] : params.id
-        const result = await chatService.getChatHistoryDetail(Number(id))
+        const result = await chatApi.getChatHistoryDetail(Number(id))
         setData(result)
       } catch (err: any) {
         logger.error(err)

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef, Fragment } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { customGptApi, type CustomGPT, type GPTSession } from '@/api/custom-gpts'
+import { gptsApi, type CustomGPT, type GPTSession } from '@/api/gpts'
 import { type Message } from '@/types/chat-api'
 import { ChatArea } from '@/features/chats/components/chat-area'
 import { Header } from '@/components/layout/header'
@@ -79,7 +79,7 @@ export function GptChat() {
 
   const loadGpt = async () => {
     try {
-      const data = await customGptApi.get(gptId)
+      const data = await gptsApi.get(gptId)
       setGpt(data)
     } catch (error) {
       logger.error('Failed to load GPT', error)
@@ -90,7 +90,7 @@ export function GptChat() {
 
   const loadSessions = async () => {
     try {
-      const data = await customGptApi.getSessions(gptId)
+      const data = await gptsApi.getSessions(gptId)
       setSessions(data)
       // Auto-select the most recent session
       if (data.length > 0) {
@@ -105,7 +105,7 @@ export function GptChat() {
 
   const loadMessages = async (sessionId: string) => {
     try {
-      const data = await customGptApi.getMessages(gptId, sessionId)
+      const data = await gptsApi.getMessages(gptId, sessionId)
       setMessages(data)
     } catch (error) {
       logger.error('Failed to load GPT messages', error)
@@ -115,7 +115,7 @@ export function GptChat() {
 
   const handleCreateSession = async () => {
     try {
-      const newSession = await customGptApi.createSession(gptId)
+      const newSession = await gptsApi.createSession(gptId)
       setSessions((prev) => [newSession, ...prev])
       setSelectedSessionId(newSession.sessionId)
       setMobileSelectedSessionId(newSession.sessionId)
@@ -129,7 +129,7 @@ export function GptChat() {
   const handleDeleteSession = async () => {
     if (!sessionToDelete) return
     try {
-      await customGptApi.deleteSession(gptId, sessionToDelete)
+      await gptsApi.deleteSession(gptId, sessionToDelete)
       setSessions((prev) => prev.filter((s) => s.sessionId !== sessionToDelete))
       if (selectedSessionId === sessionToDelete) {
         setSelectedSessionId(null)
@@ -169,7 +169,7 @@ export function GptChat() {
     let currentResponse = ''
 
     try {
-      await customGptApi.streamMessage(
+      await gptsApi.streamMessage(
         gptId,
         selectedSessionId,
         [...messages, userMessage],

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { customGptApi, type CustomGPT, type UpdateCustomGPTData } from '@/api/custom-gpts'
+import { gptsApi, type CustomGPT, type UpdateCustomGPTData } from '@/api/gpts'
 import { GptForm } from './components/gpt-form'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
@@ -27,7 +27,7 @@ export function EditGpt() {
       if (!gptId) return
       setIsLoading(true)
       try {
-        const data = await customGptApi.get(gptId)
+        const data = await gptsApi.get(gptId)
         setGpt(data)
       } catch (error) {
         logger.error('Failed to load GPT', error)
@@ -44,7 +44,7 @@ export function EditGpt() {
     if (!gptId) return
     setIsSaving(true)
     try {
-      const updatedGpt = await customGptApi.update(gptId, data)
+      const updatedGpt = await gptsApi.update(gptId, data)
       setGpt(updatedGpt)
       toast.success('GPT updated successfully')
     } catch (error) {

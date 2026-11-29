@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import useDialogState from '@/hooks/use-dialog-state'
 import { type User } from '../data/schema'
-import * as userApi from '@/api/users'
+import { usersApi } from '@/api/users'
 import { logger } from '@/lib/logger'
 
 type UsersDialogType = 'invite' | 'add' | 'edit' | 'delete'
@@ -31,7 +31,7 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
   const fetchUsers = async () => {
     setIsLoading(true)
     try {
-      const data = await userApi.getUsers()
+      const data = await usersApi.list()
       setUsers(data)
     } catch (error) {
       logger.error('Failed to fetch users', error)
@@ -46,7 +46,7 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
 
   const addUser = async (user: Partial<User>) => {
     try {
-      const newUser = await userApi.createUser(user)
+      const newUser = await usersApi.create(user)
       setUsers((prev) => [newUser, ...prev])
     } catch (error) {
       logger.error('Failed to create user', error)
@@ -56,7 +56,7 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
 
   const updateUser = async (updatedUser: User) => {
     try {
-      const res = await userApi.updateUser(updatedUser.id, updatedUser)
+      const res = await usersApi.update(updatedUser.id, updatedUser)
       setUsers((prev) =>
         prev.map((user) => (user.id === res.id ? res : user))
       )
@@ -68,7 +68,7 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
 
   const deleteUser = async (deletedUser: User) => {
     try {
-      await userApi.deleteUser(deletedUser.id)
+      await usersApi.remove(deletedUser.id)
       setUsers((prev) => prev.filter((user) => user.id !== deletedUser.id))
     } catch (error) {
       logger.error('Failed to delete user', error)

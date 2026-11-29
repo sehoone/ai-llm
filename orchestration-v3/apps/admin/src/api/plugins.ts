@@ -7,33 +7,35 @@ const BASE = 'v1/plugins'
 export type PluginStatus = 'draft' | 'published' | 'deprecated'
 export type PluginItemType = 'connector' | 'skill' | 'rag' | 'tool_policy'
 
+// 프론트는 camelCase — axios 경계(keysToCamel/keysToSnake)가 백엔드 snake와 변환.
+// config는 자유형 dict(OPAQUE_KEYS)라 변환 제외 — 값 그대로 보존.
 export interface PluginCategory {
   id: string
   slug: string
   name: string
   description: string | null
   icon: string
-  sort_order: number
+  sortOrder: number
 }
 
 export interface PluginItem {
   id: string
-  item_type: PluginItemType
-  ref_id: string | null
+  itemType: PluginItemType
+  refId: string | null
   config: Record<string, unknown>
   sort: number
 }
 
 export interface PluginItemInput {
-  item_type: PluginItemType
-  ref_id?: string | null
+  itemType: PluginItemType
+  refId?: string | null
   config?: Record<string, unknown>
   sort?: number
 }
 
 export interface Plugin {
   id: string
-  category_id: string | null
+  categoryId: string | null
   name: string
   description: string | null
   icon: string
@@ -41,22 +43,22 @@ export interface Plugin {
   version: string
   status: PluginStatus
   visibility: string
-  sort_order: number
-  author_id: number | null
-  created_at: string
-  updated_at: string | null
+  sortOrder: number
+  authorId: number | null
+  createdAt: string
+  updatedAt: string | null
   items: PluginItem[]
 }
 
 export interface CreatePluginData {
   name: string
   description?: string
-  category_id?: string | null
+  categoryId?: string | null
   icon?: string
   color?: string
   version?: string
   visibility?: string
-  sort_order?: number
+  sortOrder?: number
 }
 
 export type UpdatePluginData = Partial<CreatePluginData> & { status?: PluginStatus }
@@ -66,7 +68,7 @@ export interface CategoryData {
   name: string
   description?: string
   icon?: string
-  sort_order?: number
+  sortOrder?: number
 }
 
 export const pluginsApi = {

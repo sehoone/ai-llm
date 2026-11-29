@@ -19,7 +19,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { DataTablePagination, DataTableToolbar } from '@/components/data-table'
-import { chatService } from '@/api/chat'
+import { chatApi } from '@/api/chat'
 import { type ChatHistoryResponse } from '@/types/chat-api'
 import { logger } from '@/lib/logger'
 import { toast } from 'sonner'
@@ -44,7 +44,7 @@ export function ChatHistoryTable() {
   const loadData = useCallback(async () => {
     try {
       const offset = pagination.pageIndex * pagination.pageSize
-      const result = await chatService.getAllChatHistory(
+      const result = await chatApi.getAllChatHistory(
         pagination.pageSize,
         offset,
         globalFilter ?? ''

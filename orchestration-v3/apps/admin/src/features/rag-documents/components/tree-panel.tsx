@@ -19,7 +19,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { toast } from 'sonner'
-import { ragGroupApi, type RagGroup, type RagKey } from '@/api/rag-groups'
+import { ragApi, type RagGroup, type RagKey } from '@/api/rag'
 import { logger } from '@/lib/logger'
 
 export type SelectedNode =
@@ -54,10 +54,10 @@ function GroupFormDialog({ open, onClose, initial, onSave }: {
     setSaving(true)
     try {
       if (initial) {
-        await ragGroupApi.updateGroup(initial.id, { name: name.trim(), description: description.trim() || undefined, color })
+        await ragApi.updateGroup(initial.id, { name: name.trim(), description: description.trim() || undefined, color })
         toast.success('그룹이 수정되었습니다')
       } else {
-        await ragGroupApi.createGroup({ name: name.trim(), description: description.trim() || undefined, color })
+        await ragApi.createGroup({ name: name.trim(), description: description.trim() || undefined, color })
         toast.success('그룹이 생성되었습니다')
       }
       onSave()
@@ -124,14 +124,14 @@ function IndexFormDialog({ open, onClose, initial, groups, defaultGroup, onSave 
     setSaving(true)
     try {
       if (initial) {
-        await ragGroupApi.updateKey(initial.id, {
+        await ragApi.updateKey(initial.id, {
           ragGroup: ragGroup.trim(),
           description: description.trim() || undefined,
           ragType: ragType,
         })
         toast.success('인덱스가 수정되었습니다')
       } else {
-        await ragGroupApi.createKey({
+        await ragApi.createKey({
           ragKey: ragKey.trim(),
           ragGroup: ragGroup.trim(),
           description: description.trim() || undefined,
@@ -222,7 +222,7 @@ function DeleteIndexDialog({ open, onClose, index, onDeleted }: {
   const handleDelete = async () => {
     setDeleting(true)
     try {
-      await ragGroupApi.deleteKey(index.id, deleteDocs)
+      await ragApi.deleteKey(index.id, deleteDocs)
       toast.success(deleteDocs ? '인덱스와 문서가 삭제되었습니다' : '인덱스가 삭제되었습니다')
       onDeleted()
       onClose()
@@ -324,7 +324,7 @@ function GroupRow({ group, keys, groups, selected, onSelect, onRefresh }: {
   const handleDelete = async () => {
     setDeleting(true)
     try {
-      await ragGroupApi.deleteGroup(group.id)
+      await ragApi.deleteGroup(group.id)
       toast.success('그룹이 삭제되었습니다')
       onRefresh()
     } catch (e) {

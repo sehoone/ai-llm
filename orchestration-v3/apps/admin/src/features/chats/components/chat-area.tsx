@@ -3,7 +3,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-import { chatService } from '@/api/chat'
+import { chatApi } from '@/api/chat'
 import { type FileAttachment, type Message, type StreamPhase } from '@/types/chat-api'
 import { cn } from '@/lib/utils'
 import { markdownComponents } from '@/components/markdown-components'
@@ -360,7 +360,7 @@ export const ChatArea = memo(function ChatArea({ messages, isLoading, streamPhas
                             </div>
                             <button
                               type='button'
-                              onClick={() => chatService.downloadAttachment(att)}
+                              onClick={() => chatApi.downloadAttachment(att)}
                               className='ml-1 transition-colors hover:text-foreground'
                               title='다운로드'
                             >

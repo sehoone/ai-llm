@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { RagGroup, RagKey } from '@/api/rag-groups'
+import type { RagGroup, RagKey } from '@/api/rag'
 
 interface UploadConfigurationProps {
   ragType: 'user_isolated' | 'chatbot_shared' | 'natural_search'

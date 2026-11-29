@@ -154,7 +154,7 @@ function PluginsTab({
                   <span className='text-xs text-muted-foreground'>v{p.version}</span>
                 </div>
                 <div className='truncate text-xs text-muted-foreground'>
-                  {catName(p.category_id)} · 번들 {p.items.length}개 · {p.visibility}
+                  {catName(p.categoryId)} · 번들 {p.items.length}개 · {p.visibility}
                 </div>
               </div>
               {p.status !== 'published' && (
@@ -200,15 +200,15 @@ function PluginForm({
 }) {
   const [name, setName] = useState(plugin?.name ?? '')
   const [description, setDescription] = useState(plugin?.description ?? '')
-  const [categoryId, setCategoryId] = useState(plugin?.category_id ?? '')
+  const [categoryId, setCategoryId] = useState(plugin?.categoryId ?? '')
   const [icon, setIcon] = useState(plugin?.icon ?? 'puzzle')
   const [color, setColor] = useState(plugin?.color ?? '#6366f1')
   const [version, setVersion] = useState(plugin?.version ?? '0.1.0')
   const [visibility, setVisibility] = useState(plugin?.visibility ?? 'all')
   const [items, setItems] = useState<PluginItemInput[]>(
     (plugin?.items ?? []).map((it) => ({
-      item_type: it.item_type,
-      ref_id: it.ref_id ?? '',
+      itemType: it.itemType,
+      refId: it.refId ?? '',
       config: it.config,
       sort: it.sort,
     }))
@@ -225,19 +225,19 @@ function PluginForm({
       const payload: CreatePluginData = {
         name: name.trim(),
         description: description.trim() || undefined,
-        category_id: categoryId || null,
+        categoryId: categoryId || null,
         icon: icon.trim() || 'puzzle',
         color: color.trim() || '#6366f1',
         version: version.trim() || '0.1.0',
         visibility: visibility.trim() || 'all',
       }
       const saved = plugin ? await pluginsApi.update(plugin.id, payload) : await pluginsApi.create(payload)
-      // 번들 구성은 PUT /items로 전량 교체. ref_id 빈 행(tool_policy 제외)은 제외.
+      // 번들 구성은 PUT /items로 전량 교체. refId 빈 행(tool_policy 제외)은 제외.
       const cleaned = items
-        .filter((it) => it.item_type === 'tool_policy' || (it.ref_id ?? '').trim())
+        .filter((it) => it.itemType === 'tool_policy' || (it.refId ?? '').trim())
         .map((it, i) => ({
-          item_type: it.item_type,
-          ref_id: (it.ref_id ?? '').trim() || null,
+          itemType: it.itemType,
+          refId: (it.refId ?? '').trim() || null,
           config: it.config ?? {},
           sort: i,
         }))
@@ -292,7 +292,7 @@ function PluginForm({
           <Button
             size='sm'
             variant='outline'
-            onClick={() => setItems((prev) => [...prev, { item_type: 'connector', ref_id: '', config: {}, sort: prev.length }])}
+            onClick={() => setItems((prev) => [...prev, { itemType: 'connector', refId: '', config: {}, sort: prev.length }])}
           >
             <Plus className='size-3.5' /> 항목 추가
           </Button>
@@ -306,8 +306,8 @@ function PluginForm({
           <div key={idx} className='flex items-center gap-2'>
             <select
               className={selectCls}
-              value={it.item_type}
-              onChange={(e) => updateItem(idx, { item_type: e.target.value as PluginItemType })}
+              value={it.itemType}
+              onChange={(e) => updateItem(idx, { itemType: e.target.value as PluginItemType })}
             >
               {ITEM_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -315,7 +315,7 @@ function PluginForm({
                 </option>
               ))}
             </select>
-            {it.item_type === 'tool_policy' ? (
+            {it.itemType === 'tool_policy' ? (
               <Input
                 className='flex-1 font-mono text-xs'
                 placeholder='{"tool":"jira.create","tier":"AUTO"}'
@@ -331,9 +331,9 @@ function PluginForm({
             ) : (
               <Input
                 className='flex-1'
-                placeholder={`${it.item_type} id`}
-                value={it.ref_id ?? ''}
-                onChange={(e) => updateItem(idx, { ref_id: e.target.value })}
+                placeholder={`${it.itemType} id`}
+                value={it.refId ?? ''}
+                onChange={(e) => updateItem(idx, { refId: e.target.value })}
               />
             )}
             <button
@@ -382,7 +382,7 @@ function CategoriesTab({
       await pluginsApi.createCategory({
         slug: slug.trim(),
         name: name.trim(),
-        sort_order: Number(sort) || 0,
+        sortOrder: Number(sort) || 0,
       })
       setSlug('')
       setName('')
@@ -422,7 +422,7 @@ function CategoriesTab({
           <div className='min-w-0 flex-1'>
             <div className='truncate font-medium'>{c.name}</div>
             <div className='truncate text-xs text-muted-foreground'>
-              {c.slug} · 정렬 {c.sort_order}
+              {c.slug} · 정렬 {c.sortOrder}
             </div>
           </div>
           <button

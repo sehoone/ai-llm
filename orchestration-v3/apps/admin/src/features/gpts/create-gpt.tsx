@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { customGptApi, type CreateCustomGPTData } from '@/api/custom-gpts'
+import { gptsApi, type CreateCustomGPTData } from '@/api/gpts'
 import { GptForm } from './components/gpt-form'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
@@ -23,7 +23,7 @@ export function CreateGpt() {
   const handleSubmit = async (data: CreateCustomGPTData) => {
     setIsLoading(true)
     try {
-      await customGptApi.create({
+      await gptsApi.create({
         ...data,
         ragKey: ragKey,
       })
