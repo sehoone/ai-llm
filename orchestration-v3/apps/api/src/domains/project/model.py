@@ -3,7 +3,7 @@
 - `project`: 대화·지침·지식을 묶는 작업공간. 대화는 chat 스택 재사용(`chat_session.project_id`),
   지식은 rag 전용 그룹 재사용(`rag_key`/`rag_group` 1:1 프로비저닝).
 
-FK 없음 — 연쇄 정리는 앱(repository)이 명시 수행(chat·gpts 도메인 관례와 동일).
+FK 없음 — 연쇄 정리는 앱(repository)이 명시 수행(chat 도메인 관례와 동일).
 """
 
 from __future__ import annotations

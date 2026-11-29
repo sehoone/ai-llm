@@ -1,12 +1,18 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 from sqlmodel import Session
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from src.core.config import settings
-from src.core.db import check_connection, engine
+from src.core.db import check_connection, engine, ping
+from src.core.errors import register_exception_handlers
 from src.core.logging import configure_logging
 from src.core.middleware import RequestLoggingMiddleware
+from src.core.storage import check_storage
 from src.domains.api_key.api import router as api_key_router
 from src.domains.artifact.api import public_router as artifact_public_router
 from src.domains.artifact.api import router as artifact_router
@@ -16,10 +22,10 @@ from src.domains.chat.api import router as chat_router
 from src.domains.chat.maintenance import chat_maintenance_scheduler
 from src.domains.chat.service import start_checkpointer, stop_checkpointer
 from src.domains.connector.api import router as connector_router
-from src.domains.gpts.api import router as gpts_router
+from src.domains.dashboard.api import router as dashboard_router
 from src.domains.llm_resource.api import router as llm_resource_router
 from src.domains.meeting.api import router as meeting_router
-from src.domains.meeting.service import fail_stuck_meetings
+from src.domains.plugin.api import router as plugin_router
 from src.domains.project.api import router as project_router
 from src.domains.rag.api import router as rag_router
 from src.domains.skill.api import router as skill_router
@@ -41,8 +47,6 @@ async def lifespan(app: FastAPI):
     # 기동 시 seed 관리자 보장 (최초 로그인용 — SEED_ADMIN_PASSWORD 설정 시).
     with Session(engine) as session:
         ensure_seed_admin(session)
-    # 인프로세스 BackgroundTask로 처리되는 회의는 재시작 시 고아가 된다 → 비종료 상태를 FAILED로 정리.
-    fail_stuck_meetings()
     # chat 체크포인터(ADR-0028): postgres 모드면 AsyncPostgresSaver 풀을 열고 그래프를 교체(내구화).
     # memory 모드(기본)면 no-op. 풀 open 실패 시 기동 실패(내구성 상실을 숨기지 않음).
     await start_checkpointer()
@@ -50,8 +54,19 @@ async def lifespan(app: FastAPI):
     workflow_scheduler.start()
     # chat 유지보수 스윕(ADR-0029) — 만료 승인 정리. 비활성/미설치면 no-op.
     chat_maintenance_scheduler.start()
+    # 작업 큐 워커(ADR-0032 Phase 2) — in-process면 asyncio 태스크로 기동(bare-metal·단일 인스턴스).
+    # docker는 전용 worker 컨테이너를 쓰므로 off. 큐는 재시작 시 작업을 잃지 않는다.
+    worker_stop = asyncio.Event()
+    worker_task: asyncio.Task | None = None
+    if settings.worker_in_process:
+        from src.worker import worker_loop
+
+        worker_task = asyncio.create_task(worker_loop(worker_stop))
     yield
-    # 종료 시 스케줄러 정리 + 체크포인터 풀 닫기 + 버퍼된 Langfuse 트레이스 flush (ADR-0007/0019/0028/0029).
+    # 종료 시 워커 정지 + 스케줄러 정리 + 체크포인터 풀 닫기 + Langfuse flush (ADR-0032 등).
+    if worker_task is not None:
+        worker_stop.set()
+        await worker_task
     workflow_scheduler.shutdown()
     chat_maintenance_scheduler.shutdown()
     await stop_checkpointer()
@@ -60,13 +75,41 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="orchestration-v3 api", version="0.1.0", lifespan=lifespan)
 
+# 전역 예외 핸들러 (ADR-0032) — 모든 에러를 ApiResponse(success=False)로 정규화(프론트 unwrap 계약).
+register_exception_handlers(app)
+
+# 허용 Host 화이트리스트 (ADR-0032) — "*"가 아니면 Host 헤더를 검증(스푸핑 차단). 상용에서 좁힌다.
+if settings.allowed_hosts_list != ["*"]:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts_list)
+
 # 요청 상관관계 + 액세스 로그 (ADR-0031). 순수 ASGI 미들웨어로 엔드포인트와 컨텍스트를 공유한다.
 app.add_middleware(RequestLoggingMiddleware)
 
+# Prometheus 메트릭 (ADR-0032 Phase 2) — GET /metrics 노출(요청 수·지연·상태코드).
+# 내부망 전용(nginx는 /api/·/health*만 프록시). prometheus가 api:8000을 직접 스크레이프.
+Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
+
+# ── 헬스 (ADR-0032) ──
+# liveness: 프로세스 생존만(의존성 미조회) — k8s/compose가 재시작 판단. /health는 하위호환 별칭.
+# readiness: DB(필수)+스토리지(권장)까지 확인 — LB가 트래픽 투입/드레인 판단.
 @app.get("/health")
-def health() -> dict[str, str]:
+@app.get("/health/live")
+def health_live() -> dict[str, str]:
     return {"status": "ok", "env": settings.app_env}
+
+
+@app.get("/health/ready")
+def health_ready() -> JSONResponse:
+    db_ok = ping()
+    # 스토리지는 soft: 다운돼도 텍스트 챗은 동작하므로 readiness를 깨지 않고 상태만 보고한다.
+    storage_ok = check_storage()
+    ready = db_ok  # DB는 hard — 실패 시 503으로 트래픽 차단.
+    body = {
+        "status": "ok" if ready else "unavailable",
+        "checks": {"db": "ok" if db_ok else "fail", "storage": "ok" if storage_ok else "fail"},
+    }
+    return JSONResponse(status_code=200 if ready else 503, content=body)
 
 
 # ── 인증 (ID/PW 로그인 → HS256 JWT 발급) ──
@@ -77,12 +120,12 @@ app.include_router(user_router, prefix="/api/v1/users", tags=["users"])
 app.include_router(api_key_router, prefix="/api/v1/api-keys", tags=["api-keys"])
 app.include_router(llm_resource_router, prefix="/api/v1/llm-resources", tags=["llm-resources"])
 
+# dashboard: 관리자 운영 집계 (KPI·사용량 시계열·상태 분포·최근 활동) — 읽기 전용
+app.include_router(dashboard_router, prefix="/api/v1/dashboard", tags=["dashboard"])
+
 # ── LLM 도메인 라우터 ──
 # chat: 메시지 전송·승인(HITL) — SSE (ADR-0008)
 app.include_router(chat_router, prefix="/api/v1/chat", tags=["chat"])
-
-# gpts: 사용자 정의 커스텀 GPT — CRUD·세션·채팅(SSE) (V2 chatbot/custom_gpts 포팅)
-app.include_router(gpts_router, prefix="/api/v1/gpts", tags=["gpts"])
 
 # project: 대화·지침·지식 작업공간 — chat 재사용 + rag 지식 (ADR-0021)
 app.include_router(project_router, prefix="/api/v1/projects", tags=["projects"])
@@ -92,6 +135,9 @@ app.include_router(skill_router, prefix="/api/v1/skills", tags=["skills"])
 
 # connector: 챗 도구를 사내 MCP 서버로 확장 — CRUD·도구 미리보기 (ADR-0022)
 app.include_router(connector_router, prefix="/api/v1/connectors", tags=["connectors"])
+
+# plugin: 설치형 능력 번들 + 카테고리 마켓플레이스 — 저작(admin)·설치(portal) (ADR-0030)
+app.include_router(plugin_router, prefix="/api/v1/plugins", tags=["plugins"])
 
 # rag: 지식베이스 그룹·키·문서 + 검색 (ADR-0012)
 app.include_router(rag_router, prefix="/api/v1/rag", tags=["rag"])

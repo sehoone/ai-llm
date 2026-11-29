@@ -1,7 +1,7 @@
 # ADR-0030: 플러그인 — 설치형 능력 번들 + 마켓플레이스 (plugin 도메인 + 거버넌스)
 
 - 상태: Proposed
-- 날짜: 2026-11-22
+- 날짜: 2026-11-22 (2026-11-28 카테고리 taxonomy 보강)
 - 결정자: sehoone
 - 관련: [ADR-0022](0022-connectors-mcp.md) (커넥터 — 플러그인이 번들하는 MCP 도구) · [ADR-0024](0024-skills-instruction-presets.md) (스킬 — 플러그인이 번들하는 지침 프리셋) · [ADR-0012](0012-engine-rag.md) (RAG — 플러그인이 번들하는 지식팩) · [ADR-0008](0008-chat-human-approval.md) (HITL — 플러그인 도구의 위험 티어/승인) · [ADR-0021](0021-projects.md) (프로젝트 — 공존하는 개인 작업공간, 플러그인과 대비) · [ADR-0020](0020-user-portal-frontend.md) (포털 — 마켓플레이스 UI·데이터 스코핑) · [ADR-0023](0023-admin-portal-split.md) (관리자/포털 분리 — 저작은 admin, 설치는 portal) · [ADR-0005](0005-ai-engine-layer.md) (engine↔domain 경계 — 플러그인은 engine 무변경)
 
@@ -32,15 +32,27 @@ claude.ai의 **플러그인(`claude.ai/plugins`)** 은 능력을 하나로 묶�
 
 ### 2. 새 도메인 `domains/plugin/` (수직 슬라이스, engine 무변경)
 
-CLAUDE.md 규칙대로 `api·service·repository·schema·model` 슬라이스 + `main.py` 라우터 등록. AI 연산 없음(ADR-0005 경계 준수). 테이블 3종(uuid PK — gpts/connector/skill 관례):
+CLAUDE.md 규칙대로 `api·service·repository·schema·model` 슬라이스 + `main.py` 라우터 등록. AI 연산 없음(ADR-0005 경계 준수). 테이블 4종(uuid PK — gpts/connector/skill 관례):
+
+**`llmonl.plugin_category`** (관리형 분류 — claude.ai/plugins의 "카테고리별 섹션"):
+
+```
+id TEXT PK · slug TEXT UNIQUE · name · description · icon TEXT
+sort_order INT DEFAULT 0            -- 마켓플레이스 섹션 노출 순서
+created_at · updated_at
+```
+
+카테고리는 **관리자가 큐레이션**하는 1급 엔티티다(평면 태그가 아님). 마켓플레이스는 이 카테고리로 **섹션 그룹핑**해 노출한다(claude.ai 패리티 — 사용자 요청 핵심). 플러그인은 0..1 카테고리에 속한다(`category_id` nullable — 미분류 = "기타" 섹션).
 
 **`llmonl.plugin`** (카탈로그 엔트리 — admin 저작):
 
 ```
-id TEXT PK · name · description · icon TEXT · color TEXT
+id TEXT PK · category_id TEXT        -- → plugin_category.id (nullable, FK 없음 — 도메인 관례)
+name · description · icon TEXT · color TEXT
 version TEXT DEFAULT '0.1.0'
 status TEXT DEFAULT 'draft'          -- draft | published | deprecated
 visibility TEXT DEFAULT 'all'        -- all | role:<name>  (역할별 가시성 — claude.ai 관리자 모델)
+sort_order INT DEFAULT 0             -- 카테고리 내 카드 정렬
 author_id BIGINT                     -- 저작 관리자
 created_at · updated_at
 ```
@@ -91,6 +103,8 @@ FK 없이 repository가 연쇄 정리(chat/gpts/project 비정규화 관례 — 
 
 → 순수 합성이라 **engine 코드·새 승인 체계 없음**. 플러그인은 chat의 전 기능(HITL·스트리밍·아티팩트·첨부·메모리)을 자동 획득.
 
+> **구현(2026-11-28)**: 커넥터 wiring과 함께 도구 합성 경로가 실연결됐다(ADR-0022 §3 seam 실현). `ChatService._build_registry(user)`가 `ask_user ∪ 활성 커넥터 ∪ 설치·활성 플러그인 커넥터`를 조립하고 플러그인 `tool_policy`로 AUTO 승격한다. 레지스트리는 `config.configurable.tool_registry`로 그래프에 주입되고(per-request, 비영속 — resume 시 재조립), 모델 리졸버가 external 도구 스키마를 `bind_tools`하며 gate/tools 노드가 이 레지스트리로 승인·실행한다. 실모델(llm_resource 활성)일 때만 조립하며 Fake 폴백은 기존 데모 레지스트리 유지. **미연결(후속)**: 플러그인 `skill`·`rag`·`tool_policy` 번들의 system prompt/검색 합성, 프로젝트 핀 커넥터.
+
 ### 5. 거버넌스 — 저작은 admin, 설치는 portal (ADR-0023 분리 계승)
 
 - **라이프사이클**: `draft → published → deprecated`. `published`만 포털 마켓플레이스에 노출. `version`으로 변경 추적.
@@ -101,15 +115,19 @@ FK 없이 repository가 연쇄 정리(chat/gpts/project 비정규화 관례 — 
 
 ```
 # admin (저작·거버넌스) — require_admin
+POST   /api/v1/plugins/categories          카테고리 생성
+GET    /api/v1/plugins/categories          카테고리 목록(관리자 — 전체)
+PUT    /api/v1/plugins/categories/{id}     카테고리 수정(name·icon·sort_order)
+DELETE /api/v1/plugins/categories/{id}     카테고리 삭제(소속 플러그인은 category_id=NULL로 분리)
 POST   /api/v1/plugins                     생성(draft)
 GET    /api/v1/plugins                     전체 카탈로그(관리자)
-PUT    /api/v1/plugins/{id}                메타·버전·status·visibility 수정
+PUT    /api/v1/plugins/{id}                메타·카테고리·버전·status·visibility 수정
 DELETE /api/v1/plugins/{id}                삭제(+item·installation 연쇄)
 PUT    /api/v1/plugins/{id}/items          번들 구성(connector/skill/rag/tool_policy 참조 설정)
 POST   /api/v1/plugins/{id}/publish        발행(status=published)
 
 # portal (탐색·설치) — get_current_user
-GET    /api/v1/plugins/marketplace         published + 역할 가시 목록
+GET    /api/v1/plugins/marketplace         published + 역할 가시 목록 (카테고리별 그룹)
 GET    /api/v1/plugins/{id}                상세(번들 구성 미리보기)
 POST   /api/v1/plugins/{id}/install        설치(plugin_installation 생성)
 DELETE /api/v1/plugins/{id}/install        제거
@@ -117,31 +135,39 @@ PUT    /api/v1/plugins/{id}/install        enabled 토글
 GET    /api/v1/plugins/installed           내 설치 목록
 ```
 
+마켓플레이스 응답은 카테고리 섹션 배열로 그룹핑한다 — `[{category, plugins[]}, …]`(sort_order 순, 미분류는 마지막 "기타" 섹션). 정적 라우트(`/categories`·`/marketplace`·`/installed`)는 `/{id}`보다 먼저 선언해 경로 충돌을 피한다.
+
 ### 6. 포털 UI — claude.ai/plugins 마켓플레이스 참고 (ADR-0020 앱 셸)
 
-- **`/plugins`** — 마켓플레이스. 카드 그리드 + 설치 상태. (gpts/project 카드 UI 재사용)
+- **`/plugins`** — 마켓플레이스. **카테고리 섹션별** 카드 그리드 + 설치 상태 (claude.ai/plugins 참고). (gpts/project 카드 UI 재사용)
 
 ```
 ┌──────────────────────────────────────────────────────┐
 │  플러그인 마켓플레이스              🔍 검색…            │
 │  능력을 번들로 설치하세요 — 커넥터·스킬·지식            │
 │                                                        │
+│  ▸ 생산성                                             │
 │  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐  │
 │  │ 🔌 Jira 연동  │ │ ✦ 코드리뷰   │ │ 📚 사내 위키  │  │
 │  │ 이슈 생성·조회│ │ 리뷰 지침+룰 │ │ 지식 검색     │  │
 │  │ 커넥터·스킬   │ │ 스킬 2       │ │ 지식팩       │  │
 │  │ [ 설치됨 ✓ ]  │ │ [ 설치 ]     │ │ [ 설치 ]     │  │
 │  └──────────────┘ └──────────────┘ └──────────────┘  │
+│  ▸ 개발 …                                             │
 └──────────────────────────────────────────────────────┘
 ```
 
 - **`/plugins/[id]`** — 상세: 번들 구성(커넥터·스킬·지식 목록)·버전·설치/제거. 설치 시 "포함된 도구가 챗 커넥터·스킬에 추가됨" 안내.
 - **컴포저(ADR-0022 §4 / 0024 §4)**: 설치·활성 플러그인이 기여하는 커넥터·스킬이 기존 칩 팝오버에 함께 표기(출처 = 플러그인 배지). 별도 UI 불필요.
 - `src/api/plugins.ts`(gpts.ts 패턴), 설치 상태는 포털 스토어.
+- **사용자 직접 추가**: `/plugins`에 `[마켓플레이스 | 내 항목]` 2탭. 마켓플레이스(관리자 발행)와 BYO(사용자 직접)가 공존한다. "내 항목"은 claude.ai "Add" 패리티로 **단일 "+ 추가" 드롭다운**(MCP 커넥터 / 스킬 / 스킬 파일 가져오기)에서 유형을 골라 추가하고, 아래에 내 커넥터·내 스킬 목록을 보여준다.
+  - **MCP 커넥터** — 커스텀 MCP 서버를 직접 등록(ADR-0022 `connector` 재사용, `_build_registry`가 챗 도구로 합성).
+  - **스킬** — 재사용 지침 프리셋을 직접 작성/편집하거나 SKILL.md·.md·.txt·.zip로 가져오기(ADR-0024 `skill` 재사용, 컴포저 스킬 칩에서 활성화해 system prompt 합성).
+  - 신규 테이블·백엔드 변경 없음(기존 도메인 재사용). 기존 단독 `/connectors`·`/skills` 페이지는 `/plugins`로 리다이렉트. 컴포넌트는 `components/plugins/my-additions.tsx`.
 
 ### 7. 어드민 UI — 플러그인 저작·발행 (ADR-0023)
 
-`apps/admin/src/features/plugins/`: 목록·CRUD·번들 구성(기존 connector/skill/rag 선택기 조합)·발행·역할 가시성·버전. 기존 admin feature(gpts·llm-resources) 패턴 재사용.
+`apps/admin/src/features/plugins/`: 목록·CRUD·번들 구성(기존 connector/skill/rag 선택기 조합)·발행·역할 가시성·버전 + **카테고리 관리**(CRUD·정렬)·플러그인↔카테고리 배정. 기존 admin feature(gpts·llm-resources) 패턴 재사용.
 
 ### 8. project(ADR-0021)와의 관계 — 공존·직교
 

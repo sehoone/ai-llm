@@ -6,10 +6,11 @@ engine 규칙(ADR-0005): domains·FastAPI 비의존. 서버 좌표·토큰은 �
 AUTO 승격(후속). MCP 클라이언트는 선택 의존성(`langchain-mcp-adapters`)이며, 미설치·연결 실패 시
 빈 목록으로 degrade해 챗을 막지 않는다(RAG degrade와 동일 철학).
 
-NOTE(통합 현황): 현재 chat 그래프는 모듈 싱글턴이고 실모델에 도구를 bind하지 않는다(_registry만
-사용, FakeToolCallingModel 경로). 로드된 커넥터 도구를 라이브 대화에 실제로 노출하려면
-① MCP 클라이언트 의존성 추가, ② per-request 모델 bind_tools, ③ 그래프의 per-request registry/policy
-해석이 필요하다. 본 모듈은 ①의 로더 seam을 제공한다 — 그래프 wiring은 후속(ADR-0022 후속 작업).
+통합 현황: wiring 완료(ADR-0022/0030). ① 본 로더가 MCP tool을 ToolSpec(파라미터 스키마 포함)으로
+로드하고, ② chat 그래프는 모듈 싱글턴을 유지하되 `config.configurable.tool_registry`로 per-request
+레지스트리를 주입받아 모델 리졸버가 external 스키마를 bind_tools하며, ③ gate/tools 노드가 그
+레지스트리로 승인·실행한다. 레지스트리 조립(커넥터·플러그인)은 domains/chat.ChatService._build_registry.
+`langchain-mcp-adapters` 미설치·연결 실패 시 빈 목록으로 degrade(챗을 막지 않음).
 """
 
 from __future__ import annotations
@@ -95,9 +96,27 @@ def load_mcp_specs(servers: Sequence[McpServer]) -> list[ToolSpec]:
                 handler=_make_handler(tool),
                 risk=RiskTier.CONFIRM,  # 외부 부수효과 — HITL 경유 (ADR-0008 §1)
                 allow_edit=True,
+                parameters=_tool_parameters(tool),  # 모델 bind용 JSON Schema
             )
         )
     return specs
+
+
+def _tool_parameters(tool: Any) -> dict[str, Any] | None:
+    """LangChain MCP 도구에서 OpenAI function parameters(JSON Schema)를 추출.
+
+    모델 bind_tools가 도구 인자를 알도록 원 스키마를 보존한다(ADR-0022 wiring). 변환 실패 시
+    None → 인자 없는 함수로 bind(degrade, 챗을 막지 않음).
+    """
+    try:
+        from langchain_core.utils.function_calling import convert_to_openai_function
+
+        fn = convert_to_openai_function(tool)
+        params = fn.get("parameters")
+        return params if isinstance(params, dict) else None
+    except Exception:
+        logger.exception("mcp_tool_schema_convert_failed", extra={"tool": getattr(tool, "name", "")})
+        return None
 
 
 def _make_handler(tool: Any):

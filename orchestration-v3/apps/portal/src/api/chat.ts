@@ -1,6 +1,6 @@
 import api from './axios';
-import { readSSE } from '@/lib/sse';
-import { useAuthStore } from '@/stores/auth-store';
+import { postStream } from '@/lib/sse';
+import { keysToCamel, keysToSnake } from '@/lib/case';
 
 // v3 chat 도메인 (ADR-0008·0011). JSON 엔드포인트는 axios(언랩·Bearer·401), 스트리밍은 fetch.
 // 포털 v1은 단순 Q/A 중심 — HITL 승인·첨부·아티팩트는 미지원(관리자 화면에서 처리).
@@ -9,13 +9,13 @@ const BASE = 'v1/chat';
 export interface ChatSession {
   id: number;
   title: string;
-  project_id?: string | null;
+  projectId?: string | null;
 }
 
 /** 전송용 첨부 (base64) — ADR-0014 FileAttachment. */
 export interface FileAttachment {
   filename: string;
-  content_type: string;
+  contentType: string;
   data: string; // base64
 }
 
@@ -23,8 +23,8 @@ export interface FileAttachment {
 export interface AttachmentMeta {
   id?: number;
   filename: string;
-  content_type: string;
-  file_size: number;
+  contentType: string;
+  fileSize: number;
 }
 
 export interface ChatMessage {
@@ -38,7 +38,7 @@ export interface ChatMessage {
 export const chatApi = {
   listSessions: async (): Promise<ChatSession[]> => (await api.get<ChatSession[]>(`${BASE}/sessions`)).data,
   createSession: async (title?: string, projectId?: string | null): Promise<ChatSession> =>
-    (await api.post<ChatSession>(`${BASE}/sessions`, { title, project_id: projectId ?? undefined }))
+    (await api.post<ChatSession>(`${BASE}/sessions`, { title, projectId: projectId ?? undefined }))
       .data,
   renameSession: async (id: number, title: string): Promise<ChatSession> =>
     (await api.patch<ChatSession>(`${BASE}/sessions/${id}`, { title })).data,
@@ -69,18 +69,18 @@ export const chatApi = {
 
 // HITL 승인 (ADR-0008)
 export interface ApprovalRequest {
-  tool_call_id: string;
+  toolCallId: string;
   name: string;
-  args: Record<string, unknown>;
+  args: Record<string, unknown>; // 자유형 — case 변환 opaque
   tier: string;
   reason?: string | null;
 }
 export interface ApprovalRequiredData {
-  group_key: string;
+  groupKey: string;
   requests: ApprovalRequest[];
 }
 export interface ApprovalDecision {
-  tool_call_id: string;
+  toolCallId: string;
   approved: boolean;
   args?: Record<string, unknown>;
 }
@@ -91,10 +91,10 @@ export interface ClarifyOption {
   label: string;
 }
 export interface ClarificationRequiredData {
-  tool_call_id: string;
+  toolCallId: string;
   question: string;
   options?: ClarifyOption[] | null;
-  allow_free_text: boolean;
+  allowFreeText: boolean;
 }
 export interface ClarifyAnswer {
   text?: string;
@@ -115,35 +115,19 @@ export interface StreamCallbacks {
   onArtifactEnd?: (identifier: string, version?: number) => void;
 }
 
-/** 공통 SSE 구동(fetch). fetch는 axios 인터셉터를 안 타므로 Bearer를 직접 첨부, AbortSignal로 중단. */
+/** 공통 SSE 구동 — 전송(fetch·Bearer·상태코드·중단)은 postStream, 여기선 이벤트 매핑만. */
 async function runStream(
   path: string,
   body: unknown,
   cb: StreamCallbacks,
   signal?: AbortSignal
 ): Promise<void> {
-  const token = useAuthStore.getState().auth.accessToken;
-  const base = process.env.NEXT_PUBLIC_API_URL || '';
-  try {
-    const res = await fetch(`${base}/api/${path}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(body),
-      signal,
-    });
-    if (res.status === 401) {
-      cb.onError?.('인증이 만료되었습니다. 다시 로그인하세요.');
-      return;
-    }
-    if (!res.ok || !res.body) {
-      cb.onError?.('요청에 실패했습니다.');
-      return;
-    }
-    await readSSE(res, (event, data) => {
-      const d = (data ?? {}) as Record<string, unknown>;
+  await postStream(
+    path,
+    body,
+    (event, data) => {
+      // SSE는 axios 인터셉터를 안 타므로 여기서 snake→camel 변환(자유형 args는 opaque 보존).
+      const d = keysToCamel<Record<string, unknown>>(data ?? {});
       switch (event) {
         case 'content':
           cb.onDelta(String(d.delta ?? ''));
@@ -153,16 +137,16 @@ async function runStream(
           break;
         case 'approval_required':
           cb.onApprovalRequired?.({
-            group_key: String(d.group_key ?? ''),
+            groupKey: String(d.groupKey ?? ''),
             requests: Array.isArray(d.requests) ? (d.requests as ApprovalRequest[]) : [],
           });
           break;
         case 'clarification_required':
           cb.onClarificationRequired?.({
-            tool_call_id: String(d.tool_call_id ?? ''),
+            toolCallId: String(d.toolCallId ?? ''),
             question: String(d.question ?? ''),
             options: Array.isArray(d.options) ? (d.options as ClarifyOption[]) : null,
-            allow_free_text: d.allow_free_text !== false,
+            allowFreeText: d.allowFreeText !== false,
           });
           break;
         case 'error':
@@ -174,7 +158,7 @@ async function runStream(
         case 'artifact_start':
           cb.onArtifactStart?.(
             String(d.identifier ?? ''),
-            String(d.artifact_type ?? 'text/markdown'),
+            String(d.artifactType ?? 'text/markdown'),
             String(d.title ?? '')
           );
           break;
@@ -190,14 +174,15 @@ async function runStream(
         default:
           break;
       }
-    });
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') {
-      cb.onAborted?.();
-      return;
+    },
+    {
+      signal,
+      onUnauthorized: () => cb.onError?.('인증이 만료되었습니다. 다시 로그인하세요.'),
+      onHttpError: () => cb.onError?.('요청에 실패했습니다.'),
+      onNetworkError: () => cb.onError?.('네트워크 오류가 발생했습니다.'),
+      onAbort: () => cb.onAborted?.(),
     }
-    cb.onError?.('네트워크 오류가 발생했습니다.');
-  }
+  );
 }
 
 /** 메시지 전송 + 토큰 스트리밍(SSE). files는 base64 멀티모달 첨부(ADR-0014). */
@@ -211,12 +196,13 @@ export async function streamMessage(
   ragGroup?: string | null,
   skillIds?: string[]
 ): Promise<void> {
+  // SSE는 fetch(postStream) — axios 요청 인터셉터를 안 타므로 여기서 camel→snake 변환.
   const body: Record<string, unknown> = { content };
   if (files && files.length) body.files = files;
-  if (llmResourceId != null) body.llm_resource_id = llmResourceId;
-  if (ragGroup) body.rag_group = ragGroup;
-  if (skillIds && skillIds.length) body.skill_ids = skillIds;
-  await runStream(`${BASE}/sessions/${sessionId}/messages`, body, cb, signal);
+  if (llmResourceId != null) body.llmResourceId = llmResourceId;
+  if (ragGroup) body.ragGroup = ragGroup;
+  if (skillIds && skillIds.length) body.skillIds = skillIds;
+  await runStream(`${BASE}/sessions/${sessionId}/messages`, keysToSnake(body), cb, signal);
 }
 
 /** 마지막 답변 재생성(SSE) — 직전 assistant 턴 교체(ADR-0020 / portal-roadmap Phase 1). */
@@ -226,7 +212,7 @@ export async function regenerate(
   signal?: AbortSignal,
   llmResourceId?: number
 ): Promise<void> {
-  await runStream(`${BASE}/sessions/${sessionId}/regenerate`, { llm_resource_id: llmResourceId }, cb, signal);
+  await runStream(`${BASE}/sessions/${sessionId}/regenerate`, keysToSnake({ llmResourceId }), cb, signal);
 }
 
 /** 승인/거부 결정 제출 → 그래프 재개 스트리밍(SSE) — ADR-0008 §4. */
@@ -239,7 +225,7 @@ export async function submitApprovals(
 ): Promise<void> {
   await runStream(
     `${BASE}/sessions/${sessionId}/approvals`,
-    { group_key: groupKey, decisions },
+    keysToSnake({ groupKey, decisions }),
     cb,
     signal
   );
@@ -255,7 +241,7 @@ export async function submitClarify(
 ): Promise<void> {
   await runStream(
     `${BASE}/sessions/${sessionId}/clarify`,
-    { tool_call_id: toolCallId, answer },
+    keysToSnake({ toolCallId, answer }),
     cb,
     signal
   );

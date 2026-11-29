@@ -1,43 +1,19 @@
 import api from './axios';
+import type { Camel, Schemas } from '@/types/contracts';
 
 // artifact 도메인 (ADR-0013). 스트리밍 산출물 + 버전 + 공개 링크.
 const BASE = 'v1/artifacts';
 
-export interface ArtifactSummary {
-  id: string;
-  session_id: string;
-  identifier: string;
-  artifact_type: string;
-  title: string;
-  current_version: number;
-  is_published: boolean;
-  public_token: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ArtifactDetail extends ArtifactSummary {
-  content: string;
-}
-
-export interface ArtifactVersionItem {
-  version: number;
-  content: string;
-  created_at: string;
-}
-
-export interface PublicArtifact {
-  title: string;
-  artifact_type: string;
-  content: string;
-  version: number;
-}
+export type ArtifactSummary = Camel<Schemas['ArtifactSummary']>;
+export type ArtifactDetail = Camel<Schemas['ArtifactDetail']>;
+export type ArtifactVersionItem = Camel<Schemas['ArtifactVersionResponse']>;
+export type PublicArtifact = Camel<Schemas['PublicArtifactResponse']>;
 
 export const artifactApi = {
   // 사용자가 직접 만드는 standalone 아티팩트(세션 없음). 백엔드가 v1로 저장.
   create: async (body: {
     title: string;
-    artifact_type: string;
+    artifactType: string;
     content: string;
   }): Promise<ArtifactDetail> => (await api.post<ArtifactDetail>(BASE, body)).data,
   listBySession: async (sessionId: number): Promise<ArtifactSummary[]> =>

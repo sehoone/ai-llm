@@ -52,7 +52,7 @@ function duration(start: string, end: string | null): string {
 
 function NodeRow({ ne }: { ne: NodeExecution }) {
   const [expanded, setExpanded] = useState(false)
-  const hasDetail = ne.output_data || ne.error || ne.input_data
+  const hasDetail = ne.outputData || ne.error || ne.inputData
 
   return (
     <div className='border rounded-lg overflow-hidden'>
@@ -61,10 +61,10 @@ function NodeRow({ ne }: { ne: NodeExecution }) {
         onClick={() => hasDetail && setExpanded((p) => !p)}
       >
         <StatusIcon status={ne.status} className='shrink-0 h-3.5 w-3.5' />
-        <span className='text-xs font-mono text-muted-foreground w-28 shrink-0 truncate'>{ne.node_id}</span>
-        <Badge variant='outline' className='text-[10px] h-4 px-1.5 shrink-0'>{ne.node_type}</Badge>
+        <span className='text-xs font-mono text-muted-foreground w-28 shrink-0 truncate'>{ne.nodeId}</span>
+        <Badge variant='outline' className='text-[10px] h-4 px-1.5 shrink-0'>{ne.nodeType}</Badge>
         <span className='ml-auto text-[11px] text-muted-foreground shrink-0'>
-          {duration(ne.created_at, ne.completed_at)}
+          {duration(ne.createdAt, ne.completedAt)}
         </span>
         {hasDetail && (
           expanded
@@ -80,19 +80,19 @@ function NodeRow({ ne }: { ne: NodeExecution }) {
               <pre className='text-[11px] font-mono text-red-500 whitespace-pre-wrap break-all'>{ne.error}</pre>
             </div>
           )}
-          {ne.input_data && Object.keys(ne.input_data).length > 0 && (
+          {ne.inputData && Object.keys(ne.inputData).length > 0 && (
             <div>
               <p className='text-[11px] font-semibold text-muted-foreground mb-1'>입력</p>
               <pre className='text-[11px] font-mono whitespace-pre-wrap break-all text-foreground/80'>
-                {JSON.stringify(ne.input_data, null, 2)}
+                {JSON.stringify(ne.inputData, null, 2)}
               </pre>
             </div>
           )}
-          {ne.output_data && (
+          {ne.outputData && (
             <div>
               <p className='text-[11px] font-semibold text-muted-foreground mb-1'>출력</p>
               <pre className='text-[11px] font-mono whitespace-pre-wrap break-all text-foreground/80'>
-                {JSON.stringify(ne.output_data, null, 2)}
+                {JSON.stringify(ne.outputData, null, 2)}
               </pre>
             </div>
           )}
@@ -113,9 +113,9 @@ function ExecutionDetail({ execution }: { execution: WorkflowExecution }) {
         <div>
           <p className='text-sm font-semibold'>{execution.id.slice(0, 8)}…</p>
           <p className='text-[11px] text-muted-foreground'>
-            {format(new Date(execution.created_at), 'yyyy-MM-dd HH:mm:ss')}
+            {format(new Date(execution.createdAt), 'yyyy-MM-dd HH:mm:ss')}
             {' · '}
-            {duration(execution.created_at, execution.completed_at)}
+            {duration(execution.createdAt, execution.completedAt)}
           </p>
         </div>
         <StatusBadge status={execution.status} />
@@ -130,20 +130,20 @@ function ExecutionDetail({ execution }: { execution: WorkflowExecution }) {
       )}
 
       {/* Final output */}
-      {execution.output_data && (
+      {execution.outputData && (
         <div className='p-3 border rounded-lg'>
           <p className='text-xs font-semibold text-muted-foreground mb-2'>최종 출력</p>
           <pre className='text-[11px] font-mono whitespace-pre-wrap break-all'>
-            {JSON.stringify(execution.output_data, null, 2)}
+            {JSON.stringify(execution.outputData, null, 2)}
           </pre>
         </div>
       )}
 
       {/* Node executions */}
-      {execution.node_executions.length > 0 && (
+      {execution.nodeExecutions.length > 0 && (
         <div className='space-y-2'>
-          <p className='text-xs font-semibold text-muted-foreground'>노드별 실행 ({execution.node_executions.length})</p>
-          {execution.node_executions.map((ne) => (
+          <p className='text-xs font-semibold text-muted-foreground'>노드별 실행 ({execution.nodeExecutions.length})</p>
+          {execution.nodeExecutions.map((ne) => (
             <NodeRow key={ne.id} ne={ne} />
           ))}
         </div>
@@ -217,7 +217,7 @@ export function WorkflowExecutions({ workflowId }: ExecutionsProps) {
               <div className='min-w-0'>
                 <p className='text-xs font-mono text-muted-foreground truncate'>{exec.id.slice(0, 12)}…</p>
                 <p className='text-[11px] text-muted-foreground'>
-                  {formatDistanceToNow(new Date(exec.created_at), { addSuffix: true, locale: ko })}
+                  {formatDistanceToNow(new Date(exec.createdAt), { addSuffix: true, locale: ko })}
                 </p>
               </div>
               <StatusBadge status={exec.status} />

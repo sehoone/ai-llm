@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 orchestration-v3 작업 시 가이드. 현행 아키텍처 1장 요약은 [`docs/architecture.md`](docs/architecture.md). 설계 근거는 `docs/adr/` — 결정 전 반드시 참고. 구조가 표준과 어떻게 정렬되는지·참조 소스는 [`docs/structure-and-references.md`](docs/structure-and-references.md).
 
-> **현재 상태: 이식 진행 중** — 구조·계약·경계는 확정. 구현됨: 플랫폼 도메인(user·api_key·llm_resource)·인증·chat(HITL + 실 LLM + 첨부 + 장기메모리)·gpts·project·skill·connector·rag·artifact·meeting(음성 회의록)·workflow(노드 그래프 + 스케줄러)·관측(Langfuse), 엔진 `llm`·`prompts`·`graph`·`agent`·`rag`·`memory`·`artifact`·`extraction`·`transcription`·`observability`·`workflow`. 골격만(이식 대기): 도메인 `agent`. 정확한 범위는 아래 "구현 현황" 참고.
+> **현재 상태: 이식 진행 중** — 구조·계약·경계는 확정. 구현됨: 플랫폼 도메인(user·api_key·llm_resource)·인증·chat(HITL + 실 LLM + 첨부 + 장기메모리)·project·skill·connector·rag·artifact·meeting(음성 회의록)·workflow(노드 그래프 + 스케줄러)·관측(Langfuse), 엔진 `llm`·`prompts`·`graph`·`agent`·`rag`·`memory`·`artifact`·`extraction`·`transcription`·`observability`·`workflow`. 골격만(이식 대기): 도메인 `agent`. 정확한 범위는 아래 "구현 현황" 참고.
 
 ## 핵심 설계 (ADR-0003)
 
@@ -46,7 +46,7 @@ orchestration-v3 작업 시 가이드. 현행 아키텍처 1장 요약은 [`docs
 ```
 apps/api/src/
 ├─ domains/<d>/   # api·service·repository·schema 계층 (수직 슬라이스 / HTTP 경계)
-│                 # auth user api_key llm_resource chat gpts project skill connector rag artifact meeting workflow agent(골격)
+│                 # auth user api_key llm_resource chat project skill connector rag artifact meeting workflow agent(골격)
 ├─ engine/        # AI 실행 능력 (ADR-0005) — llm prompts rag agent graph memory artifact extraction observability transcription workflow
 ├─ core/          # config·security(비밀번호 해싱·JWT 발급/검증; OIDC/JWKS 보존)·db(세션)·response(ApiResponse 래퍼)·storage(MinIO 첨부)
 └─ main.py        # 도메인 라우터 등록 지점
@@ -57,14 +57,13 @@ packages/contracts/     # api OpenAPI → admin·portal TS (생성물, 커밋 �
 
 ### 구현 현황 (디렉터리 ≠ 구현됨)
 
-- **api 구현·등록 완료**: `domains/user`·`api_key`·`llm_resource`·`chat`·`gpts`·`project`·`skill`·`connector`·`rag`·`artifact`·`meeting`·`workflow`가 `main.py`에 라우터 등록됨(`/api/v1/*`). artifact는 공개 링크용 `public_router`(`/api/v1/public/artifacts`, 미인증)도, workflow는 트리거용 라우터(`workflow_trigger_router`)도 등록.
+- **api 구현·등록 완료**: `domains/user`·`api_key`·`llm_resource`·`chat`·`project`·`skill`·`connector`·`rag`·`artifact`·`meeting`·`workflow`가 `main.py`에 라우터 등록됨(`/api/v1/*`). artifact는 공개 링크용 `public_router`(`/api/v1/public/artifacts`, 미인증)도, workflow는 트리거용 라우터(`workflow_trigger_router`)도 등록.
 - **인증(api) — 자체 ID/PW (ADR-0009)**: `POST /api/v1/auth/login`이 username+password를 검증하고 **HS256 JWT**를 발급(`core/security.create_access_token`, subject=로컬 user id). 비밀번호는 bcrypt(`users.hashed_password`). `dependencies.py get_current_user`가 두 경로를 처리 — ① `sk-` API 키, ② 자체 JWT(`decode_access_token` 후 user id로 조회). 계정 생성은 관리자 전용(`POST /api/v1/users`) + 기동 시 seed SUPERADMIN(`SEED_ADMIN_*`). 비밀번호 변경 `POST /api/v1/auth/password`. 권한은 `require_admin`·`require_superadmin`. **OIDC(JWKS 검증 `verify_token`·`provision_user`)는 보존된 비활성 코드** — IdP 복귀용.
 - **chat(ADR-0008·0010·0011·0014·0015)**: HITL 승인 골격 + 실 LLM. `engine/agent`(정책·레지스트리)·`engine/graph`(interrupt 게이트). 모델 노드는 `_resolve_model` 리졸버(`domains/chat/service.py`)가 per-request `LlmConfig`로 실모델(`engine/llm.build_chat_model` — ChatLiteLLM)을 조립; `FakeToolCallingModel`(`fake_model.py`)은 리졸브 실패 시 기본 폴백. 스트리밍은 SSE + `stream_mode="messages"`(ADR-0011). 첨부(ADR-0014)는 `engine/extraction`(markitdown) 추출 + `core/storage`(MinIO) 저장. 장기 메모리(ADR-0015)는 `engine/memory`(mem0+pgvector, opt-in `MEMORY_ENABLED`). 체크포인터는 InMemory(`checkpointer.py`, `CHAT_CHECKPOINTER=postgres`는 후속).
 - **rag(ADR-0012)**: `domains/rag`(그룹·키·문서 CRUD + 검색)가 `engine/rag`(chunk·embed, pgvector) 위임. 수직 슬라이스 구현됨.
 - **artifact(ADR-0013)**: `domains/artifact`(스트리밍 산출물·버전관리·공개 링크) + `engine/artifact`(parser). publish 시 토큰 발급, 공개 라우터로 미인증 조회.
 - **관측(ADR-0007)**: `engine/observability` 구현(`context`·`langfuse`·`runconfig`). `main.py` lifespan 종료 시 `observability_shutdown()`로 Langfuse 트레이스 flush(비활성이면 no-op). 엔진 경계 준수 — 도메인이 컨텍스트 값을 주입.
 - **meeting(V2 포팅)**: `domains/meeting`(음성 회의록 — 업로드·전사·요약·화자매핑·발행) + `engine/transcription`(`stt.py` STT, `minutes.py` 요약). 녹음은 전용 MinIO 버킷(`MEETING_AUDIO_BUCKET`)에 격리 저장. `main.py` lifespan 기동 시 `fail_stuck_meetings()`로 중단된 작업 정리. 라우터 `/api/v1/meetings`.
-- **gpts(V2 포팅)**: `domains/gpts`(사용자 정의 커스텀 GPT — CRUD·세션·Q/A 이력·채팅). 채팅은 도구·HITL 없는 단순 Q/A라 chat의 승인 그래프(ADR-0008)를 쓰지 않고 `engine/llm`의 직접 토큰 스트리밍(`LlmChatModel.stream` — 신규)으로 처리하고 `gpt.instructions`를 system prompt로 주입. 모델 선택은 `llm_resource`(chat 도메인과 동일 규칙), 관측은 `engine/observability` 주입. 테이블 3종(`custom_gpt`·`gpt_session`·`gpt_chat_message`, `init.sql`). **스트리밍 SSE는 아직 admin(V2 기준) `data: {content, done, type?, title?}` 포맷** — admin src/api 재매핑 시 ADR-0011 event 포맷으로 정렬 예정. GPT 전용 `rag_key` 지식베이스 검색은 미연결(후속).
 - **project(ADR-0021)**: `domains/project`(대화·지침·지식 작업공간 — 수직 슬라이스). chat을 재사용하며 프로젝트 스코프 지침·지식을 주입. 라우터 `/api/v1/projects`.
 - **skill(ADR-0024)**: `domains/skill`(재사용 지침 프리셋 CRUD). 선택한 스킬을 system prompt에 합성. 라우터 `/api/v1/skills`.
 - **connector(ADR-0022)**: `domains/connector`(사내 MCP 서버 등록·관리로 챗 도구 확장). engine MCP 로더 위임. 라우터 `/api/v1/connectors`.
@@ -79,6 +78,11 @@ packages/contracts/     # api OpenAPI → admin·portal TS (생성물, 커밋 �
 - **응답 래퍼**: 백엔드는 `ApiResponse[T]`(`{success, message, data}`)로 감싼다(`core/response.py`). admin `src/api/axios.ts` 인터셉터가 `{success,data}`를 **자동 unwrap**하므로 admin 호출부는 `data`만 다룬다.
 - **인증 흐름(admin)**: ID/PW 자체 로그인(ADR-0009). `(authenticated)` 레이아웃이 `access_token` 쿠키 없으면 `/login` → ID/PW 폼이 `POST /api/v1/auth/login` 호출(전역 401 인터셉터 우회 위해 기본 axios 직접 사용) → 반환 JWT를 `auth-store`에 저장. axios는 Bearer 첨부 + **401이면 refresh 없이 `/login?redirect=…`로 이동**.
 - **엔진 격리**: `engine`은 `domains`·FastAPI를 import하지 않는다. `import-linter` 계약(pyproject)이 강제하며 `poe lint`에 포함.
+- **web api 레이어 (admin·portal 공통)**: 도메인당 `src/api/<domain>.ts` 1파일 + export는 `<domain>Api` 객체 1개. 경로는 `const BASE='v1/<resource>'` 파생, delete는 `remove`. 계약 변경 시 `task gen-types`로 **양쪽** 재생성.
+  - **타입 = 생성 스키마 파생**: DTO는 전부 gen-types(`src/types/api-schema.d.ts` → `types/contracts.ts`의 `Schemas`)에서 파생 — **수기 `interface` 금지**(백엔드가 유일 진실원, ADR-0003). 응답·요청 모두 `Camel<Schemas['XxxResponse']>` 형태로 쓴다(`Camel`은 `contracts.ts`의 deep snake→camel 매핑 타입).
+  - **케이싱 = camelCase, 변환은 경계 한 곳**: 프론트는 camelCase, 백엔드는 snake_case. 변환은 **axios 인터셉터 한 곳**(`lib/case.ts`의 `keysToCamel` 응답 / `keysToSnake` 요청)에서만 — **도메인별 수기 `toCamel`/`toSnake` 금지**. 자유형 dict(`data`·`config`·`args`·`input_data`·`tool_calls`·`mapping`·`metadata` 등 사용자 임의 키)는 `lib/case.ts`의 `OPAQUE_KEYS`로 값 보존(재귀 변환 제외).
+  - **axios 밖 경계는 직접 변환**: SSE 스트리밍(`lib/sse.ts` fetch, 또는 admin workflow의 onDownloadProgress)과 로그인/토큰은 인터셉터를 안 타므로, 해당 코드에서 `keysToCamel`(수신)·`keysToSnake`(송신)를 직접 호출한다. FormData(멀티파트 업로드)는 변환 제외 — append 키는 백엔드 snake 그대로.
+  - 스트리밍 전송은 두 앱 모두 `lib/sse.ts`의 `postStream`(ADR-0011 fetch+event-framed)으로 통일. 이벤트 payload는 수신 핸들러에서 `keysToCamel`, 송신 바디는 `keysToSnake`로 변환(fetch는 인터셉터 밖).
 
 ## 명령
 

@@ -3,8 +3,7 @@
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ragApi, type DocumentUploadParams } from '@/api/rag'
-import type { RagGroup, RagKey } from '@/api/rag-groups'
+import { ragApi, type DocumentUploadParams, type RagGroup, type RagKey } from '@/api/rag'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 import { UploadConfiguration } from './upload-configuration'
@@ -50,9 +49,9 @@ export function UploadForm({ onSuccess, groups = [], keys = [], defaultGroup = '
       try {
         const params: DocumentUploadParams = {
           file: files[i],
-          rag_key: ragKey,
-          rag_group: ragGroup || 'default',
-          rag_type: ragType,
+          ragKey: ragKey,
+          ragGroup: ragGroup || 'default',
+          ragType: ragType,
           tags,
         }
         await ragApi.uploadDocument(params)

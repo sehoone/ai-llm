@@ -35,13 +35,13 @@ const EventIcon = ({ type }: { type: string }) => {
 function formatEvent(e: SSEEvent): string {
   switch (e.type) {
     case 'node_start':
-      return `[${e.node_type}] ${e.node_id} — 실행 시작`
+      return `[${e.nodeType}] ${e.nodeId} — 실행 시작`
     case 'node_complete':
-      return `[${e.node_type}] ${e.node_id} — 완료`
+      return `[${e.nodeType}] ${e.nodeId} — 완료`
     case 'node_failed':
-      return `[${e.node_type}] ${e.node_id} — 실패: ${e.error}`
+      return `[${e.nodeType}] ${e.nodeId} — 실패: ${e.error}`
     case 'node_skipped':
-      return `${e.node_id} — 스킵됨`
+      return `${e.nodeId} — 스킵됨`
     case 'execution_complete':
       return `워크플로우 실행 완료`
     case 'execution_failed':

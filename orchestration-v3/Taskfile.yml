@@ -42,13 +42,18 @@ tasks:
     cmds: [uv run poe test]
 
   gen-types:
-    desc: api OpenAPI → admin TS 타입 (단방향 계약 — ADR-0003)
+    desc: api OpenAPI → admin·portal TS 타입 (단방향 계약 — ADR-0003)
     cmds:
       - uv run --project apps/api python tools/export_openapi.py
       - task: gen-types-admin
+      - task: gen-types-portal
 
   gen-types-admin:
     dir: apps/admin
+    cmds: [pnpm gen:types]
+
+  gen-types-portal:
+    dir: apps/portal
     cmds: [pnpm gen:types]
 
   deploy:

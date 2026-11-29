@@ -1,14 +1,14 @@
 export interface FileAttachment {
   filename: string
-  content_type: string
+  contentType: string
   data: string // Base64 — realtime send only
 }
 
 export interface AttachmentMeta {
   id: number
   filename: string
-  content_type: string
-  file_size: number
+  contentType: string
+  fileSize: number
 }
 
 export interface Message {
@@ -16,15 +16,15 @@ export interface Message {
   content: string
   files?: FileAttachment[]        // realtime send (base64)
   attachments?: AttachmentMeta[]  // history (metadata only)
-  created_at?: string
+  createdAt?: string
 }
 
 export interface ChatRequest {
-  session_id: string
+  sessionId: string
   messages: Message[]
-  is_deep_thinking?: boolean
-  rag_group?: string
-  llm_resource_id?: number
+  isDeepThinking?: boolean
+  ragGroup?: string
+  llmResourceId?: number
 }
 
 export interface ChatResponse {
@@ -43,9 +43,9 @@ export interface StreamResponse {
   done: boolean
   type?: StreamEventType
   title?: string
-  artifact_id?: string
-  artifact_type?: string
-  artifact_title?: string
+  artifactId?: string
+  artifactType?: string
+  artifactTitle?: string
   version?: number
 }
 
@@ -77,15 +77,15 @@ export type ArtifactStreamEvent =
 
 export interface ArtifactSummary {
   id: string
-  session_id: string
+  sessionId: string
   identifier: string
-  artifact_type: string
+  artifactType: string
   title: string
-  current_version: number
-  is_published: boolean
-  public_token?: string | null
-  created_at: string
-  updated_at: string
+  currentVersion: number
+  isPublished: boolean
+  publicToken?: string | null
+  createdAt: string
+  updatedAt: string
 }
 
 export interface ArtifactDetail extends ArtifactSummary {
@@ -95,35 +95,35 @@ export interface ArtifactDetail extends ArtifactSummary {
 export interface ArtifactVersionItem {
   version: number
   content: string
-  created_at: string
+  createdAt: string
 }
 
 export interface ChatSession {
-  session_id: string
+  sessionId: string
   name: string | null
-  created_at?: string
+  createdAt?: string
 }
 
 /** One tool call awaiting user approval (ADR-0008 HITL). */
 export interface ApprovalRequestItem {
-  tool_call_id: string
+  toolCallId: string
   name: string
   args: Record<string, unknown>
   tier: string
-  allow_edit: boolean
+  allowEdit: boolean
   reason?: string | null
 }
 
 /** `event: approval_required` payload — graph paused on CONFIRM-tier tool calls. */
 export interface ApprovalRequiredEvent {
   type: string
-  group_key: string
+  groupKey: string
   requests: ApprovalRequestItem[]
 }
 
 /** A single approve/reject decision submitted back to resume the graph. */
 export interface ApprovalDecision {
-  tool_call_id: string
+  toolCallId: string
   approved: boolean
   args?: Record<string, unknown>
 }
@@ -150,18 +150,18 @@ export interface ChatStreamCallbacks {
 }
 
 export interface CreateSessionResponse {
-  session_id: string
+  sessionId: string
   name: string | null
 }
 
 export interface ChatHistoryResponse {
   id: number
-  session_id: string
-  user_email: string
+  sessionId: string
+  userEmail: string
   question: string
   answer: string
-  created_at: string
-  session_name: string | null
+  createdAt: string
+  sessionName: string | null
   attachments: AttachmentMeta[]
 }
 

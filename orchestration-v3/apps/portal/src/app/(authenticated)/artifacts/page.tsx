@@ -20,6 +20,7 @@ import { ArtifactViewPanel } from '@/components/artifacts/artifact-view-panel';
 import { ArtifactEditor } from '@/components/artifacts/artifact-editor';
 import { artifactApi, type ArtifactDetail, type ArtifactSummary } from '@/api/artifacts';
 import { chatApi } from '@/api/chat';
+import { usePageHeader } from '@/hooks/use-page-header';
 import { useChat } from '@/hooks/use-chat';
 
 const TYPE_FILTERS: { value: string; label: string }[] = [
@@ -66,8 +67,8 @@ export default function ArtifactsPage() {
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
     return artifacts.filter((a) => {
-      if (typeFilter !== 'all' && a.artifact_type !== typeFilter) return false;
-      if (publishedOnly && !a.is_published) return false;
+      if (typeFilter !== 'all' && a.artifactType !== typeFilter) return false;
+      if (publishedOnly && !a.isPublished) return false;
       if (q && !(a.title || a.identifier).toLowerCase().includes(q)) return false;
       return true;
     });
@@ -107,30 +108,37 @@ export default function ArtifactsPage() {
 
   function openOriginalChat() {
     if (!selected) return;
-    const sid = Number(selected.session_id);
+    const sid = Number(selected.sessionId);
     if (!Number.isNaN(sid)) selectSession(sid);
     router.push('/chat');
   }
+
+  usePageHeader(
+    {
+      title: (
+        <span className="flex items-center gap-2">
+          <Shapes className="size-4" /> 아티팩트
+        </span>
+      ),
+      actions: (
+        <Button
+          size="sm"
+          onClick={() => {
+            setSelected(null);
+            setCreating(true);
+          }}
+        >
+          <Plus className="size-4" /> 새 아티팩트
+        </Button>
+      ),
+    },
+    []
+  );
 
   return (
     <div className="flex min-h-0 flex-1 gap-4 p-4">
       {/* 왼쪽 — 라이브러리 목록 */}
       <div className="flex w-full flex-col gap-3 sm:w-72 lg:w-80">
-        <div className="flex items-center gap-2">
-          <Shapes className="size-5" />
-          <h1 className="text-lg font-semibold">아티팩트</h1>
-          <Button
-            size="sm"
-            className="ms-auto"
-            onClick={() => {
-              setSelected(null);
-              setCreating(true);
-            }}
-          >
-            <Plus className="size-4" /> 새 아티팩트
-          </Button>
-        </div>
-
         <label className="flex h-10 items-center rounded-md border border-border ps-2">
           <SearchIcon className="me-2 size-4 text-muted-foreground" />
           <input
@@ -169,7 +177,7 @@ export default function ArtifactsPage() {
             <ArtifactCard
               key={a.id}
               artifact={a}
-              sessionName={sessionNames[a.session_id]}
+              sessionName={sessionNames[a.sessionId]}
               selected={selected?.id === a.id}
               onClick={() => handleSelect(a)}
               onDelete={() => setToDelete(a)}
@@ -197,7 +205,7 @@ export default function ArtifactsPage() {
             artifact={selected}
             onClose={() => setSelected(null)}
             // standalone(세션 0) 아티팩트는 원본 대화가 없으므로 버튼 숨김.
-            onOpenChat={Number(selected.session_id) > 0 ? openOriginalChat : undefined}
+            onOpenChat={Number(selected.sessionId) > 0 ? openOriginalChat : undefined}
           />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 rounded-md border border-dashed border-border text-muted-foreground">

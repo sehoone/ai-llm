@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+// LLM 리소스 폼 값 — 백엔드 LlmResource{Create,Update}Request와 동일한 snake_case.
+// 응답 행 타입은 api 모듈의 LlmResource(Schemas 파생)를 쓴다.
 export const llmResourceSchema = z.object({
   id: z.number().optional(),
   name: z.string().min(1, { message: "Name is required" }),
@@ -17,4 +19,4 @@ export const llmResourceSchema = z.object({
   isActive: z.boolean().default(true),
 })
 
-export type LLMResource = z.infer<typeof llmResourceSchema>
+export type LLMResourceForm = z.infer<typeof llmResourceSchema>

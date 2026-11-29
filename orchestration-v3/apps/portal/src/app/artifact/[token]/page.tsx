@@ -37,11 +37,11 @@ export default function PublicArtifactPage({ params }: { params: Promise<{ token
       <header className="border-b border-border px-4 py-3">
         <div className="text-sm font-medium">{art.title}</div>
         <div className="text-xs text-muted-foreground">
-          {art.artifact_type} · v{art.version}
+          {art.artifactType} · v{art.version}
         </div>
       </header>
       <div className="min-h-0 flex-1">
-        <ArtifactRenderer type={art.artifact_type} content={art.content} />
+        <ArtifactRenderer type={art.artifactType} content={art.content} />
       </div>
     </div>
   );

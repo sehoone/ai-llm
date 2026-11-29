@@ -17,7 +17,7 @@ export function ApprovalCard({ onDecision }: { onDecision: (approved: boolean) =
       </div>
       <ul className="space-y-2">
         {pending.requests.map((r) => (
-          <li key={r.tool_call_id} className="rounded-md border border-border bg-background p-2">
+          <li key={r.toolCallId} className="rounded-md border border-border bg-background p-2">
             <div className="font-mono text-xs font-medium">{r.name}</div>
             {r.reason && <div className="mt-0.5 text-xs text-muted-foreground">{r.reason}</div>}
             <pre className="mt-1 max-h-32 overflow-auto rounded bg-muted p-2 text-[11px] leading-relaxed">

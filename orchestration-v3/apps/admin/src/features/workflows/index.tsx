@@ -98,10 +98,10 @@ export function Workflows() {
                   <div className='min-w-0'>
                     <CardTitle className='text-base truncate'>{wf.name}</CardTitle>
                     <CardDescription className='text-xs mt-0.5'>
-                      {formatDistanceToNow(new Date(wf.updated_at), { addSuffix: true, locale: ko })} 수정됨
+                      {formatDistanceToNow(new Date(wf.updatedAt), { addSuffix: true, locale: ko })} 수정됨
                     </CardDescription>
                   </div>
-                  {wf.is_published && (
+                  {wf.isPublished && (
                     <Badge variant='secondary' className='ml-auto text-[10px] shrink-0'>
                       <Globe className='h-2.5 w-2.5 mr-1' />
                       Published

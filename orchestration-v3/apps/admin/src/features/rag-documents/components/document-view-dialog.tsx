@@ -14,7 +14,6 @@ interface DocumentViewDialogProps {
   onOpenChange: (open: boolean) => void
   viewDoc: DocumentDetailResponse | null
   viewLoading: boolean
-  formatFileSize: (bytes: number) => string
 }
 
 export function DocumentViewDialog({
@@ -22,7 +21,6 @@ export function DocumentViewDialog({
   onOpenChange,
   viewDoc,
   viewLoading,
-  formatFileSize,
 }: DocumentViewDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -33,9 +31,7 @@ export function DocumentViewDialog({
             {viewDoc ? viewDoc.filename : 'Loading...'}
           </DialogTitle>
           <DialogDescription>
-            {viewDoc
-              ? `Size: ${formatFileSize(viewDoc.size)}`
-              : 'Fetching content...'}
+            {viewDoc ? `${viewDoc.ragGroup} / ${viewDoc.ragKey}` : 'Fetching content...'}
           </DialogDescription>
         </DialogHeader>
         <div className='flex-1 overflow-hidden p-4 border rounded-md bg-muted/30'>

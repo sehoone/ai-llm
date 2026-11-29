@@ -10,15 +10,15 @@ import type {
 // 관리자 대화 이력(chat-history), 첨부 다운로드만 사용한다.
 const CHAT_BASE = 'v1/chat'
 
-/** 백엔드 ChatHistoryItem(session_id:int) → web ChatHistoryResponse(session_id:string). */
-interface V3HistoryItem extends Omit<ChatHistoryResponse, 'session_id'> {
-  session_id: number
+/** 백엔드 ChatHistoryItem(sessionId:int) → web ChatHistoryResponse(sessionId:string). */
+interface V3HistoryItem extends Omit<ChatHistoryResponse, 'sessionId'> {
+  sessionId: number
 }
 function toHistoryItem(h: V3HistoryItem): ChatHistoryResponse {
-  return { ...h, session_id: String(h.session_id) }
+  return { ...h, sessionId: String(h.sessionId) }
 }
 
-export const chatService = {
+export const chatApi = {
   // ── 관리자 대화 이력 (v3: /api/v1/chat/history/*, 관리자 전용 — 403이면 권한 없음) ──
   // 한 행 = user 메시지(질문) + 뒤이은 assistant 메시지(답변). id는 user 메시지 id.
   getAllChatHistory: async (limit = 10, offset = 0, search = ''): Promise<ChatHistoryListResponse> => {

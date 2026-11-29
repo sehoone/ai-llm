@@ -1,39 +1,21 @@
 import api from './axios';
+import type { Camel, Schemas } from '@/types/contracts';
 
 // project 도메인 (ADR-0021). 대화·지침·지식을 묶는 작업공간. 대화는 chat 스택 재사용.
 const BASE = 'v1/projects';
 
-export interface Project {
-  id: string;
-  user_id: number;
-  name: string;
-  description: string | null;
-  instructions: string;
-  rag_key: string;
-  rag_group: string;
-  icon: string;
-  color: string;
-  created_at: string;
-  updated_at: string | null;
-}
+export type Project = Camel<Schemas['ProjectResponse']>;
+export type ProjectSession = Camel<Schemas['ProjectSessionResponse']>;
+export type ProjectKnowledge = Camel<Schemas['ProjectKnowledgeItem']>;
 
-export interface ProjectSession {
-  id: number;
-  title: string;
-}
-
-export interface ProjectKnowledge {
-  id: number;
-  filename: string;
-}
-
+// 프로젝트 스코프 아티팩트 투영 — 전용 명명 스키마가 없어 수기 유지(ArtifactSummary의 부분집합). camelCase.
 export interface ProjectArtifact {
   id: string;
   identifier: string;
   title: string;
-  artifact_type: string;
-  current_version: number;
-  session_id: number;
+  artifactType: string;
+  currentVersion: number;
+  sessionId: number;
 }
 
 export const projectsApi = {

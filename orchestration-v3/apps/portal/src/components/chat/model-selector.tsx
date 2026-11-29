@@ -25,7 +25,7 @@ export function ModelSelector() {
   if (models.length === 0) return null;
 
   const current = models.find((m) => m.id === selectedModelId);
-  const label = current ? current.model_name || current.name : '기본 모델';
+  const label = current ? current.modelName || current.name : '기본 모델';
 
   return (
     <DropdownMenu>
@@ -44,7 +44,7 @@ export function ModelSelector() {
         <DropdownMenuItem onClick={() => setSelectedModelId(null)}>기본 모델</DropdownMenuItem>
         {models.map((m) => (
           <DropdownMenuItem key={m.id} onClick={() => setSelectedModelId(m.id)}>
-            {m.model_name || m.name}
+            {m.modelName || m.name}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

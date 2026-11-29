@@ -35,9 +35,9 @@ export function MinutesEditor({ content, saving, onCancel, onSave }: Props) {
     content.discussion ?? []
   )
   const [decisions, setDecisions] = useState(arrayToLines(content.decisions))
-  const [actionItems, setActionItems] = useState<ActionItem[]>(content.action_items ?? [])
+  const [actionItems, setActionItems] = useState<ActionItem[]>(content.actionItems ?? [])
   const [summary, setSummary] = useState(content.summary ?? '')
-  const [nextSteps, setNextSteps] = useState(arrayToLines(content.next_steps))
+  const [nextSteps, setNextSteps] = useState(arrayToLines(content.nextSteps))
 
   const updateDiscussion = (i: number, patch: Partial<DiscussionItem>) =>
     setDiscussion((prev) => prev.map((d, idx) => (idx === i ? { ...d, ...patch } : d)))
@@ -57,9 +57,9 @@ export function MinutesEditor({ content, saving, onCancel, onSave }: Props) {
           speakers: d.speakers ?? [],
         })),
       decisions: linesToArray(decisions),
-      action_items: actionItems.filter((a) => (a.task ?? '').trim()),
+      actionItems: actionItems.filter((a) => (a.task ?? '').trim()),
       summary: summary.trim(),
-      next_steps: linesToArray(nextSteps),
+      nextSteps: linesToArray(nextSteps),
     }
     onSave(next, summary.trim())
   }

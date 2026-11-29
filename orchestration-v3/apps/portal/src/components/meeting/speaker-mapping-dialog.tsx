@@ -27,7 +27,7 @@ export function SpeakerMappingDialog({ meetingId, segments, open, onOpenChange, 
   const labels = useMemo(() => {
     const map = new Map<string, string>()
     for (const s of segments) {
-      if (!map.has(s.speaker_label)) map.set(s.speaker_label, s.speaker_name || '')
+      if (!map.has(s.speakerLabel)) map.set(s.speakerLabel, s.speakerName || '')
     }
     return Array.from(map.entries())
   }, [segments])

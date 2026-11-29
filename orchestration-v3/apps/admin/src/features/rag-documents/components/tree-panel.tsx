@@ -19,7 +19,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { toast } from 'sonner'
-import { ragGroupApi, type RagGroup, type RagKey } from '@/api/rag-groups'
+import { ragApi, type RagGroup, type RagKey } from '@/api/rag'
 import { logger } from '@/lib/logger'
 
 export type SelectedNode =
@@ -54,10 +54,10 @@ function GroupFormDialog({ open, onClose, initial, onSave }: {
     setSaving(true)
     try {
       if (initial) {
-        await ragGroupApi.updateGroup(initial.id, { name: name.trim(), description: description.trim() || undefined, color })
+        await ragApi.updateGroup(initial.id, { name: name.trim(), description: description.trim() || undefined, color })
         toast.success('그룹이 수정되었습니다')
       } else {
-        await ragGroupApi.createGroup({ name: name.trim(), description: description.trim() || undefined, color })
+        await ragApi.createGroup({ name: name.trim(), description: description.trim() || undefined, color })
         toast.success('그룹이 생성되었습니다')
       }
       onSave()
@@ -113,10 +113,10 @@ function IndexFormDialog({ open, onClose, initial, groups, defaultGroup, onSave 
   open: boolean; onClose: () => void; initial?: RagKey
   groups: RagGroup[]; defaultGroup?: string; onSave: () => void
 }) {
-  const [ragKey, setRagKey] = useState(initial?.rag_key ?? '')
-  const [ragGroup, setRagGroup] = useState(initial?.rag_group ?? defaultGroup ?? (groups[0]?.name ?? ''))
+  const [ragKey, setRagKey] = useState(initial?.ragKey ?? '')
+  const [ragGroup, setRagGroup] = useState(initial?.ragGroup ?? defaultGroup ?? (groups[0]?.name ?? ''))
   const [description, setDescription] = useState(initial?.description ?? '')
-  const [ragType, setRagType] = useState(initial?.rag_type ?? 'chatbot_shared')
+  const [ragType, setRagType] = useState(initial?.ragType ?? 'chatbot_shared')
   const [saving, setSaving] = useState(false)
 
   const handleSave = async () => {
@@ -124,18 +124,18 @@ function IndexFormDialog({ open, onClose, initial, groups, defaultGroup, onSave 
     setSaving(true)
     try {
       if (initial) {
-        await ragGroupApi.updateKey(initial.id, {
-          rag_group: ragGroup.trim(),
+        await ragApi.updateKey(initial.id, {
+          ragGroup: ragGroup.trim(),
           description: description.trim() || undefined,
-          rag_type: ragType,
+          ragType: ragType,
         })
         toast.success('인덱스가 수정되었습니다')
       } else {
-        await ragGroupApi.createKey({
-          rag_key: ragKey.trim(),
-          rag_group: ragGroup.trim(),
+        await ragApi.createKey({
+          ragKey: ragKey.trim(),
+          ragGroup: ragGroup.trim(),
           description: description.trim() || undefined,
-          rag_type: ragType,
+          ragType: ragType,
         })
         toast.success('인덱스가 생성되었습니다')
       }
@@ -222,7 +222,7 @@ function DeleteIndexDialog({ open, onClose, index, onDeleted }: {
   const handleDelete = async () => {
     setDeleting(true)
     try {
-      await ragGroupApi.deleteKey(index.id, deleteDocs)
+      await ragApi.deleteKey(index.id, deleteDocs)
       toast.success(deleteDocs ? '인덱스와 문서가 삭제되었습니다' : '인덱스가 삭제되었습니다')
       onDeleted()
       onClose()
@@ -240,13 +240,13 @@ function DeleteIndexDialog({ open, onClose, index, onDeleted }: {
         <AlertDialogHeader>
           <AlertDialogTitle>인덱스 삭제</AlertDialogTitle>
           <AlertDialogDescription>
-            <strong>{index.rag_key}</strong> 인덱스를 삭제합니다.
+            <strong>{index.ragKey}</strong> 인덱스를 삭제합니다.
           </AlertDialogDescription>
-          {index.doc_count > 0 && (
+          {index.docCount > 0 && (
             <div className='flex items-center gap-2 rounded-md border p-3 mt-2'>
               <Switch checked={deleteDocs} onCheckedChange={setDeleteDocs} id='delete-docs-idx' />
               <Label htmlFor='delete-docs-idx' className='cursor-pointer text-sm'>
-                문서 {index.doc_count}개와 임베딩도 함께 삭제
+                문서 {index.docCount}개와 임베딩도 함께 삭제
               </Label>
             </div>
           )}
@@ -272,7 +272,7 @@ function IndexRow({ idx, groups, selected, onSelect, onRefresh }: {
 }) {
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const isSelected = selected.type === 'index' && selected.indexKey === idx.rag_key
+  const isSelected = selected.type === 'index' && selected.indexKey === idx.ragKey
 
   return (
     <>
@@ -283,11 +283,11 @@ function IndexRow({ idx, groups, selected, onSelect, onRefresh }: {
             ? 'bg-primary/10 text-primary'
             : 'hover:bg-muted/50 text-muted-foreground hover:text-foreground'
         )}
-        onClick={() => onSelect({ type: 'index', groupName: idx.rag_group, indexKey: idx.rag_key })}
+        onClick={() => onSelect({ type: 'index', groupName: idx.ragGroup, indexKey: idx.ragKey })}
       >
         <Layers className='h-3.5 w-3.5 shrink-0' />
-        <span className='flex-1 font-mono truncate text-xs'>{idx.rag_key}</span>
-        <span className='text-xs tabular-nums shrink-0'>{idx.doc_count}</span>
+        <span className='flex-1 font-mono truncate text-xs'>{idx.ragKey}</span>
+        <span className='text-xs tabular-nums shrink-0'>{idx.docCount}</span>
         <div className='hidden group-hover:flex gap-0.5 shrink-0' onClick={(e) => e.stopPropagation()}>
           <Button size='icon' variant='ghost' className='h-5 w-5' onClick={() => setEditOpen(true)}>
             <Pencil className='h-3 w-3' />
@@ -318,13 +318,13 @@ function GroupRow({ group, keys, groups, selected, onSelect, onRefresh }: {
   const [deleting, setDeleting] = useState(false)
   const [addIndexOpen, setAddIndexOpen] = useState(false)
 
-  const groupKeys = keys.filter((k) => k.rag_group === group.name)
+  const groupKeys = keys.filter((k) => k.ragGroup === group.name)
   const isSelected = selected.type === 'group' && selected.groupName === group.name
 
   const handleDelete = async () => {
     setDeleting(true)
     try {
-      await ragGroupApi.deleteGroup(group.id)
+      await ragApi.deleteGroup(group.id)
       toast.success('그룹이 삭제되었습니다')
       onRefresh()
     } catch (e) {
@@ -360,7 +360,7 @@ function GroupRow({ group, keys, groups, selected, onSelect, onRefresh }: {
           <span className={cn('flex-1 text-sm font-medium truncate', isSelected && 'text-primary')}>
             {group.name}
           </span>
-          <span className='text-xs tabular-nums text-muted-foreground shrink-0'>{group.doc_count}</span>
+          <span className='text-xs tabular-nums text-muted-foreground shrink-0'>{group.docCount}</span>
           <div className='hidden group-hover:flex gap-0.5 shrink-0' onClick={(e) => e.stopPropagation()}>
             <Button size='icon' variant='ghost' className='h-5 w-5' title='인덱스 추가' onClick={() => setAddIndexOpen(true)}>
               <Plus className='h-3 w-3' />
@@ -425,7 +425,7 @@ function GroupRow({ group, keys, groups, selected, onSelect, onRefresh }: {
 
 export function TreePanel({ groups, keys, selected, onSelect, onRefresh }: TreePanelProps) {
   const [createGroupOpen, setCreateGroupOpen] = useState(false)
-  const totalDocs = groups.reduce((s, g) => s + g.doc_count, 0)
+  const totalDocs = groups.reduce((s, g) => s + g.docCount, 0)
 
   return (
     <div className='flex flex-col h-full'>

@@ -11,8 +11,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Upload } from 'lucide-react'
-import { ragApi, type DocumentResponse, type DocumentDetailResponse } from '@/api/rag'
-import { ragGroupApi, type RagGroup, type RagKey } from '@/api/rag-groups'
+import {
+  ragApi,
+  type DocumentResponse,
+  type DocumentDetailResponse,
+  type RagGroup,
+  type RagKey,
+} from '@/api/rag'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 import { UploadForm } from './components/upload-form'
@@ -51,7 +56,7 @@ export default function RagDocuments() {
 
   const fetchGroupsAndKeys = async () => {
     try {
-      const [g, k] = await Promise.all([ragGroupApi.listGroups(), ragGroupApi.listKeys()])
+      const [g, k] = await Promise.all([ragApi.listGroups(), ragApi.listKeys()])
       setGroups(g)
       setKeys(k)
     } catch (error) {
@@ -67,13 +72,13 @@ export default function RagDocuments() {
 
   const filteredDocuments = useMemo(() => {
     let docs = documents
-    if (selected.type === 'group') docs = docs.filter((d) => d.rag_group === selected.groupName)
-    if (selected.type === 'index') docs = docs.filter((d) => d.rag_key === selected.indexKey)
+    if (selected.type === 'group') docs = docs.filter((d) => d.ragGroup === selected.groupName)
+    if (selected.type === 'index') docs = docs.filter((d) => d.ragKey === selected.indexKey)
     if (search) docs = docs.filter((d) =>
       d.filename.toLowerCase().includes(search.toLowerCase()) ||
-      d.rag_key.includes(search)
+      d.ragKey.includes(search)
     )
-    if (ragType) docs = docs.filter((d) => d.rag_type === ragType)
+    if (ragType) docs = docs.filter((d) => d.ragType === ragType)
     return docs
   }, [documents, selected, search, ragType])
 
@@ -111,14 +116,6 @@ export default function RagDocuments() {
     setIsUploadOpen(false)
     fetchDocuments()
     fetchGroupsAndKeys()
-  }
-
-  const formatFileSize = (bytes: number) => {
-    if (bytes === 0) return '0 Bytes'
-    const k = 1024
-    const sizes = ['Bytes', 'KB', 'MB', 'GB']
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
   }
 
   const uploadDefaults = useMemo(() => {
@@ -180,7 +177,6 @@ export default function RagDocuments() {
             deletingId={deletingId}
             onDelete={handleDelete}
             onView={handleView}
-            formatFileSize={formatFileSize}
           />
         </div>
       </div>
@@ -193,7 +189,6 @@ export default function RagDocuments() {
         }}
         viewDoc={viewDoc}
         viewLoading={viewLoading}
-        formatFileSize={formatFileSize}
       />
 
       <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>

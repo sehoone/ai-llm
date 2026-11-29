@@ -38,7 +38,7 @@ export function ArtifactEditor({
     try {
       const detail = await artifactApi.create({
         title: title.trim() || '제목 없는 아티팩트',
-        artifact_type: type,
+        artifactType: type,
         content,
       });
       toast.success('아티팩트를 만들었습니다.');

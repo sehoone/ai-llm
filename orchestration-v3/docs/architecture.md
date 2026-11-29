@@ -44,7 +44,6 @@ Browser → Nginx :8060 ─┬─ /        → portal :3000   (Next.js — 사�
 | `api_key` | `/api/v1/api-keys` | ✅ 구현 | — |
 | `llm_resource` | `/api/v1/llm-resources` | ✅ 구현 — per-request 모델 선택 소스 | [0010](adr/0010-engine-llm-provider.md) |
 | `chat` | `/api/v1/chat` | ✅ 구현 — HITL + 실 LLM + 첨부 + 장기메모리 + 스트리밍 | [0008](adr/0008-chat-human-approval.md)·[0010](adr/0010-engine-llm-provider.md)·[0011](adr/0011-chat-streaming-contract.md)·[0014](adr/0014-attachments-multimodal.md)·[0015](adr/0015-long-term-memory.md)·[0025](adr/0025-chat-clarification-and-interrupt.md)·[0026](adr/0026-chat-async-streaming.md) |
-| `gpts` | `/api/v1/gpts` | ✅ 구현 — 커스텀 GPT(단순 Q/A, HITL 미사용) | — |
 | `project` | `/api/v1/projects` | ✅ 구현 — 대화·지침·지식 작업공간 | [0021](adr/0021-projects.md) |
 | `skill` | `/api/v1/skills` | ✅ 구현 — 재사용 지침 프리셋 | [0024](adr/0024-skills-instruction-presets.md) |
 | `connector` | `/api/v1/connectors` | ✅ 구현 — 사내 MCP 서버 도구 확장 | [0022](adr/0022-connectors-mcp.md) |
@@ -96,7 +95,6 @@ Browser → Nginx :8060 ─┬─ /        → portal :3000   (Next.js — 사�
 - chat Postgres 체크포인터 — 현재 InMemory. [ADR-0028](adr/0028-langgraph-postgres-checkpointer.md)·[0029](adr/0029-chat-checkpointer-operations.md).
 - async DB 세션 — 단계적·조건부. [ADR-0027](adr/0027-async-db-session.md).
 - plugin 도메인 — 설계 단계. [ADR-0030](adr/0030-plugins.md).
-- gpts 전용 `rag_key` 지식베이스 검색 미연결.
 
 ---
 

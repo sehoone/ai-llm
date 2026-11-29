@@ -13,6 +13,10 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
 
+    # 허용 Host 화이트리스트 (ADR-0032) — 콤마 구분. "*"면 전체 허용(로컬 기본).
+    # 상용은 실제 호스트명으로 좁혀 Host 헤더 스푸핑을 차단한다. TrustedHostMiddleware가 사용.
+    allowed_hosts: str = "*"
+
     # 로깅 (ADR-0031) — core/logging.configure_logging()이 사용. 레벨 DEBUG/INFO/WARNING/ERROR.
     log_level: str = "INFO"
     # 포맷: console(로컬 dev 기본, 사람이 읽는 평문) | json(docker/prd, Loki 필드 쿼리).
@@ -59,6 +63,13 @@ class Settings(BaseSettings):
     # 워크플로우 엔진 (ADR-0019)
     workflow_scheduler_enabled: bool = True  # cron 스케줄(APScheduler) 기동 on/off
     workflow_http_timeout: int = 30          # http/loop 노드 기본 타임아웃(초)
+
+    # 작업 큐 (ADR-0032 Phase 2) — Postgres SKIP LOCKED. meeting 등 장기작업을 API에서 분리.
+    # worker_in_process: api 프로세스 안에서 워커 루프를 돌릴지(bare-metal/단일 인스턴스 기본 on).
+    #   docker는 전용 worker 컨테이너를 쓰므로 compose가 api에 WORKER_IN_PROCESS=false override.
+    worker_in_process: bool = True
+    worker_poll_interval_seconds: int = 5          # 큐가 비었을 때 폴링 간격
+    job_visibility_timeout_seconds: int = 1800     # running 작업 재큐잉 임계(크래시 복구, 30분)
 
     # engine/llm — 실 LLM 호출 (ADR-0010). provider·model·key·endpoint는 전적으로 `llm_resource`
     # 테이블에서 온다(env 미참조). 아래는 테이블에 없는 생성 튜닝 기본값만 — 모델 선택과 무관.
@@ -114,6 +125,11 @@ class Settings(BaseSettings):
     def langfuse_is_enabled(self) -> bool:
         """키가 모두 존재하고 enabled일 때만 관측 활성 (ADR-0007)."""
         return self.langfuse_enabled and bool(self.langfuse_public_key) and bool(self.langfuse_secret_key)
+
+    @property
+    def allowed_hosts_list(self) -> list[str]:
+        """콤마 구분 allowed_hosts를 리스트로 (TrustedHostMiddleware용)."""
+        return [h.strip() for h in self.allowed_hosts.split(",") if h.strip()]
 
     @property
     def database_url(self) -> str:

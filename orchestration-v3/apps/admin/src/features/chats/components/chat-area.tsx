@@ -3,7 +3,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-import { chatService } from '@/api/chat'
+import { chatApi } from '@/api/chat'
 import { type FileAttachment, type Message, type StreamPhase } from '@/types/chat-api'
 import { cn } from '@/lib/utils'
 import { markdownComponents } from '@/components/markdown-components'
@@ -55,7 +55,7 @@ const downloadInline = (file: FileAttachment) => {
   for (let i = 0; i < byteCharacters.length; i++) {
     byteArray[i] = byteCharacters.charCodeAt(i)
   }
-  const blob = new Blob([byteArray], { type: file.content_type })
+  const blob = new Blob([byteArray], { type: file.contentType })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -316,7 +316,7 @@ export const ChatArea = memo(function ChatArea({ messages, isLoading, streamPhas
                             key={i}
                             className='flex w-fit max-w-full items-center gap-2 rounded-md border bg-background p-2 text-sm text-muted-foreground'
                           >
-                            {file.content_type.startsWith('image/') ? (
+                            {file.contentType.startsWith('image/') ? (
                               <ImageIcon className='h-4 w-4 shrink-0' />
                             ) : (
                               <FileText className='h-4 w-4 shrink-0' />
@@ -344,7 +344,7 @@ export const ChatArea = memo(function ChatArea({ messages, isLoading, streamPhas
                             key={att.id}
                             className='flex w-fit max-w-full items-center gap-2 rounded-md border bg-background p-2 text-sm text-muted-foreground'
                           >
-                            {att.content_type.startsWith('image/') ? (
+                            {att.contentType.startsWith('image/') ? (
                               <ImageIcon className='h-4 w-4 shrink-0' />
                             ) : (
                               <FileText className='h-4 w-4 shrink-0' />
@@ -356,11 +356,11 @@ export const ChatArea = memo(function ChatArea({ messages, isLoading, streamPhas
                               >
                                 {att.filename}
                               </span>
-                              <span className='text-xs opacity-60'>{formatBytes(att.file_size)}</span>
+                              <span className='text-xs opacity-60'>{formatBytes(att.fileSize)}</span>
                             </div>
                             <button
                               type='button'
-                              onClick={() => chatService.downloadAttachment(att)}
+                              onClick={() => chatApi.downloadAttachment(att)}
                               className='ml-1 transition-colors hover:text-foreground'
                               title='다운로드'
                             >

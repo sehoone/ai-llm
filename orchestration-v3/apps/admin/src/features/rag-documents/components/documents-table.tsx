@@ -18,7 +18,6 @@ interface DocumentsTableProps {
   deletingId: number | null
   onDelete: (id: number) => void
   onView: (doc: DocumentResponse) => void
-  formatFileSize: (bytes: number) => string
 }
 
 export function DocumentsTable({
@@ -27,7 +26,6 @@ export function DocumentsTable({
   deletingId,
   onDelete,
   onView,
-  formatFileSize,
 }: DocumentsTableProps) {
   if (loading) {
     return (
@@ -70,16 +68,16 @@ export function DocumentsTable({
                 </div>
               </TableCell>
               <TableCell>
-                <Badge variant='outline'>{doc.rag_type}</Badge>
+                <Badge variant='outline'>{doc.ragType}</Badge>
               </TableCell>
-              <TableCell>{doc.rag_key}</TableCell>
-              <TableCell>{doc.rag_group}</TableCell>
-              <TableCell>{formatFileSize(doc.size)}</TableCell>
+              <TableCell>{doc.ragKey}</TableCell>
+              <TableCell>{doc.ragGroup}</TableCell>
+              <TableCell>—</TableCell>
               <TableCell>
                 <div className='flex items-center gap-2 text-muted-foreground'>
                   <Calendar className='h-3 w-3' />
-                  {doc.created_at
-                    ? format(new Date(doc.created_at), 'yyyy-MM-dd HH:mm')
+                  {doc.createdAt
+                    ? format(new Date(doc.createdAt), 'yyyy-MM-dd HH:mm')
                     : '-'}
                 </div>
               </TableCell>

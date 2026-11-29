@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/card'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { cn } from '@/lib/utils'
-import { getApiKeys, createApiKey, revokeApiKey, type ApiKey } from '@/api/api-keys'
+import { apiKeysApi, type ApiKey } from '@/api/api-keys'
 import { logger } from '@/lib/logger'
 import { ApiKeyCreateDialog } from './components/api-key-create-dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -36,7 +36,7 @@ export default function ApiKeys() {
   const fetchKeys = async () => {
     try {
       setIsLoading(true)
-      const data = await getApiKeys()
+      const data = await apiKeysApi.list()
       setKeys(data)
     } catch (error) {
       logger.error('fetch api-keys failed', error)
@@ -52,7 +52,7 @@ export default function ApiKeys() {
 
   const handleCreate = async (values: { name: string; expiresAt?: Date }) => {
     try {
-      const created = await createApiKey({
+      const created = await apiKeysApi.create({
         name: values.name,
         // ISO with Z fails LocalDateTime deserialization — strip timezone
         expiresAt: values.expiresAt
@@ -73,7 +73,7 @@ export default function ApiKeys() {
 
     try {
       setIsRevoking(true)
-      await revokeApiKey(revokeId)
+      await apiKeysApi.remove(revokeId)
       toast.success('API Key revoked successfully')
       fetchKeys()
     } catch (error) {

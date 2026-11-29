@@ -10,24 +10,24 @@ import { ArrowRight, Paperclip } from 'lucide-react'
 
 export const chatHistoryColumns: ColumnDef<ChatHistoryResponse>[] = [
   {
-    accessorKey: 'created_at',
+    accessorKey: 'createdAt',
     header: ({ column }) => <DataTableColumnHeader column={column} title='Date' />,
     cell: ({ row }) => {
-      const date = new Date(row.getValue('created_at'))
+      const date = new Date(row.getValue('createdAt'))
       return <div className='text-nowrap'>{format(date, 'yyyy-MM-dd HH:mm:ss')}</div>
     },
   },
   {
-    accessorKey: 'user_email',
+    accessorKey: 'userEmail',
     header: ({ column }) => <DataTableColumnHeader column={column} title='User' />,
   },
   {
-    accessorKey: 'session_name',
+    accessorKey: 'sessionName',
     header: 'Session',
     enableSorting: false,
     cell: ({ row }) => {
-      const name = row.getValue('session_name') as string
-      const id = row.original.session_id
+      const name = row.getValue('sessionName') as string
+      const id = row.original.sessionId
       return (
         <div className='flex flex-col'>
           <span className='font-medium'>{name || 'No Name'}</span>

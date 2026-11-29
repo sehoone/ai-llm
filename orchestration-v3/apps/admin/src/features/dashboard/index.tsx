@@ -1,4 +1,5 @@
-import { Button } from '@/components/ui/button'
+import { useEffect, useState } from 'react'
+import { dashboardApi, type DashboardSummary, type KpiCard } from '@/api/dashboard'
 import {
   Card,
   CardContent,
@@ -6,25 +7,77 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
-import { TopNav } from '@/components/layout/top-nav'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { ThemeSwitch } from '@/components/theme-switch'
-import { Analytics } from './components/analytics'
+import { logger } from '@/lib/logger'
+import { DistributionCard } from './components/distribution'
 import { Overview } from './components/overview'
-import { RecentSales } from './components/recent-sales'
+import { RecentActivity } from './components/recent-activity'
+
+function formatDelta(delta: number | null | undefined): string | null {
+  if (delta === null || delta === undefined) return null
+  const sign = delta > 0 ? '+' : ''
+  return `${sign}${delta.toLocaleString()} (전 기간 대비)`
+}
+
+function KpiCardView({ kpi }: { kpi: KpiCard }) {
+  const delta = formatDelta(kpi.delta)
+  const deltaClass =
+    kpi.delta && kpi.delta > 0
+      ? 'text-emerald-600'
+      : kpi.delta && kpi.delta < 0
+        ? 'text-rose-600'
+        : 'text-muted-foreground'
+  return (
+    <Card>
+      <CardHeader className='pb-2'>
+        <CardTitle className='text-sm font-medium text-muted-foreground'>
+          {kpi.label}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className='text-2xl font-bold tabular-nums'>
+          {kpi.value.toLocaleString()}
+        </div>
+        <p className={`text-xs ${deltaClass}`}>
+          {delta ?? kpi.sublabel ?? ' '}
+        </p>
+        {delta && kpi.sublabel ? (
+          <p className='text-xs text-muted-foreground'>{kpi.sublabel}</p>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
+}
 
 export function Dashboard() {
+  const [summary, setSummary] = useState<DashboardSummary | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    dashboardApi
+      .summary(30)
+      .then((data) => {
+        if (active) setSummary(data)
+      })
+      .catch((e) => logger.error('Failed to load dashboard summary', e as Error))
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
   return (
     <>
       {/* ===== Top Heading ===== */}
       <Header>
-        <TopNav links={topNav} />
         <div className='ms-auto flex items-center space-x-4'>
-          {/* <Search /> */}
           <ThemeSwitch />
           <ConfigDrawer />
           <ProfileDropdown />
@@ -33,187 +86,144 @@ export function Dashboard() {
 
       {/* ===== Main ===== */}
       <Main>
-        <div className='mb-2 flex items-center justify-between space-y-2'>
-          <h1 className='text-2xl font-bold tracking-tight'>Dashboard</h1>
-          <div className='flex items-center space-x-2'>
-            <Button>Download</Button>
+        <div className='mb-4 flex items-center justify-between space-y-2'>
+          <div>
+            <h1 className='text-2xl font-bold tracking-tight'>Dashboard</h1>
+            <p className='text-sm text-muted-foreground'>
+              플랫폼 운영 현황 (최근 {summary?.rangeDays ?? 30}일)
+            </p>
           </div>
         </div>
-        <Tabs
-          orientation='vertical'
-          defaultValue='overview'
-          className='space-y-4'
-        >
-          <div className='w-full overflow-x-auto pb-2'>
-            <TabsList>
-              <TabsTrigger value='overview'>Overview</TabsTrigger>
-              <TabsTrigger value='analytics'>Analytics</TabsTrigger>
-              <TabsTrigger value='reports' disabled>
-                Reports
-              </TabsTrigger>
-              <TabsTrigger value='notifications' disabled>
-                Notifications
-              </TabsTrigger>
-            </TabsList>
-          </div>
-          <TabsContent value='overview' className='space-y-4'>
+
+        {loading ? (
+          <p className='text-sm text-muted-foreground'>불러오는 중…</p>
+        ) : !summary ? (
+          <p className='text-sm text-muted-foreground'>
+            데이터를 불러오지 못했습니다.
+          </p>
+        ) : (
+          <div className='space-y-4'>
+            {/* ① KPI 카드 */}
             <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>
-                    Total Revenue
-                  </CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <path d='M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>$45,231.89</div>
-                  <p className='text-xs text-muted-foreground'>
-                    +20.1% from last month
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>
-                    Subscriptions
-                  </CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' />
-                    <circle cx='9' cy='7' r='4' />
-                    <path d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>+2350</div>
-                  <p className='text-xs text-muted-foreground'>
-                    +180.1% from last month
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>Sales</CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <rect width='20' height='14' x='2' y='5' rx='2' />
-                    <path d='M2 10h20' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>+12,234</div>
-                  <p className='text-xs text-muted-foreground'>
-                    +19% from last month
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>
-                    Active Now
-                  </CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <path d='M22 12h-4l-3 9L9 3l-3 9H2' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>+573</div>
-                  <p className='text-xs text-muted-foreground'>
-                    +201 since last hour
-                  </p>
-                </CardContent>
-              </Card>
+              {summary.kpis.map((kpi) => (
+                <KpiCardView key={kpi.key} kpi={kpi} />
+              ))}
             </div>
+
+            {/* ② 사용량 추이 + ③ 최근 활동 */}
             <div className='grid grid-cols-1 gap-4 lg:grid-cols-7'>
               <Card className='col-span-1 lg:col-span-4'>
                 <CardHeader>
-                  <CardTitle>Overview</CardTitle>
+                  <CardTitle>사용량 추이</CardTitle>
+                  <CardDescription>일별 대화·메시지 건수</CardDescription>
                 </CardHeader>
                 <CardContent className='ps-2'>
-                  <Overview />
+                  <Overview data={summary.usageTrend} />
                 </CardContent>
               </Card>
               <Card className='col-span-1 lg:col-span-3'>
                 <CardHeader>
-                  <CardTitle>Recent Sales</CardTitle>
+                  <CardTitle>최근 활동</CardTitle>
                   <CardDescription>
-                    You made 265 sales this month.
+                    대화·회의·워크플로우 최신 항목
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <RecentSales />
+                  <RecentActivity items={summary.recent} />
                 </CardContent>
               </Card>
             </div>
-          </TabsContent>
-          <TabsContent value='analytics' className='space-y-4'>
-            <Analytics />
-          </TabsContent>
-        </Tabs>
+
+            {/* ④ 상태/분포 패널 */}
+            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
+              <DistributionCard
+                title='LLM Provider'
+                description='등록된 리소스 기준'
+                rows={summary.providers.map((p) => ({
+                  label: p.label,
+                  count: p.count,
+                }))}
+              />
+              <DistributionCard
+                title='회의록 파이프라인'
+                description='상태별 건수'
+                rows={summary.meetings.map((s) => ({
+                  label: s.status,
+                  count: s.count,
+                }))}
+              />
+              <DistributionCard
+                title='사용자 역할 분포'
+                description='권한 거버넌스'
+                rows={summary.userRoles.map((r) => ({
+                  label: r.label,
+                  count: r.count,
+                }))}
+              />
+              <DistributionCard
+                title='대화량 Top 사용자'
+                description='세션 수 상위'
+                rows={summary.topUsers.map((u) => ({
+                  label: u.label,
+                  count: u.count,
+                }))}
+              />
+              <DistributionCard
+                title='메시지 완료 상태'
+                description='complete vs aborted (중단율)'
+                rows={summary.messageStatus.map((s) => ({
+                  label: s.status,
+                  count: s.count,
+                }))}
+              />
+            </div>
+
+            {/* 콘텐츠 자산 */}
+            <Card>
+              <CardHeader className='pb-3'>
+                <CardTitle className='text-sm font-medium'>
+                  콘텐츠 자산
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className='grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5'>
+                  <ContentStat
+                    label='RAG 그룹'
+                    value={summary.content.ragGroups}
+                  />
+                  <ContentStat
+                    label='문서'
+                    value={summary.content.ragDocuments}
+                  />
+                  <ContentStat
+                    label='아티팩트'
+                    value={summary.content.artifacts}
+                  />
+                  <ContentStat
+                    label='API 키 (활성)'
+                    value={summary.content.apiKeysActive}
+                  />
+                  <ContentStat
+                    label='API 키 (만료)'
+                    value={summary.content.apiKeysExpired}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </Main>
     </>
   )
 }
 
-const topNav = [
-  {
-    title: 'Overview',
-    href: 'dashboard/overview',
-    isActive: true,
-    disabled: false,
-  },
-  {
-    title: 'Customers',
-    href: 'dashboard/customers',
-    isActive: false,
-    disabled: true,
-  },
-  {
-    title: 'Products',
-    href: 'dashboard/products',
-    isActive: false,
-    disabled: true,
-  },
-  {
-    title: 'Settings',
-    href: 'dashboard/settings',
-    isActive: false,
-    disabled: true,
-  },
-]
+function ContentStat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className='space-y-1'>
+      <div className='text-2xl font-bold tabular-nums'>
+        {value.toLocaleString()}
+      </div>
+      <p className='text-xs text-muted-foreground'>{label}</p>
+    </div>
+  )
+}

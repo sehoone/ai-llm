@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import type { WorkflowNode } from '@/api/workflows'
-import { getChatModels, type ChatModel } from '@/api/llm-resources'
+import { llmResourceApi, type ChatModel } from '@/api/llm-resources'
 
 interface ConfigPanelProps {
   node: WorkflowNode | null
@@ -46,7 +46,7 @@ export function ConfigPanel({ node, onUpdate, onClose, className }: ConfigPanelP
   // 모델은 llm-resource(chat)에서 가져와 선택 — llm/loop 노드 공용.
   const [chatModels, setChatModels] = useState<ChatModel[]>([])
   useEffect(() => {
-    getChatModels().then(setChatModels).catch(() => setChatModels([]))
+    llmResourceApi.chatModels().then(setChatModels).catch(() => setChatModels([]))
   }, [])
 
   if (!node) return null
@@ -314,15 +314,15 @@ function RAGConfig({ data, update }: { data: any; update: (p: any) => void }) {
       <div className='space-y-1'>
         <Label className='text-xs font-semibold'>RAG Key</Label>
         <Input
-          value={data.rag_key ?? ''}
-          onChange={(e) => update({ rag_key: e.target.value })}
+          value={data.ragKey ?? ''}
+          onChange={(e) => update({ ragKey: e.target.value })}
           placeholder='my-bot-knowledge'
           className='h-7 text-xs font-mono'
         />
       </div>
       <div className='space-y-1'>
         <Label className='text-xs font-semibold'>RAG Type</Label>
-        <Select value={data.rag_type ?? 'chatbot_shared'} onValueChange={(v) => update({ rag_type: v })}>
+        <Select value={data.ragType ?? 'chatbot_shared'} onValueChange={(v) => update({ ragType: v })}>
           <SelectTrigger className='text-xs h-8'>
             <SelectValue />
           </SelectTrigger>
@@ -455,7 +455,7 @@ function CodeConfig({ data, update }: { data: any; update: (p: any) => void }) {
           value={data.code ?? ''}
           onChange={(e) => update({ code: e.target.value })}
           placeholder={
-`# Available: input_data, nodes, json, re, math
+`# Available: inputData, nodes, json, re, math
 # Must assign to 'result' (dict)
 
 answer = nodes.get('llm-1', {}).get('text', '')
@@ -469,7 +469,7 @@ result = {
       </div>
       <div className='p-2.5 bg-muted/50 rounded-lg space-y-1'>
         <p className='text-[11px] font-semibold text-muted-foreground'>사용 가능한 변수</p>
-        <p className='text-[11px] font-mono text-muted-foreground'>input_data — 워크플로우 입력</p>
+        <p className='text-[11px] font-mono text-muted-foreground'>inputData — 워크플로우 입력</p>
         <p className='text-[11px] font-mono text-muted-foreground'>nodes — 이전 노드 출력 dict</p>
         <p className='text-[11px] font-mono text-muted-foreground'>json, re, math — 표준 모듈</p>
         <p className='text-[11px] font-mono text-red-500 mt-1'>⚠ 파일/네트워크/import 금지</p>

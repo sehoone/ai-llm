@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { RagGroup, RagKey } from '@/api/rag-groups'
+import type { RagGroup, RagKey } from '@/api/rag'
 
 interface UploadConfigurationProps {
   ragType: 'user_isolated' | 'chatbot_shared' | 'natural_search'
@@ -35,7 +35,7 @@ export function UploadConfiguration({
   keys,
 }: UploadConfigurationProps) {
   const filteredKeys = useMemo(
-    () => (ragGroup ? keys.filter((k) => k.rag_group === ragGroup) : keys),
+    () => (ragGroup ? keys.filter((k) => k.ragGroup === ragGroup) : keys),
     [keys, ragGroup]
   )
 
@@ -46,8 +46,8 @@ export function UploadConfiguration({
 
   const handleKeyChange = (value: string) => {
     setRagKey(value)
-    const found = keys.find((k) => k.rag_key === value)
-    if (found) setRagType(found.rag_type as 'user_isolated' | 'chatbot_shared' | 'natural_search')
+    const found = keys.find((k) => k.ragKey === value)
+    if (found) setRagType(found.ragType as 'user_isolated' | 'chatbot_shared' | 'natural_search')
   }
 
   const selectedGroup = groups.find((g) => g.name === ragGroup)
@@ -68,7 +68,7 @@ export function UploadConfiguration({
                   <span className='flex items-center gap-2'>
                     <span className='inline-block w-2.5 h-2.5 rounded-full' style={{ backgroundColor: g.color }} />
                     {g.name}
-                    <span className='text-muted-foreground text-xs'>({g.key_count}인덱스 · {g.doc_count}문서)</span>
+                    <span className='text-muted-foreground text-xs'>({g.keyCount}인덱스 · {g.docCount}문서)</span>
                   </span>
                 </SelectItem>
               ))}
@@ -97,10 +97,10 @@ export function UploadConfiguration({
             </SelectTrigger>
             <SelectContent>
               {filteredKeys.map((k) => (
-                <SelectItem key={k.id} value={k.rag_key}>
+                <SelectItem key={k.id} value={k.ragKey}>
                   <span className='flex items-center gap-2'>
-                    <span className='font-mono'>{k.rag_key}</span>
-                    <span className='text-muted-foreground text-xs'>({k.doc_count}문서)</span>
+                    <span className='font-mono'>{k.ragKey}</span>
+                    <span className='text-muted-foreground text-xs'>({k.docCount}문서)</span>
                   </span>
                 </SelectItem>
               ))}
