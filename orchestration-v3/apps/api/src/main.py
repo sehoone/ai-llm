@@ -22,6 +22,7 @@ from src.domains.chat.api import router as chat_router
 from src.domains.chat.maintenance import chat_maintenance_scheduler
 from src.domains.chat.service import start_checkpointer, stop_checkpointer
 from src.domains.connector.api import router as connector_router
+from src.domains.dashboard.api import router as dashboard_router
 from src.domains.llm_resource.api import router as llm_resource_router
 from src.domains.meeting.api import router as meeting_router
 from src.domains.plugin.api import router as plugin_router
@@ -118,6 +119,9 @@ app.include_router(auth_router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(user_router, prefix="/api/v1/users", tags=["users"])
 app.include_router(api_key_router, prefix="/api/v1/api-keys", tags=["api-keys"])
 app.include_router(llm_resource_router, prefix="/api/v1/llm-resources", tags=["llm-resources"])
+
+# dashboard: 관리자 운영 집계 (KPI·사용량 시계열·상태 분포·최근 활동) — 읽기 전용
+app.include_router(dashboard_router, prefix="/api/v1/dashboard", tags=["dashboard"])
 
 # ── LLM 도메인 라우터 ──
 # chat: 메시지 전송·승인(HITL) — SSE (ADR-0008)

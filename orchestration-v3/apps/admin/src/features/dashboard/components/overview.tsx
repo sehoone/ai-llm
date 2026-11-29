@@ -1,82 +1,67 @@
 'use client'
 
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import type { TrendPoint } from '@/api/dashboard'
 
-const data = [
-  {
-    name: 'Jan',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Feb',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Mar',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Apr',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'May',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Jun',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Jul',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Aug',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Sep',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Oct',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Nov',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Dec',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-]
+type Props = {
+  data: TrendPoint[]
+}
 
-export function Overview() {
+/** 일별 사용량 추이 — 대화·메시지 건수(최근 N일). */
+export function Overview({ data }: Props) {
+  const chartData = data.map((p) => ({
+    // 축 라벨은 MM-DD 로 축약
+    name: p.date.slice(5),
+    sessions: p.sessions,
+    messages: p.messages,
+  }))
+
   return (
     <ResponsiveContainer width='100%' height={350}>
-      <BarChart data={data}>
+      <BarChart data={chartData}>
+        <CartesianGrid strokeDasharray='3 3' vertical={false} opacity={0.2} />
         <XAxis
           dataKey='name'
           stroke='#888888'
           fontSize={12}
           tickLine={false}
           axisLine={false}
+          interval='preserveStartEnd'
         />
         <YAxis
-          direction='ltr'
           stroke='#888888'
           fontSize={12}
           tickLine={false}
           axisLine={false}
-          tickFormatter={(value) => `$${value}`}
+          allowDecimals={false}
         />
+        <Tooltip
+          cursor={{ opacity: 0.1 }}
+          contentStyle={{ fontSize: 12, borderRadius: 8 }}
+        />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
         <Bar
-          dataKey='total'
+          dataKey='messages'
+          name='메시지'
           fill='currentColor'
           radius={[4, 4, 0, 0]}
           className='fill-primary'
+        />
+        <Bar
+          dataKey='sessions'
+          name='대화'
+          fill='currentColor'
+          radius={[4, 4, 0, 0]}
+          className='fill-muted-foreground/40'
         />
       </BarChart>
     </ResponsiveContainer>
