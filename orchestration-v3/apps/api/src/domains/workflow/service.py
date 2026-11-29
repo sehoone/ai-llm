@@ -62,7 +62,7 @@ _ADMIN_ROLES = (UserRole.ADMIN, UserRole.SUPERADMIN)
 
 
 def _config_from_resource(r: LlmResource) -> LlmConfig:
-    """llm_resource 행 → LlmConfig (chat/gpts 도메인과 동일 규칙)."""
+    """llm_resource 행 → LlmConfig (chat 도메인과 동일 규칙)."""
     model = r.deployment_name if r.provider == "azure" else (r.model_name or r.name)
     return LlmConfig(
         provider=r.provider,

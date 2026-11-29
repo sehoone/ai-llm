@@ -2,7 +2,7 @@
 
 플러그인은 능력 원시(connector·skill·rag·tool_policy)를 **참조·합성하는 설치형 번들**이다 —
 원시를 재구현하지 않는다(ADR-0030 §1). 따라서 AI 연산은 없고(ADR-0005 경계) 도메인은
-패키징·배포·거버넌스만 소유한다. FK 없음(gpts/connector/skill/project 관례) — 연쇄 정리는
+패키징·배포·거버넌스만 소유한다. FK 없음(connector/skill/project 관례) — 연쇄 정리는
 repository가 수행한다.
 
 - `plugin_category`: 관리형 분류. 마켓플레이스를 섹션 그룹핑(claude.ai/plugins 패리티).

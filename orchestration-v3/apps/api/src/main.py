@@ -22,7 +22,6 @@ from src.domains.chat.api import router as chat_router
 from src.domains.chat.maintenance import chat_maintenance_scheduler
 from src.domains.chat.service import start_checkpointer, stop_checkpointer
 from src.domains.connector.api import router as connector_router
-from src.domains.gpts.api import router as gpts_router
 from src.domains.llm_resource.api import router as llm_resource_router
 from src.domains.meeting.api import router as meeting_router
 from src.domains.plugin.api import router as plugin_router
@@ -123,9 +122,6 @@ app.include_router(llm_resource_router, prefix="/api/v1/llm-resources", tags=["l
 # ── LLM 도메인 라우터 ──
 # chat: 메시지 전송·승인(HITL) — SSE (ADR-0008)
 app.include_router(chat_router, prefix="/api/v1/chat", tags=["chat"])
-
-# gpts: 사용자 정의 커스텀 GPT — CRUD·세션·채팅(SSE) (V2 chatbot/custom_gpts 포팅)
-app.include_router(gpts_router, prefix="/api/v1/gpts", tags=["gpts"])
 
 # project: 대화·지침·지식 작업공간 — chat 재사용 + rag 지식 (ADR-0021)
 app.include_router(project_router, prefix="/api/v1/projects", tags=["projects"])

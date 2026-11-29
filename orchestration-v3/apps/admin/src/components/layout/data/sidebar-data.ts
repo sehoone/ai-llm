@@ -1,5 +1,4 @@
 import {
-  Bot,
   LayoutDashboard,
   ListTodo,
   Settings,
@@ -37,12 +36,6 @@ export const sidebarData: SidebarData = {
         {
           title: 'Chatbot',
           items: [
-            {
-              title: 'My GPTs',
-              url: '/gpts',
-              icon: Bot,
-            },
-
             {
               title: 'Chat History',
               url: '/chat-history',
