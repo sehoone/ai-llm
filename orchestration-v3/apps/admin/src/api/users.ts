@@ -1,4 +1,4 @@
-import api from './axios'
+import api from '@/api/axios'
 import type { User } from '@/features/users/data/schema'
 
 // 백엔드 응답은 axios 경계에서 camelCase로 변환됨(ADR-0003) — 수기 매핑 불필요.

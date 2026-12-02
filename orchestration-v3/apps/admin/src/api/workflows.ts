@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import api from './axios'
+import api from '@/api/axios'
 import { postStream } from '@/lib/sse'
 import { keysToCamel, keysToSnake } from '@/lib/case'
 import type { Camel, Schemas } from '@/types/contracts'
@@ -66,7 +66,7 @@ export const workflowApi = {
     data: { name?: string; description?: string; definition?: WorkflowDefinition; isPublished?: boolean }
   ): Promise<Workflow> => (await api.put(`v1/workflows/${id}`, data)).data,
 
-  delete: async (id: string): Promise<void> => {
+  remove: async (id: string): Promise<void> => {
     await api.delete(`v1/workflows/${id}`)
   },
 

@@ -1,25 +1,20 @@
 import api from './axios';
 import { postStream } from '@/lib/sse';
 import { keysToCamel, keysToSnake } from '@/lib/case';
+import type { Camel, Schemas } from '@/types/contracts';
 
 // v3 chat 도메인 (ADR-0008·0011). JSON 엔드포인트는 axios(언랩·Bearer·401), 스트리밍은 fetch.
 // 포털 v1은 단순 Q/A 중심 — HITL 승인·첨부·아티팩트는 미지원(관리자 화면에서 처리).
+// REST DTO는 생성 스키마 파생(ADR-0003). SSE 이벤트 payload는 OpenAPI에 없어 아래에서 수기 정의.
 const BASE = 'v1/chat';
 
-export interface ChatSession {
-  id: number;
-  title: string;
-  projectId?: string | null;
-  assistantId?: string | null;
-}
+export type ChatSession = Camel<Schemas['SessionResponse']>;
 
 /** 전송용 첨부 (base64) — ADR-0014 FileAttachment. */
-export interface FileAttachment {
-  filename: string;
-  contentType: string;
-  data: string; // base64
-}
+export type FileAttachment = Camel<Schemas['FileAttachment']>;
 
+// AttachmentMeta·ChatMessage는 생성 스키마(id·status required)와 optionality가 달라 수기 유지:
+// 낙관적 UI가 업로드 전 첨부(id 없음)·전송 중 메시지(status 미정)를 리터럴로 만들기 때문.
 /** 조회용 첨부 메타 (바이트 미포함). id가 있으면 다운로드 가능. */
 export interface AttachmentMeta {
   id?: number;

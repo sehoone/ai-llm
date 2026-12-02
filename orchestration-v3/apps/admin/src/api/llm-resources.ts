@@ -1,4 +1,4 @@
-import api from './axios'
+import api from '@/api/axios'
 import type { Camel, Schemas } from '@/types/contracts'
 
 // 응답·요청 DTO는 백엔드 생성 스키마에서 파생(ADR-0003). camelCase 변환은 axios 경계가 전담.

@@ -1,13 +1,9 @@
 import api from '@/api/axios'
 import type { Camel, Schemas } from '@/types/contracts'
 
-// 응답은 생성 스키마 파생 + axios 경계 camelCase 변환(ADR-0003) — 수기 toCamel 불필요.
+// 응답·요청 모두 생성 스키마 파생 + axios 경계 camelCase 변환(ADR-0003) — 수기 interface 금지.
 export type ApiKey = Camel<Schemas['ApiKeyResponse']>
-
-export interface CreateApiKeyRequest {
-  name: string
-  expiresAt?: string | null
-}
+export type CreateApiKeyRequest = Camel<Schemas['ApiKeyCreateRequest']>
 
 const BASE = 'v1/api-keys'
 

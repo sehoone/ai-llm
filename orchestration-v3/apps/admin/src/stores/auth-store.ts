@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { getCookie, removeCookie, setCookie } from '@/lib/cookies'
 
-// ADR-0003: 토큰은 IdP가 발급. 앱은 access token을 보관하고 Bearer로 첨부만 한다.
-// refresh token 선제 갱신 로직 없음 — 만료/401 시 IdP로 재로그인(ADR-0005 프론트 인증).
+// 인증은 자체 ID/PW (ADR-0009): 백엔드가 자격 검증 후 HS256 JWT 발급. 앱은 access token을 쿠키에
+// 보관하고 Bearer로 첨부만 한다. refresh 자작 없음 — 만료/401 시 /login으로 재로그인.
+// id_token·setSession(idToken)·setUser는 OIDC(ADR-0003) 잔재로 보존·미사용 — IdP 복귀 시 재활성.
 const ACCESS_TOKEN = 'access_token'
 const ID_TOKEN = 'id_token'
 

@@ -1,5 +1,8 @@
 import api from './axios'
+import type { Camel, Schemas } from '@/types/contracts'
 
+// 음성 회의록 (V2 포팅). DTO는 생성 스키마 파생(ADR-0003) + axios 경계 camelCase 변환.
+// 백엔드 status는 str — 진행 단계 표시(StatusBadge·ProgressView)에 쓰려 리터럴 union으로 좁힌다.
 export type MeetingStatus =
   | 'UPLOADED'
   | 'TRANSCRIBING'
@@ -9,21 +12,8 @@ export type MeetingStatus =
   | 'SAVED'
   | 'FAILED'
 
-export interface MeetingSummary {
-  id: string
-  title: string
-  status: MeetingStatus
-  audioFilename: string
-  audioDurationSec?: number | null
-  language: string
-  transcriptionProvider?: string | null
-  artifactId?: string | null
-  publicToken?: string | null
-  errorMessage?: string | null
-  createdAt: string
-  updatedAt: string
-}
-
+// MinutesContent 계층은 전용 명명 스키마가 없다 — 백엔드가 content를 자유형 dict로 직렬화하므로
+// 구조는 프론트가 소유(수기 유지). 상위 MinutesResponse.content만 이 타입으로 override.
 export interface ActionItem {
   task: string
   owner?: string
@@ -47,31 +37,20 @@ export interface MinutesContent {
   nextSteps?: string[]
 }
 
-export interface MinutesResponse {
-  summary: string
-  content: MinutesContent
-  modelUsed: string
-  version: number
+export type MeetingSummary = Omit<Camel<Schemas['MeetingSummary']>, 'status'> & {
+  status: MeetingStatus
 }
-
-export interface MeetingDetail extends MeetingSummary {
+export type MinutesResponse = Omit<Camel<Schemas['MinutesResponse']>, 'content'> & {
+  content: MinutesContent
+}
+export type MeetingDetail = Omit<Camel<Schemas['MeetingDetailResponse']>, 'status' | 'minutes'> & {
+  status: MeetingStatus
   minutes?: MinutesResponse | null
 }
+export type Segment = Camel<Schemas['SegmentResponse']>
+export type TranscriptResponse = Camel<Schemas['TranscriptResponse']>
 
-export interface Segment {
-  seq: number
-  speakerLabel: string
-  speakerName?: string | null
-  startMs: number
-  endMs: number
-  text: string
-}
-
-export interface TranscriptResponse {
-  meetingId: string
-  segments: Segment[]
-}
-
+// multipart 업로드 입력(클라이언트 전용) — DTO가 아니라 FormData 재료라 수기 유지.
 export interface CreateMeetingParams {
   file: File | Blob
   filename?: string

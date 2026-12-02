@@ -1,4 +1,4 @@
-import api from './axios'
+import api from '@/api/axios'
 import type { Camel, Schemas } from '@/types/contracts'
 
 // RAG 도메인 (ADR-0012) — 그룹·키·문서. 응답은 생성 스키마 파생 + axios 경계 camelCase 변환.

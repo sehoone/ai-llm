@@ -42,7 +42,7 @@ export function Workflows() {
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`"${name}" 워크플로우를 삭제하시겠습니까?`)) return
     try {
-      await workflowApi.delete(id)
+      await workflowApi.remove(id)
       setWorkflows((prev) => prev.filter((w) => w.id !== id))
       toast.success('삭제됨')
     } catch (err) {

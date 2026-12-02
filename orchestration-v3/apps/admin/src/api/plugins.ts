@@ -1,72 +1,35 @@
-import api from './axios'
+import api from '@/api/axios'
+import type { Camel, Schemas } from '@/types/contracts'
 
 // plugin 도메인 (ADR-0030). 관리자 저작·발행·거버넌스 + 카테고리 관리.
 // 저작은 admin(require_admin), 설치는 portal. 번들은 기존 원시(connector/skill/rag/tool_policy)를 참조만 한다.
+// DTO는 생성 스키마 파생(ADR-0003) + axios 경계 camelCase 변환. config는 자유형 dict(OPAQUE_KEYS)라 값 보존.
 const BASE = 'v1/plugins'
 
+// 백엔드 status/item_type는 str — 프론트 전용 리터럴 union으로 좁혀 쓴다(select·switch 내로잉).
 export type PluginStatus = 'draft' | 'published' | 'deprecated'
 export type PluginItemType = 'connector' | 'skill' | 'rag' | 'tool_policy'
 
-// 프론트는 camelCase — axios 경계(keysToCamel/keysToSnake)가 백엔드 snake와 변환.
-// config는 자유형 dict(OPAQUE_KEYS)라 변환 제외 — 값 그대로 보존.
-export interface PluginCategory {
-  id: string
-  slug: string
-  name: string
-  description: string | null
-  icon: string
-  sortOrder: number
-}
-
-export interface PluginItem {
-  id: string
+export type PluginCategory = Camel<Schemas['CategoryResponse']>
+export type PluginItem = Omit<Camel<Schemas['PluginItemResponse']>, 'itemType'> & {
   itemType: PluginItemType
-  refId: string | null
-  config: Record<string, unknown>
-  sort: number
 }
-
-export interface PluginItemInput {
+export type PluginItemInput = Omit<Camel<Schemas['PluginItemInput']>, 'itemType'> & {
   itemType: PluginItemType
-  refId?: string | null
-  config?: Record<string, unknown>
-  sort?: number
 }
-
-export interface Plugin {
-  id: string
-  categoryId: string | null
-  name: string
-  description: string | null
-  icon: string
-  color: string
-  version: string
+// items는 스키마상 optional(items?)이지만 백엔드가 항상 직렬화([] 기본) → required로 좁히고,
+// 요소도 itemType union을 가진 PluginItem으로 교체(스키마 파생은 itemType: string).
+export type Plugin = Omit<Camel<Schemas['PluginResponse']>, 'status' | 'items'> & {
   status: PluginStatus
-  visibility: string
-  sortOrder: number
-  authorId: number | null
-  createdAt: string
-  updatedAt: string | null
   items: PluginItem[]
 }
 
-export interface CreatePluginData {
-  name: string
-  description?: string
-  categoryId?: string | null
-  icon?: string
-  color?: string
-  version?: string
-  visibility?: string
+// 요청 DTO: 스키마상 백엔드 default가 붙은 필드(sortOrder 등)는 클라이언트에선 optional로 둔다.
+export type CreatePluginData = Omit<Camel<Schemas['PluginCreateRequest']>, 'sortOrder'> & {
   sortOrder?: number
 }
-
 export type UpdatePluginData = Partial<CreatePluginData> & { status?: PluginStatus }
-
-export interface CategoryData {
-  slug: string
-  name: string
-  description?: string
+export type CategoryData = Omit<Camel<Schemas['CategoryCreateRequest']>, 'icon' | 'sortOrder'> & {
   icon?: string
   sortOrder?: number
 }
