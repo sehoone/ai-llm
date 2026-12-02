@@ -18,14 +18,18 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import HTTPException
-from starlette.concurrency import run_in_threadpool
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.types import Command
 from sqlmodel import Session
+from starlette.concurrency import run_in_threadpool
 
 from src.core.config import settings
 from src.core.db import engine
 from src.core.storage import get_storage
+from src.domains.artifact.repository import ArtifactRepository
+from src.domains.assistant.model import Assistant
+from src.domains.assistant.service import AssistantService
+from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.chat.model import ApprovalStatus, ChatSession
 from src.domains.chat.repository import ChatRepository
 from src.domains.chat.schema import (
@@ -39,7 +43,6 @@ from src.domains.chat.schema import (
     ChatHistoryListResponse,
     FileAttachment,
 )
-from src.domains.artifact.repository import ArtifactRepository
 from src.domains.connector.repository import ConnectorRepository
 from src.domains.llm_resource.model import LlmResource
 from src.domains.llm_resource.repository import LlmResourceRepository
@@ -49,16 +52,16 @@ from src.domains.project.repository import ProjectRepository
 from src.domains.rag.service import RagService
 from src.domains.skill.service import SkillService
 from src.domains.user.model import User, UserRole
-from src.engine.artifact import ArtifactStreamParser, EventType
-from src.engine.extraction import ExtractResult, extract_text
+from src.engine import memory
 from src.engine.agent.mcp import McpServer, load_mcp_specs
 from src.engine.agent.policy import ApprovalPolicy
 from src.engine.agent.registry import RiskTier, ToolRegistry, ToolSpec
 from src.engine.agent.tools import ASK_USER_TOOL, default_registry, interrupt_tool_schemas
+from src.engine.artifact import ArtifactStreamParser, EventType
+from src.engine.extraction import ExtractResult, extract_text
 from src.engine.graph.chat_graph import build_chat_graph
 from src.engine.graph.checkpointer import build_checkpointer, open_postgres_checkpointer
 from src.engine.graph.fake_model import FakeToolCallingModel
-from src.engine import memory
 from src.engine.llm import build_model_for, generate_title
 from src.engine.llm.config import LlmConfig
 from src.engine.observability import TraceContext, build_run_config
@@ -279,9 +282,31 @@ class ChatService:
 
     # ── 세션/메시지 조회 ──
     def create_session(
-        self, user: User, title: str | None, project_id: str | None = None
+        self,
+        user: User,
+        title: str | None,
+        project_id: str | None = None,
+        assistant_id: str | None = None,
     ) -> ChatSession:
-        return self.repo.create_session(user.id, title or "New chat", project_id=project_id)
+        # 세션은 project / assistant 중 하나에만 바인딩된다(상호 배타 — ADR-0033 §5).
+        if project_id and assistant_id:
+            raise HTTPException(
+                status_code=400, detail="project_id와 assistant_id는 함께 지정할 수 없습니다."
+            )
+        # 자유(비한정) 일반 대화는 없다 (ADR-0033 §7). 바인딩 없는 세션 생성을 거부해 "한정 이용"을
+        # 서버에서 강제한다 — 접근 가능한 어시스턴트가 없는 사용자는 일반 대화를 시작할 수 없다.
+        # (프로젝트는 본인 소유 작업공간이라 project_id 경로로 계속 사용 가능 — ADR-0021.)
+        if not project_id and not assistant_id:
+            raise HTTPException(
+                status_code=403,
+                detail="일반 대화는 어시스턴트를 선택해야 합니다. 접근 권한이 없으면 관리자에게 문의하세요.",
+            )
+        # 어시스턴트 세션은 발행됨 ∧ grant 매칭을 생성 시 강제(IDOR 방지 — ADR-0034).
+        if assistant_id:
+            AssistantService(self.session).assert_accessible(assistant_id, user)
+        return self.repo.create_session(
+            user.id, title or "New chat", project_id=project_id, assistant_id=assistant_id
+        )
 
     def list_sessions(self, user: User) -> list[ChatSession]:
         return self.repo.list_sessions(user.id)
@@ -307,8 +332,7 @@ class ChatService:
         s = self.repo.get_session(session_id)
         if s is None:
             raise HTTPException(status_code=404, detail="Chat session not found")
-        if s.user_id != user.id and user.role not in (UserRole.ADMIN, UserRole.SUPERADMIN):
-            raise HTTPException(status_code=403, detail="Not your chat session")
+        assert_owner_or_admin(s.user_id, user, detail="Not your chat session")
         return s
 
     def messages(self, session_id: int, user: User) -> list:
@@ -357,7 +381,7 @@ class ChatService:
         att = self.repo.get_attachment(attachment_id)
         if att is None:
             raise HTTPException(status_code=404, detail="Attachment not found")
-        if user.role not in (UserRole.ADMIN, UserRole.SUPERADMIN):
+        if not user.role.is_admin:
             session = self.repo.get_session(att.session_id)
             if session is None or session.user_id != user.id:
                 raise HTTPException(status_code=403, detail="Access denied")
@@ -380,10 +404,18 @@ class ChatService:
         skill_ids: list[str] | None = None,
     ) -> AsyncIterator[str]:
         session = self.get_session_owned(session_id, user)
+        # 소속 어시스턴트(ADR-0033 §5): 바인딩 시 프롬프트·모델·지식·도구를 강제(한정 이용).
+        # 요청 override(llm_resource_id·rag_group·skill_ids)는 무시한다 — 서버에서 강제.
+        assistant = self._resolve_assistant(session)
         # 소속 프로젝트(ADR-0021): 지침·지식(rag_group)을 대화에 자동 주입. 일반 대화면 None.
         project = self._resolve_project(session)
-        # 프로젝트에 지식이 있고 요청이 rag_group을 명시하지 않으면 프로젝트 지식베이스로 자동 설정.
-        if project is not None and not rag_group:
+        if assistant is not None:
+            llm_resource_id = assistant.llm_resource_id
+            rag_group = assistant.rag_group
+            skill_ids = None
+            project = None  # 상호 배타 — 어시스턴트 세션엔 프로젝트 주입 없음
+        elif project is not None and not rag_group:
+            # 프로젝트에 지식이 있고 요청이 rag_group을 명시하지 않으면 프로젝트 지식베이스로 자동 설정.
             rag_group = project.rag_group
         # 첫 왕복(이 턴 전 메시지 0건)이면 종료 후 제목 자동생성 (ADR-0011 §3).
         is_first = len(self.repo.list_messages(session.id)) == 0
@@ -396,7 +428,8 @@ class ChatService:
         await run_in_threadpool(self._persist_attachments, session, user_msg.id, files)
         llm_config = self._resolve_llm_config(llm_resource_id)
         # 커넥터·플러그인 도구 레지스트리 조립 (ADR-0022/0030). 실모델일 때만(MCP 로드는 스레드로).
-        registry = await self._registry_for_run(user, llm_config)
+        # 어시스턴트 세션이면 어시스턴트 도구로 치환(한정 이용 — ADR-0033 §5).
+        registry = await self._registry_for_run(user, llm_config, assistant)
         text = await run_in_threadpool(self._augment_with_rag, user, content, rag_group)
         if files:
             yield _sse(
@@ -411,7 +444,7 @@ class ChatService:
         graph_messages: list = []
         # 프로젝트 지침(ADR-0021) + 활성 스킬 본문(ADR-0024)을 system prompt로 합성해 맨 앞에 둔다.
         # 우선순위: project.instructions < 활성 스킬(요청 순) — ADR-0024 §2.
-        system_text = self._compose_system_prompt(project, user, skill_ids)
+        system_text = self._compose_system_prompt(project, user, skill_ids, assistant)
         if system_text:
             graph_messages.append(SystemMessage(content=system_text))
         mem_str = await run_in_threadpool(memory.search, user.id, content, mem_llm, mem_embedder)
@@ -462,8 +495,15 @@ class ChatService:
             elif m.role == "assistant":
                 graph_messages.append(AIMessage(content=m.content))
         last_user_content = messages[last_user_idx].content
+        # 어시스턴트 세션(한정 이용 — ADR-0033 §5): 모델·도구·지침을 강제, 요청 override 무시.
+        assistant = self._resolve_assistant(session)
+        if assistant is not None:
+            llm_resource_id = assistant.llm_resource_id
+            system_text = self._compose_system_prompt(None, user, None, assistant)
+            if system_text:
+                graph_messages.insert(0, SystemMessage(content=system_text))
         llm_config = self._resolve_llm_config(llm_resource_id)
-        registry = await self._registry_for_run(user, llm_config)
+        registry = await self._registry_for_run(user, llm_config, assistant)
         yield _sse("status", {"phase": "thinking"})
         async for frame in self._run(
             session,
@@ -527,10 +567,33 @@ class ChatService:
             return None
         return ProjectRepository(self.session).get(session.project_id)
 
+    def _resolve_assistant(self, session: ChatSession) -> Assistant | None:
+        """세션의 소속 어시스턴트(ADR-0033). 미바인딩이면 None. 바인딩 시 설정을 강제(한정 이용)."""
+        if not getattr(session, "assistant_id", None):
+            return None
+        return AssistantService(self.session).resolve(session.assistant_id)
+
     def _compose_system_prompt(
-        self, project: Project | None, user: User, skill_ids: list[str] | None
+        self,
+        project: Project | None,
+        user: User,
+        skill_ids: list[str] | None,
+        assistant: Assistant | None = None,
     ) -> str | None:
         """프로젝트 지침 + 활성 스킬 본문을 system prompt 텍스트로 합성 (ADR-0021/0024).
+
+        어시스턴트 세션(한정 이용 — ADR-0033 §5)이면 체인을 **대체**한다: 어시스턴트 지침으로
+        고정하고 프로젝트 지침·사용자 스킬은 배제한다(치환, 누적 아님).
+        """
+        if assistant is not None:
+            body = assistant.instructions.strip()
+            return body or None
+        return self._compose_system_prompt_cumulative(project, user, skill_ids)
+
+    def _compose_system_prompt_cumulative(
+        self, project: Project | None, user: User, skill_ids: list[str] | None
+    ) -> str | None:
+        """프로젝트 지침 + 활성 스킬 본문 누적 합성 (ADR-0021/0024 — 일반/프로젝트 세션).
 
         우선순위(위→아래 누적): project.instructions < 프로젝트 기본 스킬(ADR-0024 §4) < 요청 스킬.
         프로젝트 기본 스킬은 대화에 자동 적용되고, 요청 스킬이 뒤에 더해진다(순서=우선순위, 중복 제거).
@@ -587,37 +650,53 @@ class ChatService:
         return llm, embedder
 
     # ── 도구 레지스트리 조립 (커넥터·플러그인 wiring — ADR-0022 §3 / ADR-0030 §4) ──
-    def _build_registry(self, user: User) -> ToolRegistry:
+    def _build_registry(self, user: User, assistant: Assistant | None = None) -> ToolRegistry:
         """요청별 도구 레지스트리를 조립한다.
 
-        base(ask_user) ∪ 활성 커넥터(사용자 소유) ∪ 설치·활성 플러그인이 기여하는 커넥터.
-        도구 로드(MCP)는 engine에 위임(ADR-0005). 플러그인 tool_policy가 지정한 도구는 AUTO로
-        승격(관리자 큐레이션 — ADR-0030 §4). 로드 실패·이름 충돌은 건너뛴다(챗을 막지 않음).
+        - 일반/프로젝트: base(ask_user) ∪ 활성 커넥터(사용자 소유) ∪ 설치·활성 플러그인 커넥터.
+        - 어시스턴트(한정 이용 — ADR-0033 §5): base ∪ **어시스턴트 커넥터·tool_policy로 치환**.
+          사용자 개인 커넥터·설치 플러그인과 합집합하지 않는다(관리자 설정에 한정).
+
+        도구 로드(MCP)는 engine에 위임(ADR-0005). tool_policy가 지정한 도구는 AUTO로 승격.
+        로드 실패·이름 충돌은 건너뛴다(챗을 막지 않음).
         """
         reg = ToolRegistry([ASK_USER_TOOL])
         conn_repo = ConnectorRepository(self.session)
         servers: list[McpServer] = []
-        for c in conn_repo.list_by_user(user.id, enabled_only=True):
-            if c.mcp_url:
-                servers.append(McpServer(url=c.mcp_url, token=c.credential_ref, name=c.name))
-        # 설치 플러그인 기여: 커넥터 참조 + tool_policy 위험 승격 (ADR-0030 §4).
-        contrib = PluginService(self.session).active_contributions(user)
-        for cid in contrib["connector"]:
-            c = conn_repo.get(cid)
-            if c is not None and c.mcp_url:
-                servers.append(McpServer(url=c.mcp_url, token=c.credential_ref, name=c.name))
-        auto_names = {
-            str(cfg.get("tool"))
-            for cfg in contrib["tool_policy"]
-            if cfg.get("tool") and str(cfg.get("tier", "")).upper() == "AUTO"
-        }
+        auto_names: set[str] = set()
+        if assistant is not None:
+            # 어시스턴트 번들 구성(connector·tool_policy)만으로 치환 (ADR-0033 §5).
+            for it in AssistantService(self.session).items_of(assistant.id):
+                if it.item_type == "connector" and it.ref_id:
+                    c = conn_repo.get(it.ref_id)
+                    if c is not None and c.mcp_url:
+                        servers.append(McpServer(url=c.mcp_url, token=c.credential_ref, name=c.name))
+                elif it.item_type == "tool_policy":
+                    cfg = it.config or {}
+                    if cfg.get("tool") and str(cfg.get("tier", "")).upper() == "AUTO":
+                        auto_names.add(str(cfg["tool"]))
+        else:
+            for c in conn_repo.list_by_user(user.id, enabled_only=True):
+                if c.mcp_url:
+                    servers.append(McpServer(url=c.mcp_url, token=c.credential_ref, name=c.name))
+            # 설치 플러그인 기여: 커넥터 참조 + tool_policy 위험 승격 (ADR-0030 §4).
+            contrib = PluginService(self.session).active_contributions(user)
+            for cid in contrib["connector"]:
+                c = conn_repo.get(cid)
+                if c is not None and c.mcp_url:
+                    servers.append(McpServer(url=c.mcp_url, token=c.credential_ref, name=c.name))
+            auto_names = {
+                str(cfg.get("tool"))
+                for cfg in contrib["tool_policy"]
+                if cfg.get("tool") and str(cfg.get("tier", "")).upper() == "AUTO"
+            }
         for spec in load_mcp_specs(servers):
             s: ToolSpec = replace(spec, risk=RiskTier.AUTO) if spec.name in auto_names else spec
             reg.register_or_skip(s)
         return reg
 
     async def _registry_for_run(
-        self, user: User, llm_config: LlmConfig | None
+        self, user: User, llm_config: LlmConfig | None, assistant: Assistant | None = None
     ) -> ToolRegistry | None:
         """실모델(llm_config 있음)에서만 요청별 레지스트리를 조립. Fake 폴백은 None(기본 레지스트리).
 
@@ -625,7 +704,7 @@ class ChatService:
         """
         if llm_config is None:
             return None
-        return await run_in_threadpool(self._build_registry, user)
+        return await run_in_threadpool(self._build_registry, user, assistant)
 
     # ── 승인 결정 → 재개 (SSE) ──
     async def resume(
@@ -669,8 +748,9 @@ class ChatService:
         # 재개 시에도 실모델을 쓰도록 llm_config를 재해석해 주입한다. 생략하면 _resolve_model이
         # 기본(Fake)로 폴백해 재개 답변이 가짜가 된다. 원 요청의 모델 선택은 미영속이라 기본 chat 리소스를 쓴다.
         # 레지스트리도 재조립 — 승인된 커넥터·플러그인 도구가 tools 노드에서 실제 핸들러로 실행되게 한다.
-        llm_config = self._resolve_llm_config(None)
-        registry = await self._registry_for_run(user, llm_config)
+        assistant = self._resolve_assistant(session)
+        llm_config = self._resolve_llm_config(assistant.llm_resource_id if assistant else None)
+        registry = await self._registry_for_run(user, llm_config, assistant)
         async for frame in self._run(
             session, user, Command(resume=decision_map), llm_config=llm_config, registry=registry
         ):
@@ -691,8 +771,9 @@ class ChatService:
         yield _sse("status", {"phase": "thinking"})
         # 재개 답변도 실모델로 생성 — llm_config 미주입 시 Fake 폴백(위 resume와 동일 이유).
         # 레지스트리 재조립 — 되묻기 후 모델이 재계획하며 커넥터·플러그인 도구를 다시 호출할 수 있다.
-        llm_config = self._resolve_llm_config(None)
-        registry = await self._registry_for_run(user, llm_config)
+        assistant = self._resolve_assistant(session)
+        llm_config = self._resolve_llm_config(assistant.llm_resource_id if assistant else None)
+        registry = await self._registry_for_run(user, llm_config, assistant)
         async for frame in self._run(
             session, user, Command(resume=resume_value), llm_config=llm_config, registry=registry
         ):

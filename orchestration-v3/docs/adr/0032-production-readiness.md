@@ -33,7 +33,7 @@
 
 **제약 (결정에 영향):**
 - **Redis를 앱 의존성으로 추가하지 않는다** — compose의 `redis`는 Langfuse 전용. 앱의 외부 상태는 **Postgres + MinIO** 둘로 한정(이미 advisory lock·pgvector·체크포인터를 Postgres로 쓰므로 일관적).
-- **스키마 마이그레이션 도구 미도입** — DDL은 수동 실행(`init.sql` + `deploy/postgres/migrations/*.sql`, 멱등 `IF NOT EXISTS`). Alembic 등 러너 도입하지 않음.
+- **스키마 마이그레이션 도구 미도입** — DDL은 **`init.sql` 단일 소스**(멱등 `IF NOT EXISTS`). 증분 마이그레이션(`migrations/*.sql`)·Alembic 러너 모두 미사용. 모든 환경은 **fresh 설치**(빈 볼륨 최초 기동 시 init.sql 1회 실행) 전제이며, 스키마 변경 시 init.sql을 수정한다.
 - **env 단일 소스(ADR-0018)** — 새 설정은 `api.env.example`(bare-metal) + docker는 compose override.
 - **레이어 경계(ADR-0005)** — 설정·미들웨어·에러 핸들러는 `core` 소유. engine은 FastAPI 무지.
 
@@ -79,11 +79,11 @@
 - 관리형 Postgres(+PITR 백업)·관리형/S3 객체스토리지로 외부화 — SPOF 제거. 최소한 **DB 백업/복구 런북** 작성.
 - compose 리소스 limit(cpu/mem). 무중단 배포·롤백·오토스케일 필요 시 **k8s/Ingress 이행**(CLAUDE.md의 dormant CI도 함께 정리).
 
-### 수동 DDL 운영 수칙 (마이그레이션 도구 미도입 전제)
-- DDL은 **멱등·순방향**(`CREATE/ADD … IF NOT EXISTS`). 배포 재실행 안전.
-- `migrations/NNNN_*.sql` 번호순 유지 + 상용 적용분 추적(런북 또는 `llmonl.schema_history` 수동 기록).
-- 앱은 `create_all()` 호출 안 함 — 스키마는 DDL이 소유, 앱은 기동 시 `check_connection`만. **배포 순서 = ①DDL 수동 실행 → ②api 배포**를 런북에 명시.
-- 파괴적 DDL(`DROP`·타입변경)은 롤백 SQL 자동 생성 없음 → 배포 전 백업 확인을 체크리스트에.
+### 수동 DDL 운영 수칙 (fresh-install 전제, 마이그레이션 도구 미도입)
+- 스키마는 **`init.sql` 단일 소스**가 소유(멱등 `CREATE/ADD … IF NOT EXISTS`). 빈 볼륨 최초 기동 시 1회 실행.
+- 스키마 변경은 **init.sql을 직접 수정** + 새 환경은 fresh 설치. 유지 볼륨에 대한 증분 마이그레이션은 하지 않는다(그런 환경이 없음).
+- 앱은 `create_all()` 호출 안 함 — 스키마는 init.sql이 소유, 앱은 기동 시 `check_connection`만.
+- 파괴적 DDL(`DROP`·타입변경)은 롤백 SQL 자동 생성 없음 → 데이터 보존이 필요한 환경이 생기면 백업 확인을 체크리스트에.
 
 ## Alternatives considered (대안)
 
@@ -162,11 +162,11 @@
 - **#3 Postgres 작업 큐 + worker**: `core/jobqueue`(SKIP LOCKED: enqueue/claim/mark/requeue_stuck) +
   `src/worker`(핸들러 레지스트리·루프, in-process/standalone). meeting 업로드가 `enqueue('meeting_process')`로
   전환(기동 시 `fail_stuck_meetings` 제거 → visibility timeout 재큐잉으로 대체). compose 전용 `worker` 서비스
-  (api env 앵커 재사용, api는 `WORKER_IN_PROCESS=false`). DDL `llmonl.job_queue`(init.sql + migrations/0002).
+  (api env 앵커 재사용, api는 `WORKER_IN_PROCESS=false`). DDL `llmonl.job_queue`(init.sql).
   검증: meeting_process job done / unknown job 재시도후 failed.
 - **#5 JWT 폐기**: 토큰에 `jti` 발급 + `llmonl.revoked_token` 블랙리스트(`domains/auth/model·repository`).
   `POST /api/v1/auth/logout`이 jti 등록, `get_current_user`가 차단. 만료분은 유지보수 스윕(advisory lock)이 정리.
-  DDL migrations/0003. 검증: 유효 토큰 200 → logout 200 → 같은 토큰 재사용 **401**.
+  DDL `llmonl.revoked_token`(init.sql). 검증: 유효 토큰 200 → logout 200 → 같은 토큰 재사용 **401**.
 - 테스트: `tests/test_auth_token.py`(jti 고유성) 추가. `uv run pytest` 전체 통과(35+). `lint-imports` 2 kept.
 
 ## 구현 현황 — Phase 3 (부분, 2026-11-28)

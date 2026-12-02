@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { MessageBubble } from '@/components/chat/message-bubble';
 import { EmptyState } from '@/components/chat/empty-state';
+import { AssistantCatalog } from '@/components/chat/assistant-catalog';
 import { ApprovalCard } from '@/components/chat/approval-card';
 import { ClarificationCard } from '@/components/chat/clarification-card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -42,6 +43,9 @@ export function ChatMessages({
   const messages = useChatStore((s) => s.messages);
   const sending = useChatStore((s) => s.sending);
   const messagesLoading = useChatStore((s) => s.messagesLoading);
+  const activeId = useChatStore((s) => s.activeId);
+  const activeProjectId = useChatStore((s) => s.activeProjectId);
+  const activeAssistantId = useChatStore((s) => s.activeAssistantId);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const pinnedRef = React.useRef(true); // 사용자가 바닥 근처면 자동 스크롤 유지
 
@@ -65,9 +69,12 @@ export function ChatMessages({
   }
 
   if (messages.length === 0) {
+    // "일반 대화" 새 진입(세션·프로젝트·어시스턴트 미선택) = 어시스턴트 카탈로그 (ADR-0033 §7).
+    // 자유 대화 없음 — 어시스턴트를 골라야 시작한다. 어시스턴트 선택 후엔 일반 안내(프리필 제안).
+    const showCatalog = activeId == null && !activeProjectId && !activeAssistantId;
     return (
       <div className="flex-1 overflow-y-auto">
-        <EmptyState onPick={onPickPrompt} />
+        {showCatalog ? <AssistantCatalog /> : <EmptyState onPick={onPickPrompt} />}
       </div>
     );
   }

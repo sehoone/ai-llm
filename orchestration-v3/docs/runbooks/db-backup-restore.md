@@ -2,7 +2,7 @@
 
 orchestration-v3의 PostgreSQL은 **단일 컨테이너(SPOF)** + 명명 볼륨(`orchestration-v3-<env>_postgres-data`)이다.
 관리형 DB로 외부화하기 전까지 **디스크/볼륨 손실에 대비한 논리 백업**이 유일한 복구 수단이다. 스키마는 수동
-DDL(`init.sql` + `migrations/*.sql`)로 관리하지만, **데이터 복구는 이 논리 덤프**로 한다.
+DDL(`init.sql` 단일 소스)로 관리하지만, **데이터 복구는 이 논리 덤프**로 한다.
 
 대상 DB: `mydb`(앱 — `llmonl` 스키마), `langfuse`(관측 — 동일 컨테이너 공유).
 
@@ -53,7 +53,7 @@ docker exec orchestration-v3-stg-db-1 pg_restore -U postgres -d langfuse --clean
 ### 복구 후 점검
 - `docker exec … psql -U postgres -d mydb -c "\dt llmonl.*"` — 테이블 존재.
 - api readiness: `GET /health/ready` → `{"checks":{"db":"ok",…}}`.
-- 적용 안 된 최신 마이그레이션이 있으면 `migrations/*.sql`을 순서대로 수동 적용(멱등).
+- 스키마가 구버전이면 최신 `init.sql`을 멱등 재적용(`IF NOT EXISTS`)하거나 fresh 재설치.
 
 ## 주의
 - custom-format 덤프는 `pg_restore`로만 복구(평문 psql `<` 입력 불가).

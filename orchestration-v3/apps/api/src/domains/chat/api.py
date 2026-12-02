@@ -52,7 +52,9 @@ def create_session(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[SessionResponse]:
-    s = ChatService(session).create_session(user, req.title, project_id=req.project_id)
+    s = ChatService(session).create_session(
+        user, req.title, project_id=req.project_id, assistant_id=req.assistant_id
+    )
     return ApiResponse.ok(SessionResponse.from_model(s))
 
 

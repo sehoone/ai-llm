@@ -11,25 +11,16 @@ export const callTypes = new Map<UserStatus, string>([
   ],
 ])
 
+// 역할 3단계 (ADR-0035): SYSADMIN(시스템 관리자) · MANAGER(중간 관리자) · USER(일반 사용자)
 export const roles = [
   {
-    label: 'Superadmin',
-    value: 'SUPERADMIN',
-    icon: Shield,
-  },
-  {
-    label: 'Admin',
-    value: 'ADMIN',
+    label: 'Sysadmin',
+    value: 'SYSADMIN',
     icon: Shield,
   },
   {
     label: 'Manager',
     value: 'MANAGER',
-    icon: Users,
-  },
-  {
-    label: 'Cashier',
-    value: 'CASHIER',
     icon: Users,
   },
   {

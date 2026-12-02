@@ -16,7 +16,7 @@ from src.core.db import get_session
 from src.core.security import decode_access_token
 from src.domains.api_key.repository import ApiKeyRepository
 from src.domains.auth.repository import RevokedTokenRepository
-from src.domains.user.model import User, UserRole
+from src.domains.user.model import User
 from src.domains.user.repository import UserRepository
 
 _bearer = HTTPBearer()
@@ -65,12 +65,21 @@ def get_current_user(
 
 
 def require_admin(user: User = Depends(get_current_user)) -> User:
-    if user.role not in (UserRole.ADMIN, UserRole.SUPERADMIN):
+    if not user.role.is_admin:
         raise HTTPException(status_code=403, detail="Admin privileges required")
     return user
 
 
 def require_superadmin(user: User = Depends(get_current_user)) -> User:
-    if user.role != UserRole.SUPERADMIN:
+    if not user.role.is_admin:
         raise HTTPException(status_code=403, detail="Superadmin privileges required")
     return user
+
+
+def assert_owner_or_admin(owner_id: int, user: User, detail: str = "Access denied") -> None:
+    """소유자 또는 관리자만 통과 — 서비스 레이어 소유권 가드 공통 헬퍼 (ADR-0035).
+
+    `if obj.user_id != user.id and not user.role.is_admin: raise 403` 관용구를 한 곳으로 수렴.
+    """
+    if owner_id != user.id and not user.role.is_admin:
+        raise HTTPException(status_code=403, detail=detail)

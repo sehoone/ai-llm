@@ -43,10 +43,11 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { type ChatSession } from '@/api/chat';
 import { projectsApi } from '@/api/projects';
+import { assistantsApi } from '@/api/assistants';
 
 const NAV = [
   { href: '/projects', label: '프로젝트', icon: FolderKanban },
-  { href: '/chat', label: '채팅', icon: MessageSquare },
+  { href: '/chat', label: '일반 대화', icon: MessageSquare },
   { href: '/meeting-minutes', label: '회의록', icon: Mic },
   { href: '/plugins', label: '플러그인', icon: Puzzle },
 ];
@@ -77,6 +78,8 @@ export function ChatSidebar({
   const [deleteTarget, setDeleteTarget] = React.useState<ChatSession | null>(null);
   // 프로젝트 메타(id→이름·색) — 대화 항목에 배지로 일반 대화와 구분 (ADR-0021).
   const [projectMeta, setProjectMeta] = React.useState<Record<string, { name: string; color: string }>>({});
+  // 어시스턴트 메타(id→이름·색) — 어시스턴트별 대화 그룹 헤더 (ADR-0033). 카탈로그에서 로드.
+  const [assistantMeta, setAssistantMeta] = React.useState<Record<string, { name: string; color: string }>>({});
 
   React.useEffect(() => {
     projectsApi
@@ -85,24 +88,39 @@ export function ChatSidebar({
         setProjectMeta(Object.fromEntries(ps.map((p) => [p.id, { name: p.name, color: p.color }])))
       )
       .catch(() => {});
+    assistantsApi
+      .catalog()
+      .then((as) =>
+        setAssistantMeta(Object.fromEntries(as.map((a) => [a.id, { name: a.name, color: a.color }])))
+      )
+      .catch(() => {});
   }, []);
 
   const filtered = q.trim()
     ? sessions.filter((s) => (s.title || '').toLowerCase().includes(q.toLowerCase()))
     : sessions;
 
-  // 계층 구성(ADR-0021): 프로젝트 소속 대화는 프로젝트별로 묶고, 나머지는 일반("최근 대화").
-  // 세션은 백엔드에서 최신순 → 그룹 순서도 최근 활동 프로젝트가 위로 온다.
-  const generalSessions = filtered.filter((s) => !s.projectId);
+  // 계층 구성(ADR-0021/0033): 프로젝트 소속 대화는 프로젝트별로, 어시스턴트 대화는 어시스턴트별로
+  // 묶고, 둘 다 아닌 것만 일반("최근 대화"). 세션은 최신순 → 그룹 순서도 최근 활동이 위로 온다.
+  const generalSessions = filtered.filter((s) => !s.projectId && !s.assistantId);
   const projectOrder: string[] = [];
   const byProject: Record<string, ChatSession[]> = {};
+  const assistantOrder: string[] = [];
+  const byAssistant: Record<string, ChatSession[]> = {};
   for (const s of filtered) {
-    if (!s.projectId) continue;
-    if (!byProject[s.projectId]) {
-      byProject[s.projectId] = [];
-      projectOrder.push(s.projectId);
+    if (s.projectId) {
+      if (!byProject[s.projectId]) {
+        byProject[s.projectId] = [];
+        projectOrder.push(s.projectId);
+      }
+      byProject[s.projectId].push(s);
+    } else if (s.assistantId) {
+      if (!byAssistant[s.assistantId]) {
+        byAssistant[s.assistantId] = [];
+        assistantOrder.push(s.assistantId);
+      }
+      byAssistant[s.assistantId].push(s);
     }
-    byProject[s.projectId].push(s);
   }
 
   const name = auth.user?.username || auth.user?.email || '사용자';
@@ -206,6 +224,34 @@ export function ChatSidebar({
               </Link>
               <div className="ms-3 mt-1 space-y-1 border-s border-sidebar-border ps-1.5">
                 {byProject[pid].map((s) => (
+                  <ConversationItem
+                    key={s.id}
+                    session={s}
+                    active={s.id === activeId}
+                    onSelect={() => {
+                      onSelect(s.id);
+                      onNavigate?.();
+                    }}
+                    onRename={onRename}
+                    onRequestDelete={setDeleteTarget}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+
+        {/* 어시스턴트별 그룹 — 헤더(Sparkles + 이름) + 들여쓴 대화 목록 (ADR-0033) */}
+        {assistantOrder.map((aid) => {
+          const meta = assistantMeta[aid];
+          return (
+            <div key={aid}>
+              <div className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium">
+                <Sparkles className="size-3.5 shrink-0" style={{ color: meta?.color }} />
+                <span className="truncate">{meta?.name || '어시스턴트'}</span>
+              </div>
+              <div className="ms-3 mt-1 space-y-1 border-s border-sidebar-border ps-1.5">
+                {byAssistant[aid].map((s) => (
                   <ConversationItem
                     key={s.id}
                     session={s}

@@ -14,6 +14,7 @@ import uuid
 from fastapi import HTTPException
 from sqlmodel import Session
 
+from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.chat.model import ChatSession
 from src.domains.chat.service import ChatService
 from src.domains.project.model import Project
@@ -23,7 +24,7 @@ from src.domains.rag.model import Document
 from src.domains.rag.schema import DocumentUploadRequest
 from src.domains.rag.service import RagService
 from src.domains.skill.service import SkillService
-from src.domains.user.model import User, UserRole
+from src.domains.user.model import User
 
 # 프로젝트 지식 문서는 소유자 전용(ADR-0020 §3) — rag user_isolated 타입으로 격리.
 _PROJECT_RAG_TYPE = "user_isolated"
@@ -58,8 +59,7 @@ class ProjectService:
         p = self.repo.get(project_id)
         if p is None:
             raise HTTPException(status_code=404, detail="Project not found")
-        if p.user_id != user.id and user.role not in (UserRole.ADMIN, UserRole.SUPERADMIN):
-            raise HTTPException(status_code=403, detail="Not your project")
+        assert_owner_or_admin(p.user_id, user, detail="Not your project")
         return p
 
     def update(self, project_id: str, user: User, req: ProjectUpdateRequest) -> Project:

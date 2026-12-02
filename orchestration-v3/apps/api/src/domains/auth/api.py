@@ -46,9 +46,7 @@ def _issue_login(user: User) -> ApiResponse[LoginResponse]:
             "roles": [user.role.value],
         },
     )
-    return ApiResponse.ok(
-        LoginResponse(access_token=token, user=UserResponse.model_validate(user))
-    )
+    return ApiResponse.ok(LoginResponse(access_token=token, user=UserResponse.model_validate(user)))
 
 
 # 레이트리밋은 nginx limit_req(zone=login)로 이전 (ADR-0032 Phase 2)

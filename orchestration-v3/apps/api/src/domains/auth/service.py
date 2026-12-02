@@ -61,7 +61,7 @@ _DUMMY_HASH = hash_password("x")
 
 
 def ensure_seed_admin(session: Session) -> None:
-    """최초 로그인용 seed SUPERADMIN을 보장. 비밀번호 미설정 시 건너뜀."""
+    """최초 로그인용 seed SYSADMIN을 보장 (ADR-0035). 비밀번호 미설정 시 건너뜀."""
     if not settings.seed_admin_password:
         return
     repo = UserRepository(session)
@@ -71,7 +71,7 @@ def ensure_seed_admin(session: Session) -> None:
         username=settings.seed_admin_username,
         email=settings.seed_admin_email,
         hashed_password=hash_password(settings.seed_admin_password),
-        role=UserRole.SUPERADMIN,
+        role=UserRole.SYSADMIN,
     )
     repo.save(user)
     logger.info("seed 관리자 생성: %s", settings.seed_admin_username)

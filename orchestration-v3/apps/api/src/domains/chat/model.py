@@ -34,6 +34,9 @@ class ChatSession(SQLModel, table=True):
     # 소속 프로젝트 (ADR-0021). NULL = 일반 대화. 설정 시 project.instructions·지식(rag_group)이
     # 대화에 자동 주입된다(ChatService).
     project_id: str | None = Field(default=None, index=True)
+    # 소속 어시스턴트 (ADR-0033). NULL = 일반/프로젝트 대화. 설정 시 어시스턴트의 프롬프트·모델·
+    # 지식·도구가 강제된다(한정 이용 — ChatService). project_id와 상호 배타.
+    assistant_id: str | None = Field(default=None, index=True)
     # LangGraph 스레드 리비전 (ADR-0020 재생성). thread_id = f"{id}:{thread_rev}".
     # 재생성 시 +1 해 체크포인터 브랜치를 포크한다(이전 답변 분기 폐기).
     thread_rev: int = Field(default=0)

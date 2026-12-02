@@ -48,6 +48,9 @@ class SessionCreateRequest(BaseModel):
     title: str | None = None
     # 선택: 소속 프로젝트 — 지정 시 project.instructions·지식이 대화에 자동 주입 (ADR-0021).
     project_id: str | None = None
+    # 선택: 소속 어시스턴트 — 지정 시 프롬프트·모델·지식·도구가 강제된다(한정 이용, ADR-0033 §5).
+    # project_id와 상호 배타. 발행됨 ∧ grant 매칭이 아니면 404.
+    assistant_id: str | None = None
 
 
 class SessionRenameRequest(BaseModel):
@@ -58,10 +61,13 @@ class SessionResponse(BaseModel):
     id: int
     title: str
     project_id: str | None = None
+    assistant_id: str | None = None
 
     @classmethod
     def from_model(cls, s: ChatSession) -> "SessionResponse":
-        return cls(id=s.id, title=s.title, project_id=s.project_id)
+        return cls(
+            id=s.id, title=s.title, project_id=s.project_id, assistant_id=s.assistant_id
+        )
 
 
 class MessageResponse(BaseModel):

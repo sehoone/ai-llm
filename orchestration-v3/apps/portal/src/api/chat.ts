@@ -10,6 +10,7 @@ export interface ChatSession {
   id: number;
   title: string;
   projectId?: string | null;
+  assistantId?: string | null;
 }
 
 /** 전송용 첨부 (base64) — ADR-0014 FileAttachment. */
@@ -37,9 +38,18 @@ export interface ChatMessage {
 
 export const chatApi = {
   listSessions: async (): Promise<ChatSession[]> => (await api.get<ChatSession[]>(`${BASE}/sessions`)).data,
-  createSession: async (title?: string, projectId?: string | null): Promise<ChatSession> =>
-    (await api.post<ChatSession>(`${BASE}/sessions`, { title, projectId: projectId ?? undefined }))
-      .data,
+  createSession: async (
+    title?: string,
+    projectId?: string | null,
+    assistantId?: string | null
+  ): Promise<ChatSession> =>
+    (
+      await api.post<ChatSession>(`${BASE}/sessions`, {
+        title,
+        projectId: projectId ?? undefined,
+        assistantId: assistantId ?? undefined,
+      })
+    ).data,
   renameSession: async (id: number, title: string): Promise<ChatSession> =>
     (await api.patch<ChatSession>(`${BASE}/sessions/${id}`, { title })).data,
   deleteSession: async (id: number): Promise<void> => {

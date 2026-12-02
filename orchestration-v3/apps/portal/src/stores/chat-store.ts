@@ -28,6 +28,10 @@ interface ChatStore {
   selectedRagGroup: string | null; // null = RAG 미사용
   selectedSkillIds: string[]; // 활성 스킬(지침 프리셋) — ADR-0024
   activeProjectId: string | null; // 새 대화가 소속될 프로젝트 — ADR-0021
+  // 새 "일반 대화"가 묶일 어시스턴트 — ADR-0033(한정 이용). 설정 시 프롬프트·모델·도구가 강제되고
+  // 컴포저가 잠긴다. activeProjectId와 상호 배타. 이름은 배지·헤더 표기용.
+  activeAssistantId: string | null;
+  activeAssistantName: string | null;
 
   setSessions: (s: ChatSession[]) => void;
   setActiveId: (id: number | null) => void;
@@ -40,6 +44,7 @@ interface ChatStore {
   setSelectedRagGroup: (group: string | null) => void;
   setSelectedSkillIds: (ids: string[]) => void;
   setActiveProjectId: (id: string | null) => void;
+  setActiveAssistant: (id: string | null, name?: string | null) => void;
 
   appendMessages: (...m: ChatMessage[]) => void;
   updateLastContent: (updater: (prev: string) => string) => void;
@@ -63,6 +68,8 @@ export const useChatStore = create<ChatStore>((set) => ({
   selectedRagGroup: null,
   selectedSkillIds: [],
   activeProjectId: null,
+  activeAssistantId: null,
+  activeAssistantName: null,
 
   setSessions: (sessions) => set({ sessions }),
   setActiveId: (activeId) => set({ activeId }),
@@ -75,6 +82,9 @@ export const useChatStore = create<ChatStore>((set) => ({
   setSelectedRagGroup: (selectedRagGroup) => set({ selectedRagGroup }),
   setSelectedSkillIds: (selectedSkillIds) => set({ selectedSkillIds }),
   setActiveProjectId: (activeProjectId) => set({ activeProjectId }),
+  // 어시스턴트 선택 시 프로젝트 컨텍스트는 해제한다(상호 배타 — ADR-0033 §5).
+  setActiveAssistant: (activeAssistantId, activeAssistantName = null) =>
+    set({ activeAssistantId, activeAssistantName, ...(activeAssistantId ? { activeProjectId: null } : {}) }),
 
   appendMessages: (...m) => set((s) => ({ messages: [...s.messages, ...m] })),
   updateLastContent: (updater) =>

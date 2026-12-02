@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { toast } from 'sonner';
-import { ArrowUp, FileText, Image as ImageIcon, Paperclip, Square, X } from 'lucide-react';
+import { ArrowUp, FileText, Image as ImageIcon, Paperclip, Sparkles, Square, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ModelSelector } from '@/components/chat/model-selector';
@@ -25,6 +25,15 @@ export function Composer({
   textareaRef?: React.Ref<HTMLTextAreaElement>;
 }) {
   const sending = useChatStore((s) => s.sending);
+  // 한정 이용(ADR-0033 §5): 어시스턴트 세션이면 컴포저를 잠근다 — 모델·지식·스킬 선택기를 숨기고
+  // 어시스턴트 배지만 표시(설정은 관리자 소유, 서버가 강제). 새 대화는 activeAssistantId, 기존
+  // 세션은 세션 자신의 assistantId로 판정.
+  const activeAssistantId = useChatStore((s) => s.activeAssistantId);
+  const activeAssistantName = useChatStore((s) => s.activeAssistantName);
+  const activeId = useChatStore((s) => s.activeId);
+  const sessions = useChatStore((s) => s.sessions);
+  const activeSession = sessions.find((x) => x.id === activeId);
+  const assistantMode = Boolean(activeAssistantId || activeSession?.assistantId);
   const [files, setFiles] = React.useState<File[]>([]);
   const [dragActive, setDragActive] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -102,9 +111,18 @@ export function Composer({
           )}
 
           <div className="flex items-center gap-1 px-2 pt-1">
-            <ModelSelector />
-            <RagSelector />
-            <SkillSelector />
+            {assistantMode ? (
+              <span className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
+                <Sparkles className="size-3.5" />
+                {activeAssistantName || '어시스턴트 대화'} · 관리자 설정 적용
+              </span>
+            ) : (
+              <>
+                <ModelSelector />
+                <RagSelector />
+                <SkillSelector />
+              </>
+            )}
           </div>
 
           <div className="flex items-end gap-1 p-1 pt-0">

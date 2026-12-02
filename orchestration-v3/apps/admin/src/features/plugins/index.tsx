@@ -279,7 +279,7 @@ function PluginForm({
         <Input placeholder='#color' value={color} onChange={(e) => setColor(e.target.value)} />
         <Input placeholder='version' value={version} onChange={(e) => setVersion(e.target.value)} />
         <Input
-          placeholder='visibility (all | role:ADMIN)'
+          placeholder='visibility (all | role:MANAGER)'
           value={visibility}
           onChange={(e) => setVisibility(e.target.value)}
         />

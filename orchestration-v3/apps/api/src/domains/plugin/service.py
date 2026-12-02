@@ -19,9 +19,7 @@ from src.domains.plugin.schema import (
     PluginItemInput,
     PluginUpdateRequest,
 )
-from src.domains.user.model import User, UserRole
-
-_ADMIN_ROLES = (UserRole.ADMIN, UserRole.SUPERADMIN)
+from src.domains.user.model import User
 
 
 class PluginService:
@@ -125,7 +123,7 @@ class PluginService:
     # ── marketplace / detail (portal) ──
 
     def _visible_to(self, plugin: Plugin, user: User) -> bool:
-        if user.role in _ADMIN_ROLES:
+        if user.role.is_admin:
             return True
         return plugin.visibility == "all" or plugin.visibility == f"role:{user.role.value}"
 
@@ -149,7 +147,7 @@ class PluginService:
         p = self._get_plugin(plugin_id)
         # 비관리자는 published + 가시 플러그인만 조회(IDOR/초안 누수 방지 — ADR-0030 §5).
         visible = p.status == "published" and self._visible_to(p, user)
-        if user.role not in _ADMIN_ROLES and not visible:
+        if not user.role.is_admin and not visible:
             raise HTTPException(status_code=404, detail="Plugin not found")
         return p, self.repo.list_items(plugin_id)
 

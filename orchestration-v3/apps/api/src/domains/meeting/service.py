@@ -25,7 +25,7 @@ from src.domains.llm_resource.model import LlmResource
 from src.domains.llm_resource.repository import LlmResourceRepository
 from src.domains.meeting.model import Meeting, MeetingStatus
 from src.domains.meeting.repository import MeetingRepository
-from src.domains.user.model import User, UserRole
+from src.domains.user.model import User
 from src.engine.llm.config import LlmConfig
 from src.engine.transcription import (
     TranscriptionConfig,
@@ -99,7 +99,7 @@ class MeetingService:
         meeting = self.repo.get(meeting_id)
         if meeting is None:
             raise HTTPException(status_code=404, detail="Meeting not found")
-        is_admin = user.role in (UserRole.ADMIN, UserRole.SUPERADMIN)
+        is_admin = user.role.is_admin
         if not is_admin and meeting.user_id != user.id:
             raise HTTPException(status_code=403, detail="Access denied")
         return meeting

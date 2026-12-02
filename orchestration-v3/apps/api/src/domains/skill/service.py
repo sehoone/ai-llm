@@ -11,10 +11,11 @@ import zipfile
 from fastapi import HTTPException
 from sqlmodel import Session
 
+from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.skill.model import Skill
 from src.domains.skill.repository import SkillRepository
 from src.domains.skill.schema import SkillCreateRequest, SkillUpdateRequest
-from src.domains.user.model import User, UserRole
+from src.domains.user.model import User
 
 # 임포트 파일 크기 상한 — 지침 프리셋은 텍스트라 넉넉히 1MB면 충분(남용·OOM 방지).
 _MAX_IMPORT_BYTES = 1_000_000
@@ -85,8 +86,7 @@ class SkillService:
         s = self.repo.get(skill_id)
         if s is None:
             raise HTTPException(status_code=404, detail="Skill not found")
-        if s.user_id != user.id and user.role not in (UserRole.ADMIN, UserRole.SUPERADMIN):
-            raise HTTPException(status_code=403, detail="Not your skill")
+        assert_owner_or_admin(s.user_id, user, detail="Not your skill")
         return s
 
     def update(self, skill_id: str, user: User, req: SkillUpdateRequest) -> Skill:

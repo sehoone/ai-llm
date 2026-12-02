@@ -6,8 +6,10 @@ import {
   Zap,
   Command,
   Users,
+  UsersRound,
   Key,
   Puzzle,
+  Bot,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
@@ -59,6 +61,11 @@ export const sidebarData: SidebarData = {
           icon: Zap,
         },
         {
+          title: 'Assistants',
+          url: '/assistants',
+          icon: Bot,
+        },
+        {
           title: 'Plugins',
           url: '/plugins',
           icon: Puzzle,
@@ -67,6 +74,11 @@ export const sidebarData: SidebarData = {
           title: 'User Management',
           url: '/users',
           icon: Users,
+        },
+        {
+          title: 'User Groups',
+          url: '/groups',
+          icon: UsersRound,
         }
       ],
     },

@@ -132,6 +132,8 @@ export function useChat() {
     st.setActiveId(id);
     st.setPendingApproval(null);
     st.setPendingClarification(null);
+    // 기존 세션 선택 시 "새 대화" 어시스턴트 선택은 해제 — 잠금은 세션 자신의 assistantId가 결정.
+    st.setActiveAssistant(null);
     st.setMessages([]);
     st.setMessagesLoading(true);
     getArt().reset();
@@ -152,6 +154,8 @@ export function useChat() {
     st.setMessages([]);
     st.setPendingApproval(null);
     st.setPendingClarification(null);
+    // "일반 대화" 새 대화는 어시스턴트 카탈로그로 돌아간다 — 선택 해제 (ADR-0033 §7).
+    st.setActiveAssistant(null);
     getArt().reset();
   }, []);
 
@@ -167,8 +171,13 @@ export function useChat() {
       let sessionId = st.activeId;
       if (sessionId == null) {
         try {
-          // 새 대화가 프로젝트 소속이면 projectId를 실어 생성 — 지침·지식 자동 주입(ADR-0021).
-          const s = await chatApi.createSession(undefined, st.activeProjectId);
+          // 새 대화가 프로젝트 소속이면 projectId를, 어시스턴트 소속이면 assistantId를 실어 생성한다.
+          // 프로젝트=지침·지식 자동 주입(ADR-0021), 어시스턴트=프롬프트·모델·도구 강제(ADR-0033 §5).
+          const s = await chatApi.createSession(
+            undefined,
+            st.activeProjectId,
+            st.activeAssistantId
+          );
           sessionId = s.id;
           getState().setActiveId(s.id);
           getState().upsertSessionFront(s);

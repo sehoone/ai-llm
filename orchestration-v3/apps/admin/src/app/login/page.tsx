@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PasswordInput } from '@/components/password-input'
 import { logger } from '@/lib/logger'
+import { isAdminRole } from '@/lib/auth'
 import { useAuthStore } from '@/stores/auth-store'
 
 // 백엔드가 ID/PW를 검증하고 JWT(HS256)를 발급 (ADR-0003 전환, 자체 로그인).
@@ -32,6 +33,13 @@ export default function LoginPage() {
       const res = await axios.post(LOGIN_URL, { username, password })
       // ApiResponse<T> 래퍼 → data 언랩 (기본 axios라 수동)
       const data = res.data?.data ?? res.data
+      // admin은 SYSADMIN만 접근 (ADR-0035). 자격은 맞아도 역할이 아니면 세션을 만들지 않는다
+      // (로그인 엔드포인트는 portal과 공용이라 백엔드에서 전면 차단 불가 — 앱 레이어에서 역할 게이트).
+      if (!isAdminRole(data.user?.role)) {
+        setError('관리자(SYSADMIN) 권한이 있는 계정만 접근할 수 있습니다.')
+        setLoading(false)
+        return
+      }
       auth.setSession(data.access_token)
       const returnTo = searchParams.get('redirect') || '/'
       router.replace(returnTo)

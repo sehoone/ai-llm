@@ -13,7 +13,9 @@ from src.core.errors import register_exception_handlers
 from src.core.logging import configure_logging
 from src.core.middleware import RequestLoggingMiddleware
 from src.core.storage import check_storage
+from src.domains.access.api import router as access_router
 from src.domains.api_key.api import router as api_key_router
+from src.domains.assistant.api import router as assistant_router
 from src.domains.artifact.api import public_router as artifact_public_router
 from src.domains.artifact.api import router as artifact_router
 from src.domains.auth.api import router as auth_router
@@ -123,12 +125,18 @@ app.include_router(llm_resource_router, prefix="/api/v1/llm-resources", tags=["l
 # dashboard: 관리자 운영 집계 (KPI·사용량 시계열·상태 분포·최근 활동) — 읽기 전용
 app.include_router(dashboard_router, prefix="/api/v1/dashboard", tags=["dashboard"])
 
+# access: 사용자 그룹·멤버십 (공용 접근 제어 primitive) — grant는 소비 도메인이 위임 (ADR-0034)
+app.include_router(access_router, prefix="/api/v1/groups", tags=["groups"])
+
 # ── LLM 도메인 라우터 ──
 # chat: 메시지 전송·승인(HITL) — SSE (ADR-0008)
 app.include_router(chat_router, prefix="/api/v1/chat", tags=["chat"])
 
 # project: 대화·지침·지식 작업공간 — chat 재사용 + rag 지식 (ADR-0021)
 app.include_router(project_router, prefix="/api/v1/projects", tags=["projects"])
+
+# assistant: admin 저작 독립 챗 서비스 — 카탈로그(portal)·저작/grant(admin), 한정 이용 (ADR-0033)
+app.include_router(assistant_router, prefix="/api/v1/assistants", tags=["assistants"])
 
 # skill: 재사용 지침 프리셋 — chat system prompt 합성 (ADR-0024)
 app.include_router(skill_router, prefix="/api/v1/skills", tags=["skills"])

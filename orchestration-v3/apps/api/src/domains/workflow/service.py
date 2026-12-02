@@ -21,9 +21,10 @@ from fastapi import HTTPException
 from sqlmodel import Session
 
 from src.core.config import settings
+from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.llm_resource.model import LlmResource
 from src.domains.llm_resource.repository import LlmResourceRepository
-from src.domains.user.model import User, UserRole
+from src.domains.user.model import User
 from src.domains.workflow.model import (
     ExecutionStatus,
     NodeExecution,
@@ -57,8 +58,6 @@ from src.engine.workflow import (
 )
 
 logger = logging.getLogger(__name__)
-
-_ADMIN_ROLES = (UserRole.ADMIN, UserRole.SUPERADMIN)
 
 
 def _config_from_resource(r: LlmResource) -> LlmConfig:
@@ -94,8 +93,7 @@ class WorkflowService:
         w = self.repo.get(workflow_id)
         if w is None:
             raise HTTPException(status_code=404, detail="Workflow not found")
-        if w.user_id != user.id and user.role not in _ADMIN_ROLES:
-            raise HTTPException(status_code=403, detail="Workflow not found or access denied")
+        assert_owner_or_admin(w.user_id, user, detail="Workflow not found or access denied")
         return w
 
     # ── Workflow CRUD ──
@@ -292,8 +290,7 @@ class WorkflowService:
         e = self.repo.get_execution(execution_id)
         if e is None:
             raise HTTPException(status_code=404, detail="Execution not found")
-        if e.user_id != user.id and user.role not in _ADMIN_ROLES:
-            raise HTTPException(status_code=403, detail="Access denied")
+        assert_owner_or_admin(e.user_id, user, detail="Access denied")
         return e
 
     def list_executions(self, workflow_id: str, user: User) -> list[WorkflowExecution]:

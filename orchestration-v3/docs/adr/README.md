@@ -47,6 +47,9 @@ orchestration-v3의 주요 아키텍처 결정을 기록합니다. 각 ADR은 �
 | [0030](0030-plugins.md) | 플러그인 — 설치형 능력 번들 + 마켓플레이스 (plugin 도메인 + 거버넌스) | Proposed |
 | [0031](0031-structured-logging-and-request-context.md) | 구조화 로깅 + 요청 상관관계 (core/logging + request_id contextvar + 액세스 로그) | Proposed |
 | [0032](0032-production-readiness.md) | 상용 배포 준비 (예외 핸들러·헬스 분리·하드닝 + Phase2·3 로드맵) | Proposed |
+| [0033](0033-assistants.md) | 어시스턴트 — admin 저작 독립 챗 서비스 (assistant 도메인 + chat 시딩 재사용) | Accepted |
+| [0034](0034-resource-grants-and-user-groups.md) | 접근 제어 — 범용 리소스 grant + 사용자 그룹 (access 도메인) | Accepted |
+| [0035](0035-role-model-and-assistant-access-scope.md) | 역할 3단계 재편 + 어시스턴트 전체접근 (wildcard grant) | Accepted |
 
 ## 관련 문서
 
