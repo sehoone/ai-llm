@@ -5,7 +5,7 @@
 - 결정자: sehoon
 - 관련: [ADR-0011](0011-chat-streaming-contract.md)(스트림 계약 — `artifact_*` 예약), [ADR-0005](0005-ai-engine-layer.md)(경계), [ADR-0008](0008-chat-human-approval.md)(그래프)
 - 참조: V2 `chatbot/services/artifact_stream_parser.py`, `artifact/{api,models,schemas,services}`, `chatbot/api/chatbot_api.py`(chat_stream 아티팩트 처리), web `api/artifacts.ts`·`stores/artifact-store`·`features/artifacts`
-- 로드맵: [v2-chat-migration-roadmap](../v2-chat-migration-roadmap.md) Phase 3
+- 로드맵: [v2-chat-migration-roadmap](../archive/v2-chat-migration-roadmap.md) Phase 3
 
 ## Context (맥락)
 

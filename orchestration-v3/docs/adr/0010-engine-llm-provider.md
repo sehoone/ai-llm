@@ -5,7 +5,7 @@
 - 결정자: sehoon
 - 관련: [ADR-0005](0005-ai-engine-layer.md)(engine 레이어·값 주입), [ADR-0008](0008-chat-human-approval.md)(그래프 모델 seam), [ADR-0007](0007-llm-observability-langfuse.md)(관측)
 - 참조: V2 `common/services/llm.py`(LLMService), `common/langgraph/_nodes.py`, `common/prompts/`
-- 로드맵: [v2-chat-migration-roadmap](../v2-chat-migration-roadmap.md) Phase 0
+- 로드맵: [v2-chat-migration-roadmap](../archive/v2-chat-migration-roadmap.md) Phase 0
 
 ## Context (맥락)
 

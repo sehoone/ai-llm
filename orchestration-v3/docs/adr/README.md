@@ -53,8 +53,8 @@ orchestration-v3의 주요 아키텍처 결정을 기록합니다. 각 ADR은 �
 
 ## 관련 문서
 
-- [`../v2-chat-migration-roadmap.md`](../v2-chat-migration-roadmap.md) — V2 chat 기능 이식 단계별 로드맵(ADR-0010~0015 매핑).
+- [`../v2-chat-migration-roadmap.md`](../archive/v2-chat-migration-roadmap.md) — V2 chat 기능 이식 단계별 로드맵(ADR-0010~0015 매핑).
 
-- [`../portal-roadmap.md`](../portal-roadmap.md) — 사용자 포털을 "클로드급" 챗 경험으로 끌어올리는 단계별 로드맵(ADR-0020 실행 계획).
+- [`../portal-roadmap.md`](../archive/portal-roadmap.md) — 사용자 포털을 "클로드급" 챗 경험으로 끌어올리는 단계별 로드맵(ADR-0020 실행 계획).
 
 - [`../structure-and-references.md`](../structure-and-references.md) — 위 결정들이 업계 표준·사실상 표준과 어떻게 정렬되는지 검증·참조 소스 모음 (ADR이 아닌 레퍼런스).

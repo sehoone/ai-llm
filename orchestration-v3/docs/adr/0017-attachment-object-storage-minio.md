@@ -5,7 +5,7 @@
 - 결정자: sehoon
 - 관련: [ADR-0014](0014-attachments-multimodal.md)(첨부/멀티모달 — §1 저장 개정), [ADR-0016](0016-document-text-extraction.md)(문서 추출), [ADR-0007](0007-llm-observability-langfuse.md)(스택 MinIO는 Langfuse 전용이었음), [ADR-0005](0005-ai-engine-layer.md)(경계)
 - 참조: `deploy/docker-compose.yml`(minio 서비스), [minio-py](https://github.com/minio/minio-py), V2 `chatbot/services/file_storage_service.py`
-- 로드맵: [v2-chat-migration-roadmap](../v2-chat-migration-roadmap.md) Phase 4 (ADR-0014 후속)
+- 로드맵: [v2-chat-migration-roadmap](../archive/v2-chat-migration-roadmap.md) Phase 4 (ADR-0014 후속)
 
 ## Context (맥락)
 

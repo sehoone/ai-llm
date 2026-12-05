@@ -36,7 +36,7 @@
 
 > 본 ADR은 "분리"라는 상위 아키텍처 결정을 공식화한다. 포털 프론트 구현·데이터 스코핑 감사·셀프가입의
 > 세부는 [ADR-0020](0020-user-portal-frontend.md), "클로드급" 챗 단계별 계획은
-> [`../portal-roadmap.md`](../portal-roadmap.md)가 담는다.
+> [`../portal-roadmap.md`](../archive/portal-roadmap.md)가 담는다.
 
 ## Alternatives considered (대안)
 

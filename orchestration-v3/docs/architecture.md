@@ -101,5 +101,5 @@ Browser → Nginx :8060 ─┬─ /        → portal :3000   (Next.js — 사�
 ### 관련 문서
 - [`adr/README.md`](adr/README.md) — ADR 전체 목록·상태
 - [`structure-and-references.md`](structure-and-references.md) — 구조가 외부 표준과 어떻게 정렬되는지
-- [`v2-chat-migration-roadmap.md`](v2-chat-migration-roadmap.md) — V2 chat 이식 로드맵
-- [`portal-roadmap.md`](portal-roadmap.md) — 사용자 포털 로드맵
+- [`v2-chat-migration-roadmap.md`](archive/v2-chat-migration-roadmap.md) — V2 chat 이식 로드맵
+- [`portal-roadmap.md`](archive/portal-roadmap.md) — 사용자 포털 로드맵
