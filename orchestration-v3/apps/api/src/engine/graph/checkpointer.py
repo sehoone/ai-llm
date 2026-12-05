@@ -32,7 +32,7 @@ async def open_postgres_checkpointer(conninfo: str) -> tuple[BaseCheckpointSaver
     (psycopg DSN — SQLAlchemy URL 아님).
 
     ⚠️ **DDL(테이블 생성)은 `deploy/postgres/init.sql`로만 관리**한다 — `saver.setup()`을 호출하지 않는다.
-    런타임 DDL을 없애 다중 인스턴스 기동 경쟁(동시 DDL)을 원천 제거(ADR-0028 개정 / ADR-0029 §A).
+    런타임 DDL을 없애 다중 인스턴스 기동 경쟁(동시 DDL)을 원천 제거.
     체크포인트 테이블(`checkpoints`·`checkpoint_blobs`·`checkpoint_writes`·`checkpoint_migrations`)이
     `llmonl`에 **선재해야** 한다. langgraph-checkpoint-postgres 업그레이드 시 init.sql 블록을 동기화할 것.
     """

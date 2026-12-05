@@ -37,7 +37,7 @@ export function ChatHeaderTitle() {
   const active = sessions.find((s) => s.id === activeId) ?? null;
   const title = active?.title || '새 대화';
 
-  // 프로젝트 배지(ADR-0021) — 활성 대화가 프로젝트 소속이면 이름·색을 표시.
+  // 프로젝트 배지 — 활성 대화가 프로젝트 소속이면 이름·색을 표시.
   const [projectMeta, setProjectMeta] = React.useState<
     Record<string, { name: string; color: string }>
   >({});

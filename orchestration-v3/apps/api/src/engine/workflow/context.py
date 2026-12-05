@@ -45,7 +45,7 @@ class ExecutionContext:
         self.execution_id = execution_id
         self.input_data: dict[str, Any] = input_data
         self.user_id: int | None = user_id
-        # 주입된 외부 의존 (ADR-0019 §2) — 노드가 호출/사용.
+        # 주입된 외부 의존 — 노드가 호출/사용.
         self.rag_search = rag_search
         # 기본 chat LlmConfig(resource 미지정 폴백) + per-node resource_id 리졸버.
         self.llm_config = llm_config

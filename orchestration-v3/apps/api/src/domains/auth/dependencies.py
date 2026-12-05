@@ -29,7 +29,7 @@ _INVALID_CREDS = HTTPException(
 
 
 # sync 유지 — 동기 Session으로 블로킹 DB를 호출하므로 FastAPI 스레드풀에서 돌려 이벤트 루프를
-# 막지 않는다. (로그의 user_id는 async 전환 대신 미들웨어가 JWT sub로 best-effort 주입 — ADR-0031.)
+# 막지 않는다. (로그의 user_id는 async 전환 대신 미들웨어가 JWT sub로 best-effort 주입.)
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
     session: Session = Depends(get_session),
@@ -53,7 +53,7 @@ def get_current_user(
     except (jwt.PyJWTError, KeyError, ValueError) as e:
         raise _INVALID_CREDS from e
 
-    # 폐기(로그아웃) 토큰 차단 (ADR-0032 Phase 2) — jti가 블랙리스트에 있으면 거부.
+    # 폐기(로그아웃) 토큰 차단 — jti가 블랙리스트에 있으면 거부.
     jti = claims.get("jti")
     if jti and RevokedTokenRepository(session).is_revoked(jti):
         raise _INVALID_CREDS
@@ -77,7 +77,7 @@ def require_superadmin(user: User = Depends(get_current_user)) -> User:
 
 
 def assert_owner_or_admin(owner_id: int, user: User, detail: str = "Access denied") -> None:
-    """소유자 또는 관리자만 통과 — 서비스 레이어 소유권 가드 공통 헬퍼 (ADR-0035).
+    """소유자 또는 관리자만 통과 — 서비스 레이어 소유권 가드 공통 헬퍼.
 
     `if obj.user_id != user.id and not user.role.is_admin: raise 403` 관용구를 한 곳으로 수렴.
     """

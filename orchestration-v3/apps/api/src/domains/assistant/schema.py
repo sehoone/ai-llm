@@ -104,7 +104,7 @@ class AssistantResponse(BaseModel):
 
 
 class AssistantCatalogItem(BaseModel):
-    """portal 카탈로그 응답 — 프롬프트 본문·내부 구성은 비노출(저작 IP 보호, ADR-0033 §Consequences)."""
+    """portal 카탈로그 응답 — 프롬프트 본문·내부 구성은 비노출(저작 IP 보호)."""
 
     id: str
     category_id: str | None

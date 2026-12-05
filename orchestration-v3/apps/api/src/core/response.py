@@ -18,5 +18,5 @@ class ApiResponse(BaseModel, Generic[T]):
 
     @classmethod
     def fail(cls, message: str, data: T | None = None) -> "ApiResponse[T]":
-        """실패 응답 — 전역 예외 핸들러(core/errors)가 사용 (ADR-0032)."""
+        """실패 응답 — 전역 예외 핸들러(core/errors)가 사용."""
         return cls(success=False, data=data, message=message)

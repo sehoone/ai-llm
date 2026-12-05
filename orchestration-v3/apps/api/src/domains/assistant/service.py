@@ -106,13 +106,13 @@ class AssistantService:
         return self.grants.list_grants(_RESOURCE, ALL_RESOURCES)
 
     def set_access_policy(self, grants: list[GrantInput]) -> None:
-        """전체접근 wildcard grant를 통째로 교체 — resource_id='*' (ADR-0035 §2·§4)."""
+        """전체접근 wildcard grant를 통째로 교체 — resource_id='*'."""
         self.grants.set_grants(_RESOURCE, ALL_RESOURCES, grants)
 
     # ── portal 소비 ──
 
     def catalog(self, user: User) -> list[Assistant]:
-        """로그인 사용자에게 보이는 발행 어시스턴트 (ADR-0034/0035).
+        """로그인 사용자에게 보이는 발행 어시스턴트.
 
         전체접근(SYSADMIN·wildcard grant)이면 발행된 전체, 아니면 개별 grant 매칭분만.
         """

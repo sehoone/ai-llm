@@ -70,7 +70,7 @@ class ProjectService:
 
     async def delete(self, project_id: str, user: User) -> None:
         p = self.get_owned(project_id, user)
-        # 소속 대화 연쇄 삭제(첨부·승인·메시지·체크포인트 정리는 ChatService가 수행 — async, ADR-0029).
+        # 소속 대화 연쇄 삭제(첨부·승인·메시지·체크포인트 정리는 ChatService가 수행 — async).
         chat = ChatService(self.session)
         for s in self.repo.list_sessions(p.id):
             await chat.delete_session(s.id, user)

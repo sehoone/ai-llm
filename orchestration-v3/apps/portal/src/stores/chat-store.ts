@@ -10,7 +10,7 @@ export interface PendingApproval extends ApprovalRequiredData {
   sessionId: number;
 }
 
-// 되묻기 대기(ADR-0025) — ask_user interrupt를 받으면 설정, 응답 제출 시 클리어.
+// 되묻기 대기 — ask_user interrupt를 받으면 설정, 응답 제출 시 클리어.
 export interface PendingClarification extends ClarificationRequiredData {
   sessionId: number;
 }
@@ -26,9 +26,9 @@ interface ChatStore {
   pendingClarification: PendingClarification | null; // 되묻기 대기
   selectedModelId: number | null; // null = 기본 모델
   selectedRagGroup: string | null; // null = RAG 미사용
-  selectedSkillIds: string[]; // 활성 스킬(지침 프리셋) — ADR-0024
-  activeProjectId: string | null; // 새 대화가 소속될 프로젝트 — ADR-0021
-  // 새 "일반 대화"가 묶일 어시스턴트 — ADR-0033(한정 이용). 설정 시 프롬프트·모델·도구가 강제되고
+  selectedSkillIds: string[]; // 활성 스킬(지침 프리셋)
+  activeProjectId: string | null; // 새 대화가 소속될 프로젝트
+  // 새 "일반 대화"가 묶일 어시스턴트(한정 이용). 설정 시 프롬프트·모델·도구가 강제되고
   // 컴포저가 잠긴다. activeProjectId와 상호 배타. 이름은 배지·헤더 표기용.
   activeAssistantId: string | null;
   activeAssistantName: string | null;
@@ -82,7 +82,7 @@ export const useChatStore = create<ChatStore>((set) => ({
   setSelectedRagGroup: (selectedRagGroup) => set({ selectedRagGroup }),
   setSelectedSkillIds: (selectedSkillIds) => set({ selectedSkillIds }),
   setActiveProjectId: (activeProjectId) => set({ activeProjectId }),
-  // 어시스턴트 선택 시 프로젝트 컨텍스트는 해제한다(상호 배타 — ADR-0033 §5).
+  // 어시스턴트 선택 시 프로젝트 컨텍스트는 해제한다(상호 배타).
   setActiveAssistant: (activeAssistantId, activeAssistantName = null) =>
     set({ activeAssistantId, activeAssistantName, ...(activeAssistantId ? { activeProjectId: null } : {}) }),
 
@@ -95,7 +95,7 @@ export const useChatStore = create<ChatStore>((set) => ({
       next[next.length - 1] = { ...last, content: updater(last.content) };
       return { messages: next };
     }),
-  // 중단(ADR-0025 §5): 마지막 assistant 버블을 aborted로 표시(부분 응답 보존 + "중단됨" 배지).
+  // 중단: 마지막 assistant 버블을 aborted로 표시(부분 응답 보존 + "중단됨" 배지).
   // 내용이 비어 있으면(아무 토큰도 안 옴) 빈 버블을 제거한다.
   markLastAssistantAborted: () =>
     set((s) => {

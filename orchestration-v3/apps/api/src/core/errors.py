@@ -1,6 +1,6 @@
 """전역 예외 핸들러 — 모든 에러 응답을 ApiResponse(success=False)로 정규화 (ADR-0032).
 
-배경: admin/portal의 axios 인터셉터는 `{success, data}` 래퍼를 전제로 unwrap한다(ADR-0006).
+배경: admin/portal의 axios 인터셉터는 `{success, data}` 래퍼를 전제로 unwrap한다.
 그런데 FastAPI 기본 에러 응답은 `{"detail": ...}`라 래퍼 계약을 위반했다. 미처리 예외(500)도
 스택만 로깅되고 응답 포맷이 제각각이었다. 여기서 세 부류를 한 포맷으로 묶는다:
 
@@ -8,7 +8,7 @@
   - RequestValidationError → 422 + 첫 검증 오류를 message로(상세는 data.errors)
   - 그 외 Exception      → 500 + 고정 메시지(내부 상세 비노출) + logger.exception
 
-응답 바디에 `request_id`(contextvar, ADR-0031)를 실어 로그↔응답을 상관시킨다.
+응답 바디에 `request_id`(contextvar)를 실어 로그↔응답을 상관시킨다.
 """
 
 from __future__ import annotations

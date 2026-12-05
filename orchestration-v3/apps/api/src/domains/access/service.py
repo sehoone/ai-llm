@@ -69,9 +69,9 @@ class GrantService:
         self.groups = GroupRepository(session)
 
     def access_scope(self, user: User, resource_type: str) -> str | set[str]:
-        """사용자의 접근 범위 (ADR-0035 §2). 전체면 ACCESS_ALL, 아니면 매칭 resource_id 집합.
+        """사용자의 접근 범위. 전체면 ACCESS_ALL, 아니면 매칭 resource_id 집합.
 
-        - SYSADMIN은 암묵적 전체접근(저작자 — ADR-0035 §3).
+        - SYSADMIN은 암묵적 전체접근(저작자).
         - (resource_type, '*') wildcard grant가 신원에 매칭되면 전체접근.
         - 그 외는 개별 grant 매칭 id 집합(allow-only, 없으면 빈 집합 = 비노출).
         """

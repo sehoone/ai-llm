@@ -141,5 +141,5 @@ class SkillService:
     def bodies_for(self, skill_ids: list[str], user: User) -> list[str]:
         """활성 스킬 id → 지침 본문 목록(소유자 스코핑). chat system prompt 합성용."""
         rows = {s.id: s for s in self.repo.list_by_ids(skill_ids, user.id)}
-        # 요청 순서 유지(우선순위 — ADR-0024 §2).
+        # 요청 순서 유지(우선순위).
         return [rows[sid].body for sid in skill_ids if sid in rows and rows[sid].body.strip()]

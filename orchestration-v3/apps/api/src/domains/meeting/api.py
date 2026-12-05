@@ -102,7 +102,7 @@ async def create_meeting(
         data=data,
         language=(language or settings.meeting_default_locale),
     )
-    # 장기 작업(전사·요약)은 작업 큐로 분리 (ADR-0032 Phase 2) — 재시작 내구·재시도.
+    # 장기 작업(전사·요약)은 작업 큐로 분리 — 재시작 내구·재시도.
     enqueue("meeting_process", {"meeting_id": meeting.id})
     return ApiResponse.ok(CreateMeetingResponse(id=meeting.id, status=meeting.status))
 

@@ -31,9 +31,9 @@ class ChatModel(Protocol):
     """그래프가 요구하는 최소 모델 인터페이스.
 
     `config`는 LangGraph가 노드에 준 RunnableConfig — `stream_mode="messages"` 토큰 콜백이
-    LLM 호출까지 전파되도록 모델이 내부 Runnable에 포워딩한다(ADR-0011 §2).
+    LLM 호출까지 전파되도록 모델이 내부 Runnable에 포워딩한다.
 
-    `ainvoke`는 async 그래프(ADR-0026)에서 **취소 가능한** 모델 호출로 쓴다.
+    `ainvoke`는 async 그래프에서 **취소 가능한** 모델 호출로 쓴다.
     """
 
     def invoke(self, messages: list[BaseMessage], config: RunnableConfig | None = None) -> AIMessage: ...
@@ -63,7 +63,7 @@ def _tool_calls(msg: BaseMessage) -> list[dict[str, Any]]:
 
 
 def _is_interrupt_tool(registry: ToolRegistry, name: str) -> bool:
-    """되묻기(ask_user) 같은 INTERRUPT 종류 도구인지 (ADR-0025 §2)."""
+    """되묻기(ask_user) 같은 INTERRUPT 종류 도구인지."""
     spec = registry.get(name)
     return spec is not None and spec.kind is ToolKind.INTERRUPT
 
@@ -78,7 +78,7 @@ def build_chat_graph(
     """HITL 승인 게이트가 포함된 컴파일된 챗 그래프를 반환.
 
     `model`은 고정 `ChatModel`이거나 `config`를 받아 모델을 고르는 **리졸버 함수**일 수 있다
-    (per-request 모델 선택 — ADR-0011 §4). 도메인이 `config.configurable`에 선택을 주입하고
+    (per-request 모델 선택). 도메인이 `config.configurable`에 선택을 주입하고
     리졸버가 해석한다(도메인이 값 주입, engine은 DB 미조회).
     """
 
@@ -107,7 +107,7 @@ def build_chat_graph(
         pol = _resolve_policy(reg)
         calls = _tool_calls(ai)
 
-        # 되묻기(INTERRUPT 도구) 우선 (ADR-0025 §3): ask_user가 있으면 이번 턴은 되묻기만 처리하고
+        # 되묻기(INTERRUPT 도구) 우선: ask_user가 있으면 이번 턴은 되묻기만 처리하고
         # 외부 도구 호출은 보류(거부)한다 — 사용자 답변 후 모델이 재계획한다.
         clarify_tc = next(
             (tc for tc in calls if _is_interrupt_tool(reg, tc["name"])), None
@@ -200,7 +200,7 @@ def build_chat_graph(
                 continue
             args = d.get("args") or tc["args"]
             try:
-                # 도구 핸들러는 sync·블로킹(MCP 등)일 수 있어 스레드로 격리 (ADR-0026 §2).
+                # 도구 핸들러는 sync·블로킹(MCP 등)일 수 있어 스레드로 격리.
                 content = (
                     str(await asyncio.to_thread(spec.handler, **args))
                     if spec

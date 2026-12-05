@@ -21,7 +21,7 @@ class RiskTier(StrEnum):
 
 
 class ToolKind(StrEnum):
-    """도구 종류 (ADR-0025 §2)."""
+    """도구 종류."""
 
     EXTERNAL = "EXTERNAL"    # 외부 부수효과 도구 — 정책(AUTO/CONFIRM/BLOCK) 평가·실행 대상
     INTERRUPT = "INTERRUPT"  # 사람 입력 수집용(ask_user) — 실행 대신 interrupt로 사용자에게 되묻는다
@@ -45,7 +45,7 @@ class ToolSpec:
     - `escalate_when`: 인자 기반 **승격** 술어. 참이면 티어를 최소 `CONFIRM`으로 올린다(강등 불가).
     - `kind`: 도구 종류. `INTERRUPT`(ask_user)는 핸들러를 실행하지 않고 되묻기 interrupt를 낸다.
     - `parameters`: 모델 bind_tools용 JSON Schema(OpenAI function parameters). MCP 도구는 로더가
-      원 도구 스키마에서 채운다(ADR-0022). 없으면 인자 없는 함수로 bind한다.
+      원 도구 스키마에서 채운다. 없으면 인자 없는 함수로 bind한다.
     """
 
     name: str

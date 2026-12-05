@@ -2,11 +2,11 @@
 
 engine 규칙(ADR-0005): domains·FastAPI 비의존. 서버 좌표·토큰은 도메인이 값으로 주입한다.
 
-도구 위험도(ADR-0008 §1): MCP 도구는 외부 부수효과이므로 **기본 CONFIRM**(HITL 경유). 큐레이션으로만
+도구 위험도: MCP 도구는 외부 부수효과이므로 **기본 CONFIRM**(HITL 경유). 큐레이션으로만
 AUTO 승격(후속). MCP 클라이언트는 선택 의존성(`langchain-mcp-adapters`)이며, 미설치·연결 실패 시
 빈 목록으로 degrade해 챗을 막지 않는다(RAG degrade와 동일 철학).
 
-통합 현황: wiring 완료(ADR-0022/0030). ① 본 로더가 MCP tool을 ToolSpec(파라미터 스키마 포함)으로
+통합 현황: wiring 완료. ① 본 로더가 MCP tool을 ToolSpec(파라미터 스키마 포함)으로
 로드하고, ② chat 그래프는 모듈 싱글턴을 유지하되 `config.configurable.tool_registry`로 per-request
 레지스트리를 주입받아 모델 리졸버가 external 스키마를 bind_tools하며, ③ gate/tools 노드가 그
 레지스트리로 승인·실행한다. 레지스트리 조립(커넥터·플러그인)은 domains/chat.ChatService._build_registry.

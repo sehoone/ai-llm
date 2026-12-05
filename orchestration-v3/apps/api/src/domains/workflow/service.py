@@ -143,7 +143,7 @@ class WorkflowService:
         """노드가 선택한 llm_resource_id → LlmConfig. 무효/미지정이면 기본 chat 리소스로 폴백.
 
         web llm 노드가 `llm_resource_id`(chat-models 드롭다운 선택)를 node.data에 담아 보낸다
-        (ADR-0019 §4 후속 — model 문자열 → llm_resource_id 재매핑). engine은 이 콜백만 호출한다.
+        (후속 — model 문자열 → llm_resource_id 재매핑). engine은 이 콜백만 호출한다.
         """
         repo = LlmResourceRepository(self.session)
 

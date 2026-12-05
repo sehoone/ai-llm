@@ -2,7 +2,7 @@
 
 어시스턴트는 admin 저작 독립 챗 서비스다 — 능력 원시(skill·connector·rag·llm_resource)를
 **참조·합성**할 뿐 재구현하지 않는다(AI 연산 없음, ADR-0005 경계). 가시성은 어시스턴트 컬럼이
-아니라 범용 `resource_grant`(ADR-0034, resource_type='assistant')로 정의한다.
+아니라 범용 `resource_grant`(resource_type='assistant')로 정의한다.
 
 - `assistant`: 카탈로그 엔트리. draft→published→deprecated. category_id는 plugin_category 재사용(참조).
 - `assistant_item`: 번들 구성 — 참조하는 원시(connector/skill/tool_policy). plugin_item과 동형.
@@ -32,7 +32,7 @@ class Assistant(SQLModel, table=True):
     description: str | None = Field(default=None)
     icon: str = Field(default="bot")
     color: str = Field(default="#6366f1")
-    instructions: str = Field(default="")  # 시스템 프롬프트 (ADR-0033 §4a 인라인)
+    instructions: str = Field(default="")  # 시스템 프롬프트(인라인)
     llm_resource_id: int | None = Field(default=None)  # 강제 모델 (nullable → chat 기본 폴백)
     rag_group: str | None = Field(default=None)  # 강제 지식
     status: str = Field(default="draft", index=True)  # draft | published | deprecated

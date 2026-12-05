@@ -33,7 +33,7 @@ export default function LoginPage() {
       const res = await axios.post(LOGIN_URL, { username, password })
       // ApiResponse<T> 래퍼 → data 언랩 (기본 axios라 수동)
       const data = res.data?.data ?? res.data
-      // admin은 SYSADMIN만 접근 (ADR-0035). 자격은 맞아도 역할이 아니면 세션을 만들지 않는다
+      // admin은 SYSADMIN만 접근. 자격은 맞아도 역할이 아니면 세션을 만들지 않는다
       // (로그인 엔드포인트는 portal과 공용이라 백엔드에서 전면 차단 불가 — 앱 레이어에서 역할 게이트).
       if (!isAdminRole(data.user?.role)) {
         setError('관리자(SYSADMIN) 권한이 있는 계정만 접근할 수 있습니다.')

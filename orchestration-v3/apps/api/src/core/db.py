@@ -40,7 +40,7 @@ def check_connection() -> None:
 
 
 def ping() -> bool:
-    """readiness 프로브용 조용한 연결 점검 (ADR-0032). 성공 로깅 없음(프로브 노이즈 방지)."""
+    """readiness 프로브용 조용한 연결 점검. 성공 로깅 없음(프로브 노이즈 방지)."""
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))

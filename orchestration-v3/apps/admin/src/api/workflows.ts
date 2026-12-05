@@ -125,7 +125,7 @@ export const workflowApi = {
     await api.delete(`v1/workflows/${workflowId}/endpoints/${endpointId}`)
   },
 
-  // SSE 실행 스트림 — 전송은 공용 postStream(fetch, ADR-0011). SSEEvent는 여기서 camel 변환.
+  // SSE 실행 스트림 — 전송은 공용 postStream(fetch). SSEEvent는 여기서 camel 변환.
   runStream: (
     workflowId: string,
     inputData: Record<string, any>,

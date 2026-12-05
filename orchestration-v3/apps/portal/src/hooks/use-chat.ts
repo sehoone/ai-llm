@@ -77,11 +77,11 @@ export function useChat() {
           getState().setPendingApproval({ sessionId, ...data });
         },
         onClarificationRequired: (data) => {
-          // 되묻기(ADR-0025): 스트림이 닫히고 사용자 응답 대기 — 되묻기 카드로 표시.
+          // 되묻기: 스트림이 닫히고 사용자 응답 대기 — 되묻기 카드로 표시.
           getState().setPendingClarification({ sessionId, ...data });
         },
         onError: (d) => toast.error(d),
-        // 아티팩트(ADR-0013): 시작 시 패널 자동 오픈, 델타 누적.
+        // 아티팩트: 시작 시 패널 자동 오픈, 델타 누적.
         onArtifactStart: (id, type, title) => {
           getArt().startArtifact(id, type, title);
           getArt().openPanel(id);
@@ -96,7 +96,7 @@ export function useChat() {
         flush(); // 버퍼에 남은 토큰을 마지막 버블에 먼저 반영(중단 표시보다 선행).
         abortRef.current = null;
         getState().setSending(false);
-        // 중단(ADR-0025 §5): flush 뒤 마지막 assistant 버블을 "중단됨"으로 표시(부분 응답 보존).
+        // 중단: flush 뒤 마지막 assistant 버블을 "중단됨"으로 표시(부분 응답 보존).
         if (controller.signal.aborted) {
           getState().markLastAssistantAborted();
         } else if (
@@ -154,7 +154,7 @@ export function useChat() {
     st.setMessages([]);
     st.setPendingApproval(null);
     st.setPendingClarification(null);
-    // "일반 대화" 새 대화는 어시스턴트 카탈로그로 돌아간다 — 선택 해제 (ADR-0033 §7).
+    // "일반 대화" 새 대화는 어시스턴트 카탈로그로 돌아간다 — 선택 해제.
     st.setActiveAssistant(null);
     getArt().reset();
   }, []);
@@ -164,7 +164,7 @@ export function useChat() {
       const text = content.trim();
       const st = getState();
       if ((!text && files.length === 0) || st.sending) return;
-      // 승인·되묻기 대기 중엔 새 전송을 막는다 — 응답 카드로만 진행(ADR-0008·0025).
+      // 승인·되묻기 대기 중엔 새 전송을 막는다 — 응답 카드로만 진행.
       if (st.pendingApproval || st.pendingClarification) return;
       st.setSending(true);
 
@@ -172,7 +172,7 @@ export function useChat() {
       if (sessionId == null) {
         try {
           // 새 대화가 프로젝트 소속이면 projectId를, 어시스턴트 소속이면 assistantId를 실어 생성한다.
-          // 프로젝트=지침·지식 자동 주입(ADR-0021), 어시스턴트=프롬프트·모델·도구 강제(ADR-0033 §5).
+          // 프로젝트=지침·지식 자동 주입, 어시스턴트=프롬프트·모델·도구 강제.
           const s = await chatApi.createSession(
             undefined,
             st.activeProjectId,
@@ -193,7 +193,7 @@ export function useChat() {
       }
       const sid = sessionId;
 
-      // 첨부(ADR-0014): base64 변환 + 낙관적 메타. content는 min_length=1이라 파일만일 때 기본 문구.
+      // 첨부: base64 변환 + 낙관적 메타. content는 min_length=1이라 파일만일 때 기본 문구.
       let fileAttachments: FileAttachment[] | undefined;
       let optimistic: AttachmentMeta[] | undefined;
       if (files.length) {

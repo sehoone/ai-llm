@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.push('/chat');
   }
   function newAndGo() {
-    // 사이드바의 새 대화는 일반 대화 — 프로젝트 홈에서 남은 activeProjectId를 비운다 (ADR-0021).
+    // 사이드바의 새 대화는 일반 대화 — 프로젝트 홈에서 남은 activeProjectId를 비운다.
     useChatStore.getState().setActiveProjectId(null);
     newChat();
     router.push('/chat');

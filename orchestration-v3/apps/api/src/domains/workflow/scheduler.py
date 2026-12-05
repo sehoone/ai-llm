@@ -13,7 +13,7 @@ from src.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-# 스케줄별 advisory lock 네임스페이스 (ADR-0032 Phase 2) — 중복 발화 방지.
+# 스케줄별 advisory lock 네임스페이스 — 중복 발화 방지.
 # 2-인자 락 (ns, hashtext(schedule_id)). _SWEEP_LOCK_KEY와 겹치지 않는 상수.
 _SCHEDULE_LOCK_NS = 290_010  # workflow schedule fire
 

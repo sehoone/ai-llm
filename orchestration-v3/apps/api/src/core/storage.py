@@ -3,7 +3,7 @@
 `storage_path`(= 오브젝트 키)는 `"{session_id}/{uuid}_{sanitized}"` 상대경로.
 MinIO는 S3 호환 — 클라우드 S3 전환은 엔드포인트/자격 설정만. bare 로컬 개발은
 `storage_backend=local`로 디스크 폴백. 다운로드는 백엔드가 바이트를 스트리밍 프록시한다
-(MinIO 9000은 내부망 — ADR-0017 §4).
+(MinIO 9000은 내부망).
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ class LocalFileStorage:
 
 
 class MinioFileStorage:
-    """MinIO(S3 호환) 객체 스토리지. 최초 사용 시 버킷 보장(ADR-0017 §3).
+    """MinIO(S3 호환) 객체 스토리지. 최초 사용 시 버킷 보장.
 
     `bucket`을 지정하면 그 버킷을 쓴다(없으면 `settings.minio_bucket` 기본 — 첨부용). meeting 녹음은
     전용 버킷(`settings.meeting_audio_bucket`)을 주입해 첨부와 분리 저장한다.
@@ -166,7 +166,7 @@ def get_storage(bucket: str | None = None) -> FileStorage:
 
 
 def check_storage() -> bool:
-    """readiness 프로브용 기본 버킷 점검 (ADR-0032). 클라이언트 생성 실패도 False로 흡수."""
+    """readiness 프로브용 기본 버킷 점검. 클라이언트 생성 실패도 False로 흡수."""
     try:
         return get_storage().health()
     except Exception:

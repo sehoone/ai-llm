@@ -13,7 +13,7 @@ import { useChatStore } from '@/stores/chat-store';
 export default function ChatPage() {
   const { newChat, send, regenerate, stop, submitApproval, submitClarification } = useChat();
   const panelOpen = useArtifactStore((s) => s.panelOpen);
-  // "일반 대화"는 어시스턴트를 골라야 시작한다(ADR-0033 §7, 자유 대화 없음). 카탈로그 상태
+  // "일반 대화"는 어시스턴트를 골라야 시작한다(자유 대화 없음). 카탈로그 상태
   // (활성 세션·어시스턴트·프로젝트 모두 없음)에서는 컴포저를 숨겨 자유 입력을 막는다. 접근 가능한
   // 어시스턴트가 없는 사용자는 카탈로그가 비어 아무것도 시작할 수 없다(서버도 create_session에서 강제).
   const activeId = useChatStore((s) => s.activeId);

@@ -2,7 +2,7 @@
 
 응답은 `ApiResponse[T]`. 저작·발행·삭제·grant는 `require_admin`, 카탈로그는 `get_current_user`.
 정적 라우트(/catalog)를 /{id}보다 먼저 선언해 경로 충돌을 피한다(plugin 선례).
-세션 생성은 chat 엔드포인트가 `assistant_id`로 수행한다(ADR-0033 §5) — 여기 세션 라우트 없음.
+세션 생성은 chat 엔드포인트가 `assistant_id`로 수행한다 — 여기 세션 라우트 없음.
 """
 
 from __future__ import annotations

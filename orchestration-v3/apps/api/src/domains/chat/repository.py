@@ -146,7 +146,7 @@ class ChatRepository:
         )
 
     def delete_messages(self, messages: list[ChatMessage]) -> None:
-        """메시지 묶음 삭제 (재생성 시 직전 답변 턴 제거 — ADR-0020)."""
+        """메시지 묶음 삭제 (재생성 시 직전 답변 턴 제거)."""
         for m in messages:
             self.session.delete(m)
         self.session.commit()

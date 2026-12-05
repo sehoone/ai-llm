@@ -379,7 +379,7 @@ function AssistantForm({
         rows={2}
       />
 
-      {/* 시스템 프롬프트 — 한정 이용의 핵심(ADR-0033 §4·§5) */}
+      {/* 시스템 프롬프트 — 한정 이용의 핵심 */}
       <div className='space-y-1'>
         <label className='text-sm font-medium'>시스템 프롬프트</label>
         <Textarea

@@ -76,9 +76,9 @@ export function ChatSidebar({
 
   const [q, setQ] = React.useState('');
   const [deleteTarget, setDeleteTarget] = React.useState<ChatSession | null>(null);
-  // 프로젝트 메타(id→이름·색) — 대화 항목에 배지로 일반 대화와 구분 (ADR-0021).
+  // 프로젝트 메타(id→이름·색) — 대화 항목에 배지로 일반 대화와 구분.
   const [projectMeta, setProjectMeta] = React.useState<Record<string, { name: string; color: string }>>({});
-  // 어시스턴트 메타(id→이름·색) — 어시스턴트별 대화 그룹 헤더 (ADR-0033). 카탈로그에서 로드.
+  // 어시스턴트 메타(id→이름·색) — 어시스턴트별 대화 그룹 헤더. 카탈로그에서 로드.
   const [assistantMeta, setAssistantMeta] = React.useState<Record<string, { name: string; color: string }>>({});
 
   React.useEffect(() => {

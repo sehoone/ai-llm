@@ -70,7 +70,7 @@ class JsonFormatter(logging.Formatter):
         task_name = getattr(record, "taskName", None)
         if task_name:
             data["task_name"] = task_name
-        # logger.info(..., extra={...})로 넘어온 커스텀 필드 병합 (현재 유실되던 값들 — ADR-0031 §B).
+        # logger.info(..., extra={...})로 넘어온 커스텀 필드 병합 (현재 유실되던 값들).
         for key, value in record.__dict__.items():
             if key not in _RESERVED and key not in data:
                 data[key] = value
@@ -105,7 +105,7 @@ def configure_logging() -> None:
     root.setLevel(level)
     root.addHandler(handler)
 
-    # 서드파티 로거 길들이기 (ADR-0031 §D) — 앱이 DEBUG여도 이들은 WARNING 고정.
+    # 서드파티 로거 길들이기 — 앱이 DEBUG여도 이들은 WARNING 고정.
     for name in _NOISY_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)
     # uvicorn 기본 access 로그는 앱 액세스 로그 미들웨어로 대체 → 중복 억제.

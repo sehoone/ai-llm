@@ -69,7 +69,7 @@ export function ChatMessages({
   }
 
   if (messages.length === 0) {
-    // "일반 대화" 새 진입(세션·프로젝트·어시스턴트 미선택) = 어시스턴트 카탈로그 (ADR-0033 §7).
+    // "일반 대화" 새 진입(세션·프로젝트·어시스턴트 미선택) = 어시스턴트 카탈로그.
     // 자유 대화 없음 — 어시스턴트를 골라야 시작한다. 어시스턴트 선택 후엔 일반 안내(프리필 제안).
     const showCatalog = activeId == null && !activeProjectId && !activeAssistantId;
     return (

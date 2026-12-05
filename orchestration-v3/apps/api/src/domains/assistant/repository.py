@@ -40,7 +40,7 @@ class AssistantRepository:
         )
 
     def list_published_all(self) -> list[Assistant]:
-        """발행된 전체 — 전체접근(SYSADMIN·wildcard) 사용자 카탈로그용 (ADR-0035)."""
+        """발행된 전체 — 전체접근(SYSADMIN·wildcard) 사용자 카탈로그용."""
         return list(
             self.session.exec(
                 select(Assistant)

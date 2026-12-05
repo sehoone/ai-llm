@@ -40,7 +40,7 @@ export const assistantsApi = {
     await api.put(`${BASE}/${id}/grants`, { grants })
   },
 
-  // 전체접근 정책 (wildcard grant — ADR-0035). SYSADMIN은 암묵이라 여기 미포함.
+  // 전체접근 정책 (wildcard grant). SYSADMIN은 암묵이라 여기 미포함.
   getAccessPolicy: async (): Promise<Grant[]> =>
     (await api.get<Grant[]>(`${BASE}/access-policy`)).data,
   setAccessPolicy: async (grants: GrantInput[]): Promise<void> => {

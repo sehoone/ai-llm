@@ -22,7 +22,7 @@ def _uuid() -> str:
     return str(uuid.uuid4())
 
 
-# resource_id 센티넬 — "해당 resource_type의 모든 리소스"(전체접근 wildcard grant, ADR-0035 §2).
+# resource_id 센티넬 — "해당 resource_type의 모든 리소스"(전체접근 wildcard grant).
 # uuid와 충돌하지 않는 값. 전체접근 범위를 나타내는 access_scope 반환 상수도 함께 둔다.
 ALL_RESOURCES = "*"
 ACCESS_ALL = "ALL"

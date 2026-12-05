@@ -26,7 +26,7 @@ ASK_USER_TOOL = ToolSpec(
     kind=ToolKind.INTERRUPT,
 )
 
-# 실모델 bind_tools용 OpenAI 함수 스키마 (ADR-0025 §4). registry ToolSpec은 bind 불가라 별도 정의.
+# 실모델 bind_tools용 OpenAI 함수 스키마. registry ToolSpec은 bind 불가라 별도 정의.
 ASK_USER_SCHEMA: dict[str, Any] = {
     "type": "function",
     "function": {

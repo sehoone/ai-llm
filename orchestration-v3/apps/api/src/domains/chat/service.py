@@ -83,7 +83,7 @@ def _model_for_config(cfg: LlmConfig, extra_schemas: list[dict[str, Any]]) -> An
     key = (cfg, names)
     m = _model_cache.get(key)
     if m is None:
-        # 되묻기(ADR-0025): ask_user. + 커넥터·플러그인 external 도구 스키마(ADR-0022/0030 wiring).
+        # 되묻기: ask_user. + 커넥터·플러그인 external 도구 스키마(wiring).
         tools = [*interrupt_tool_schemas(), *extra_schemas]
         m = build_model_for(cfg, tools=tools)
         _model_cache[key] = m
@@ -91,11 +91,11 @@ def _model_for_config(cfg: LlmConfig, extra_schemas: list[dict[str, Any]]) -> An
 
 
 def _resolve_model(config: Any) -> Any:
-    """config.configurable에 주입된 LlmConfig가 있으면 그 모델, 없으면 기본 모델 (ADR-0011 §4).
+    """config.configurable에 주입된 LlmConfig가 있으면 그 모델, 없으면 기본 모델.
 
     도메인이 `llm_resource_id`를 해석해 LlmConfig를, `tool_registry`로 요청별 도구(커넥터·플러그인)를
     주입한다(engine은 DB 미조회 — ADR-0005). 레지스트리의 external 도구를 실모델에 bind해 모델이
-    실제로 호출하게 한다(ADR-0022/0030 wiring).
+    실제로 호출하게 한다.
     """
     configurable = (config or {}).get("configurable", {})
     cfg = configurable.get("llm_config")
@@ -129,7 +129,7 @@ def _config_from_resource(r: LlmResource) -> LlmConfig:
 # lifespan(start_checkpointer)에서 열어 그래프를 교체한다. _run은 호출 시 모듈 전역 _graph를 읽는다.
 _registry = default_registry()
 _policy = ApprovalPolicy(_registry)
-# 활성 체크포인터 핸들(스레드 정리용 — ADR-0029). lifespan에서 postgres로 교체될 수 있다.
+# 활성 체크포인터 핸들(스레드 정리용). lifespan에서 postgres로 교체될 수 있다.
 _checkpointer: Any = build_checkpointer()
 _graph = build_chat_graph(
     model=_resolve_model,
@@ -142,9 +142,9 @@ _pg_pool: Any = None
 
 
 async def cleanup_session_threads(session_id: int, thread_rev: int) -> None:
-    """세션 삭제 시 해당 세션의 LangGraph 체크포인트 thread를 제거 (ADR-0029 §B).
+    """세션 삭제 시 해당 세션의 LangGraph 체크포인트 thread를 제거.
 
-    thread_id = f"{id}:{rev}" (재생성 포크 — ADR-0020). rev 0..thread_rev를 모두 정리한다.
+    thread_id = f"{id}:{rev}" (재생성 포크). rev 0..thread_rev를 모두 정리한다.
     best-effort(실패해도 삭제를 막지 않음) — 남은 고아는 주기 스윕(후속)이 회수.
     """
     fn = getattr(_checkpointer, "adelete_thread", None)
@@ -167,7 +167,7 @@ def _pg_conninfo() -> str:
 
 
 async def start_checkpointer() -> None:
-    """lifespan startup (ADR-0028): postgres 모드면 AsyncPostgresSaver로 _graph를 교체한다.
+    """lifespan startup: postgres 모드면 AsyncPostgresSaver로 _graph를 교체한다.
 
     풀 open/`setup()` 실패는 **그대로 전파**해 기동을 실패시킨다(조용한 memory 폴백 금지 —
     운영에서 내구성 상실을 숨기지 않도록). memory 모드면 no-op.
@@ -185,7 +185,7 @@ async def start_checkpointer() -> None:
 
 
 async def stop_checkpointer() -> None:
-    """lifespan shutdown (ADR-0028): postgres 풀을 닫는다. memory 모드면 no-op."""
+    """lifespan shutdown: postgres 풀을 닫는다. memory 모드면 no-op."""
     global _pg_pool
     if _pg_pool is not None:
         await _pg_pool.close()
@@ -197,7 +197,7 @@ def _sse(event: str, data: dict[str, Any]) -> str:
 
 
 def _chunk_text(chunk: Any) -> str:
-    """`stream_mode="messages"` 조각에서 assistant 토큰 텍스트를 뽑는다(ADR-0011 §2).
+    """`stream_mode="messages"` 조각에서 assistant 토큰 텍스트를 뽑는다.
 
     chunk은 `(message_chunk, metadata)`. AIMessage(청크)만 대상으로 하고, content가 블록 리스트인
     provider도 text만 모은다.
@@ -228,7 +228,7 @@ def _auto_approve_for(role: UserRole) -> frozenset[str]:
 
 
 def _render_extracted(filename: str, res: ExtractResult) -> str:
-    """추출 결과를 프롬프트 텍스트 블록으로 렌더 (ADR-0016)."""
+    """추출 결과를 프롬프트 텍스트 블록으로 렌더."""
     header = f"\n\n--- {filename} ---\n"
     footer = f"\n--- end of {filename} ---"
     if res.status in ("ok", "truncated"):
@@ -242,9 +242,9 @@ def _render_extracted(filename: str, res: ExtractResult) -> str:
 
 
 def _build_graph_content(text: str, files: list[FileAttachment] | None) -> Any:
-    """파일이 있으면 멀티모달 블록 리스트, 없으면 텍스트 (ADR-0014 §3).
+    """파일이 있으면 멀티모달 블록 리스트, 없으면 텍스트.
 
-    이미지는 비전 블록, 단순 텍스트는 인라인 디코드, 문서(PDF·Office)는 engine 추출(ADR-0016).
+    이미지는 비전 블록, 단순 텍스트는 인라인 디코드, 문서(PDF·Office)는 engine 추출.
     """
     if not files:
         return text
@@ -317,7 +317,7 @@ class ChatService:
 
     async def delete_session(self, session_id: int, user: User) -> None:
         s = self.get_session_owned(session_id, user)
-        thread_rev = s.thread_rev  # 체크포인트 정리용 — 삭제 전에 포착 (ADR-0029 §B)
+        thread_rev = s.thread_rev  # 체크포인트 정리용 — 삭제 전에 포착
         storage = get_storage()
         for att in self.repo.list_session_attachments(s.id):
             try:
@@ -374,7 +374,7 @@ class ChatService:
         )
 
     def download_attachment(self, user: User, attachment_id: int) -> tuple[Iterator[bytes], str, str]:
-        """다운로드용 (바이트 스트림, filename, content_type). 소유자 또는 관리자만 (ADR-0014 §4).
+        """다운로드용 (바이트 스트림, filename, content_type). 소유자 또는 관리자만.
 
         MinIO 9000은 내부망이므로 백엔드가 객체를 스트리밍 프록시한다(ADR-0017 §4).
         """
@@ -404,10 +404,10 @@ class ChatService:
         skill_ids: list[str] | None = None,
     ) -> AsyncIterator[str]:
         session = self.get_session_owned(session_id, user)
-        # 소속 어시스턴트(ADR-0033 §5): 바인딩 시 프롬프트·모델·지식·도구를 강제(한정 이용).
+        # 소속 어시스턴트: 바인딩 시 프롬프트·모델·지식·도구를 강제(한정 이용).
         # 요청 override(llm_resource_id·rag_group·skill_ids)는 무시한다 — 서버에서 강제.
         assistant = self._resolve_assistant(session)
-        # 소속 프로젝트(ADR-0021): 지침·지식(rag_group)을 대화에 자동 주입. 일반 대화면 None.
+        # 소속 프로젝트: 지침·지식(rag_group)을 대화에 자동 주입. 일반 대화면 None.
         project = self._resolve_project(session)
         if assistant is not None:
             llm_resource_id = assistant.llm_resource_id
@@ -417,18 +417,18 @@ class ChatService:
         elif project is not None and not rag_group:
             # 프로젝트에 지식이 있고 요청이 rag_group을 명시하지 않으면 프로젝트 지식베이스로 자동 설정.
             rag_group = project.rag_group
-        # 첫 왕복(이 턴 전 메시지 0건)이면 종료 후 제목 자동생성 (ADR-0011 §3).
+        # 첫 왕복(이 턴 전 메시지 0건)이면 종료 후 제목 자동생성.
         is_first = len(self.repo.list_messages(session.id)) == 0
         # 원문(clean)만 영속 — 사전 주입 컨텍스트·첨부 바이트는 그래프 입력/스토리지에만.
         user_msg = self.repo.add_message(session.id, "user", content)
-        # 진행 단계 신호 (ADR-0011 §5) — 첫 토큰 이전의 서버 작업을 사용자에게 표시.
+        # 진행 단계 신호 — 첫 토큰 이전의 서버 작업을 사용자에게 표시.
         # 각 yield는 즉시 flush되므로 뒤따르는 blocking 작업(추출 등) 전에 클라이언트에 도달한다.
         if files:
             yield _sse("status", {"phase": "uploading"})
         await run_in_threadpool(self._persist_attachments, session, user_msg.id, files)
         llm_config = self._resolve_llm_config(llm_resource_id)
-        # 커넥터·플러그인 도구 레지스트리 조립 (ADR-0022/0030). 실모델일 때만(MCP 로드는 스레드로).
-        # 어시스턴트 세션이면 어시스턴트 도구로 치환(한정 이용 — ADR-0033 §5).
+        # 커넥터·플러그인 도구 레지스트리 조립. 실모델일 때만(MCP 로드는 스레드로).
+        # 어시스턴트 세션이면 어시스턴트 도구로 치환(한정 이용).
         registry = await self._registry_for_run(user, llm_config, assistant)
         text = await run_in_threadpool(self._augment_with_rag, user, content, rag_group)
         if files:
@@ -438,12 +438,12 @@ class ChatService:
             )
         # 파일 있으면 멀티모달. 추출(markitdown)은 블로킹이라 스레드로.
         graph_content = await run_in_threadpool(_build_graph_content, text, files)
-        # 장기 메모리 주입 (ADR-0015): 관련 메모리를 system prompt로 렌더해 맨 앞에 둔다.
+        # 장기 메모리 주입: 관련 메모리를 system prompt로 렌더해 맨 앞에 둔다.
         # LLM·임베더는 DB 리소스에서 해석(env 미참조). 비활성(기본)이면 DB 조회 생략.
         mem_llm, mem_embedder = self._resolve_memory_configs() if memory.is_enabled() else (None, None)
         graph_messages: list = []
-        # 프로젝트 지침(ADR-0021) + 활성 스킬 본문(ADR-0024)을 system prompt로 합성해 맨 앞에 둔다.
-        # 우선순위: project.instructions < 활성 스킬(요청 순) — ADR-0024 §2.
+        # 프로젝트 지침 + 활성 스킬 본문을 system prompt로 합성해 맨 앞에 둔다.
+        # 우선순위: project.instructions < 활성 스킬(요청 순).
         system_text = self._compose_system_prompt(project, user, skill_ids, assistant)
         if system_text:
             graph_messages.append(SystemMessage(content=system_text))
@@ -467,7 +467,7 @@ class ChatService:
     async def regenerate(
         self, session_id: int, user: User, llm_resource_id: int | None = None
     ) -> AsyncIterator[str]:
-        """마지막 답변을 새로 생성 — 직전 assistant 턴을 교체 (ADR-0020 / portal-roadmap Phase 1).
+        """마지막 답변을 새로 생성 — 직전 assistant 턴을 교체.
 
         마지막 user 메시지 U 이후(직전 답변)를 DB에서 제거하고, 스레드 리비전을 +1 해 체크포인터
         브랜치를 포크한 뒤, 재구성한 히스토리 [m0..U]를 새 스레드에 seed해 재실행한다. 이후 일반
@@ -495,7 +495,7 @@ class ChatService:
             elif m.role == "assistant":
                 graph_messages.append(AIMessage(content=m.content))
         last_user_content = messages[last_user_idx].content
-        # 어시스턴트 세션(한정 이용 — ADR-0033 §5): 모델·도구·지침을 강제, 요청 override 무시.
+        # 어시스턴트 세션(한정 이용): 모델·도구·지침을 강제, 요청 override 무시.
         assistant = self._resolve_assistant(session)
         if assistant is not None:
             llm_resource_id = assistant.llm_resource_id
@@ -517,13 +517,13 @@ class ChatService:
             yield frame
 
     def delete_memory(self, user: User) -> None:
-        """현재 사용자의 모든 장기 메모리 삭제 (ADR-0015). LLM·임베더는 DB 리소스에서 해석."""
+        """현재 사용자의 모든 장기 메모리 삭제. LLM·임베더는 DB 리소스에서 해석."""
         mem_llm, mem_embedder = self._resolve_memory_configs()
         memory.delete_all(user.id, mem_llm, mem_embedder)
 
     @staticmethod
     def validate_files(files: list[FileAttachment] | None) -> None:
-        """타입·크기 검증 (ADR-0016 §5). 스트림 시작 전에 호출해 깔끔한 400을 반환한다.
+        """타입·크기 검증. 스트림 시작 전에 호출해 깔끔한 400을 반환한다.
 
         (제너레이터 내부에서 raise하면 스트림 응답 중간이라 400이 전달되지 않으므로 사전 검증.)
         """
@@ -546,7 +546,7 @@ class ChatService:
     def _persist_attachments(
         self, session: ChatSession, message_id: int, files: list[FileAttachment] | None
     ) -> None:
-        """첨부 저장·메타 영속 (ADR-0014·0017). 타입/크기는 validate_files가 사전 검증."""
+        """첨부 저장·메타 영속. 타입/크기는 validate_files가 사전 검증."""
         if not files:
             return
         storage = get_storage()
@@ -562,13 +562,13 @@ class ChatService:
             )
 
     def _resolve_project(self, session: ChatSession) -> Project | None:
-        """세션의 소속 프로젝트(ADR-0021). 일반 대화(project_id NULL)면 None."""
+        """세션의 소속 프로젝트. 일반 대화(project_id NULL)면 None."""
         if not session.project_id:
             return None
         return ProjectRepository(self.session).get(session.project_id)
 
     def _resolve_assistant(self, session: ChatSession) -> Assistant | None:
-        """세션의 소속 어시스턴트(ADR-0033). 미바인딩이면 None. 바인딩 시 설정을 강제(한정 이용)."""
+        """세션의 소속 어시스턴트. 미바인딩이면 None. 바인딩 시 설정을 강제(한정 이용)."""
         if not getattr(session, "assistant_id", None):
             return None
         return AssistantService(self.session).resolve(session.assistant_id)
@@ -580,9 +580,9 @@ class ChatService:
         skill_ids: list[str] | None,
         assistant: Assistant | None = None,
     ) -> str | None:
-        """프로젝트 지침 + 활성 스킬 본문을 system prompt 텍스트로 합성 (ADR-0021/0024).
+        """프로젝트 지침 + 활성 스킬 본문을 system prompt 텍스트로 합성.
 
-        어시스턴트 세션(한정 이용 — ADR-0033 §5)이면 체인을 **대체**한다: 어시스턴트 지침으로
+        어시스턴트 세션(한정 이용)이면 체인을 **대체**한다: 어시스턴트 지침으로
         고정하고 프로젝트 지침·사용자 스킬은 배제한다(치환, 누적 아님).
         """
         if assistant is not None:
@@ -593,9 +593,9 @@ class ChatService:
     def _compose_system_prompt_cumulative(
         self, project: Project | None, user: User, skill_ids: list[str] | None
     ) -> str | None:
-        """프로젝트 지침 + 활성 스킬 본문 누적 합성 (ADR-0021/0024 — 일반/프로젝트 세션).
+        """프로젝트 지침 + 활성 스킬 본문 누적 합성 (일반/프로젝트 세션).
 
-        우선순위(위→아래 누적): project.instructions < 프로젝트 기본 스킬(ADR-0024 §4) < 요청 스킬.
+        우선순위(위→아래 누적): project.instructions < 프로젝트 기본 스킬 < 요청 스킬.
         프로젝트 기본 스킬은 대화에 자동 적용되고, 요청 스킬이 뒤에 더해진다(순서=우선순위, 중복 제거).
         비면 None.
         """
@@ -614,7 +614,7 @@ class ChatService:
         return "\n\n".join(parts) if parts else None
 
     def _augment_with_rag(self, user: User, content: str, rag_group: str | None) -> str:
-        """rag_group이 있으면 검색 컨텍스트를 사전 주입 (ADR-0012 §1). 결과 없으면 원문 그대로."""
+        """rag_group이 있으면 검색 컨텍스트를 사전 주입. 결과 없으면 원문 그대로."""
         if not rag_group:
             return content
         context = RagService(self.session).rag_context(user, rag_group, content)
@@ -638,7 +638,7 @@ class ChatService:
         return _config_from_resource(resource) if resource is not None else None
 
     def _resolve_memory_configs(self) -> tuple[LlmConfig | None, LlmConfig | None]:
-        """메모리용 (추출 LLM, 임베더) 설정을 DB 리소스에서 해석 — env 미참조 (ADR-0015).
+        """메모리용 (추출 LLM, 임베더) 설정을 DB 리소스에서 해석 — env 미참조.
 
         추출 LLM = 기본 chat 리소스, 임베더 = 기본 embedding 리소스. 어느 하나라도 없으면 None.
         """
@@ -654,7 +654,7 @@ class ChatService:
         """요청별 도구 레지스트리를 조립한다.
 
         - 일반/프로젝트: base(ask_user) ∪ 활성 커넥터(사용자 소유) ∪ 설치·활성 플러그인 커넥터.
-        - 어시스턴트(한정 이용 — ADR-0033 §5): base ∪ **어시스턴트 커넥터·tool_policy로 치환**.
+        - 어시스턴트(한정 이용): base ∪ **어시스턴트 커넥터·tool_policy로 치환**.
           사용자 개인 커넥터·설치 플러그인과 합집합하지 않는다(관리자 설정에 한정).
 
         도구 로드(MCP)는 engine에 위임(ADR-0005). tool_policy가 지정한 도구는 AUTO로 승격.
@@ -679,7 +679,7 @@ class ChatService:
             for c in conn_repo.list_by_user(user.id, enabled_only=True):
                 if c.mcp_url:
                     servers.append(McpServer(url=c.mcp_url, token=c.credential_ref, name=c.name))
-            # 설치 플러그인 기여: 커넥터 참조 + tool_policy 위험 승격 (ADR-0030 §4).
+            # 설치 플러그인 기여: 커넥터 참조 + tool_policy 위험 승격.
             contrib = PluginService(self.session).active_contributions(user)
             for cid in contrib["connector"]:
                 c = conn_repo.get(cid)
@@ -760,7 +760,7 @@ class ChatService:
     async def resume_clarify(
         self, session_id: int, user: User, tool_call_id: str, text: str | None, value: str | None
     ) -> AsyncIterator[str]:
-        """사용자의 되묻기 응답으로 그래프를 재개한다(ADR-0025).
+        """사용자의 되묻기 응답으로 그래프를 재개한다.
 
         승인(resume)과 달리 감사 테이블이 없다 — 되묻기는 안전 결정이 아니라 대화 내용이라
         답변이 `ToolMessage`(role=tool)로 영속된다(그래프 tools 노드). pending 여부는 체크포인트가
@@ -792,7 +792,7 @@ class ChatService:
         registry: ToolRegistry | None = None,
     ) -> AsyncIterator[str]:
         configurable: dict[str, Any] = {
-            # 스레드 리비전 포함 — 재생성 시 포크된 브랜치를 쓴다 (ADR-0020).
+            # 스레드 리비전 포함 — 재생성 시 포크된 브랜치를 쓴다.
             "thread_id": f"{session.id}:{session.thread_rev}",
             "role": str(user.role),
             "auto_approve_tools": list(_auto_approve_for(user.role)),
@@ -803,14 +803,14 @@ class ChatService:
             # 커넥터·플러그인 도구 포함 요청별 레지스트리. 리졸버가 모델에 bind하고
             # gate/tools 노드가 이 레지스트리로 승인·실행한다. None이면 그래프 기본(데모) 레지스트리.
             configurable["tool_registry"] = registry
-        # 관측(ADR-0007): Langfuse 콜백 핸들러·metadata를 run config에 병합. 도메인이 컨텍스트
+        # 관측: Langfuse 콜백 핸들러·metadata를 run config에 병합. 도메인이 컨텍스트
         # 값(user·session·tags)을 주입하고, 비활성 시 build_run_config는 {}를 반환(분기 불필요).
         run_cfg = build_run_config(
             TraceContext(user_id=user.id, session_id=str(session.id), tags=("chat",))
         )
         config = {"configurable": configurable, **run_cfg}
 
-        # 아티팩트 파서(ADR-0013): assistant 토큰을 chat 본문과 아티팩트 이벤트로 가른다.
+        # 아티팩트 파서: assistant 토큰을 chat 본문과 아티팩트 이벤트로 가른다.
         parser = ArtifactStreamParser()
         art_repo = ArtifactRepository(self.session)
         display_parts: list[str] = []          # 칩 포함 chat 본문(영속·제목용)
@@ -892,12 +892,12 @@ class ChatService:
                 # mode == "updates"
                 if "__interrupt__" in chunk:
                     payload = chunk["__interrupt__"][0].value
-                    # 되묻기(ADR-0025): 승인과 달리 감사 테이블 없이 대화 메시지로만 영속.
+                    # 되묻기: 승인과 달리 감사 테이블 없이 대화 메시지로만 영속.
                     # 질문·보기를 그대로 내고 스트림 종료 → /clarify POST로 재개.
                     if payload.get("type") == "clarification_required":
                         yield _sse("clarification_required", payload["requests"][0])
                         return
-                    # approval_required (ADR-0008) — tool call 승인 중단.
+                    # approval_required — tool call 승인 중단.
                     group_key = uuid.uuid4().hex
                     self.repo.save_approvals(
                         session.id,
@@ -948,7 +948,7 @@ class ChatService:
                 if title:
                     yield _sse("title", {"title": title})
             yield _sse("done", {"session_id": session.id})
-            # done 이후 장기 메모리 적재 (ADR-0015) — 블로킹(LLM+벡터)이라 스레드로 격리.
+            # done 이후 장기 메모리 적재 — 블로킹(LLM+벡터)이라 스레드로 격리.
             # LLM·임베더는 DB 리소스에서 해석(env 미참조).
             if user_content and full_answer.strip() and memory.is_enabled():
                 mem_llm, mem_embedder = self._resolve_memory_configs()

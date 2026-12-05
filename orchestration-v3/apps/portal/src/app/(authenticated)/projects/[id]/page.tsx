@@ -89,7 +89,7 @@ export default function ProjectDetailPage() {
     }
   }
 
-  // 기본 활성 스킬 토글 (ADR-0024 §4) — 낙관적 반영 후 전체 교체 저장. 실패 시 롤백.
+  // 기본 활성 스킬 토글 — 낙관적 반영 후 전체 교체 저장. 실패 시 롤백.
   async function toggleSkill(sid: string) {
     const next = skillIds.includes(sid)
       ? skillIds.filter((x) => x !== sid)

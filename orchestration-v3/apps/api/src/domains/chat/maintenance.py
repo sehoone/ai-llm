@@ -1,6 +1,6 @@
 """chat 유지보수 잡 (ADR-0029 §B) — 승인 만료 스윕.
 
-주기 실행(APScheduler, ADR-0019 패턴 재사용)으로 방치된 PENDING 승인을 EXPIRED로 정리한다.
+주기 실행(APScheduler 패턴 재사용)으로 방치된 PENDING 승인을 EXPIRED로 정리한다.
 다중 인스턴스 안전: `pg_try_advisory_lock`으로 한 인스턴스만 스윕(중복 방지).
 
 도메인 소유(ADR-0005): 스케줄은 AI 연산이 아니라 인프라 트리거. APScheduler는 선택 의존(lazy import,
@@ -46,7 +46,7 @@ async def run_maintenance() -> None:
             n = ChatRepository(session).expire_pending_approvals(now)
             if n:
                 logger.info("chat_maintenance_expired_approvals count=%s", n)
-            # 폐기 토큰 블랙리스트 만료분 정리 (ADR-0032 Phase 2) — 앱 공통 유지보수.
+            # 폐기 토큰 블랙리스트 만료분 정리 — 앱 공통 유지보수.
             r = RevokedTokenRepository(session).delete_expired(now)
             if r:
                 logger.info("revoked_token_cleanup count=%s", r)

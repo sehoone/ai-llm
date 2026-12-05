@@ -157,7 +157,7 @@ class RagService:
         return doc, indexed
 
     def list_documents(self, user: User, rag_group: str | None, rag_key: str | None) -> list[Document]:
-        # 데이터 스코핑(ADR-0020): 일반 사용자는 본인 문서만, 관리자는 전체.
+        # 데이터 스코핑: 일반 사용자는 본인 문서만, 관리자는 전체.
         # 공유 문서(user_id NULL)는 관리자 영역 — 일반 사용자 관리 목록엔 노출하지 않는다.
         scope = None if user.role.is_admin else user.id
         return self.repo.list_documents(rag_group=rag_group, rag_key=rag_key, user_id=scope)
@@ -177,7 +177,7 @@ class RagService:
         return self.repo.vector_search_group(rag_group=req.rag_group, query_vector=qv, limit=req.limit)
 
     def rag_context(self, user: User, rag_group: str, query: str, *, limit: int = 3) -> str:
-        """chat 사전 주입용 컨텍스트 (ADR-0012 §1). 검색된 상위 청크를 합친다.
+        """chat 사전 주입용 컨텍스트. 검색된 상위 청크를 합친다.
 
         임베딩 미설정·검색 실패는 **빈 문자열**로 흘려보낸다(RAG는 선택적 — chat을 막지 않음).
         """
