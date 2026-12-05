@@ -251,7 +251,7 @@ export function useChat() {
     );
   }, [drive]);
 
-  /** 승인/거부 제출 → 그래프 재개(ADR-0008). approved=false면 전체 거부. */
+  /** 승인/거부 제출 → 그래프 재개. approved=false면 전체 거부. */
   const submitApproval = useCallback(
     async (approved: boolean) => {
       const pending = getState().pendingApproval;
@@ -274,7 +274,7 @@ export function useChat() {
     [drive]
   );
 
-  /** 되묻기 응답 제출 → 그래프 재개(ADR-0025). answer는 자유입력(text) 또는 보기선택(value). */
+  /** 되묻기 응답 제출 → 그래프 재개. answer는 자유입력(text) 또는 보기선택(value). */
   const submitClarification = useCallback(
     async (answer: ClarifyAnswer) => {
       const pending = getState().pendingClarification;

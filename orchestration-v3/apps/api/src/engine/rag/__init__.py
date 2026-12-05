@@ -32,7 +32,7 @@ def chunk_text(text: str, *, size: int = _CHUNK_SIZE, overlap: int = _CHUNK_OVER
 
 
 def embed_texts(texts: Sequence[str], config: LlmConfig) -> list[list[float]]:
-    """LiteLLM로 여러 텍스트를 임베딩. provider 중립(ADR-0012 §2)."""
+    """LiteLLM로 여러 텍스트를 임베딩. provider 중립."""
     params = {"model": config.model_id, "input": list(texts)}
     if config.api_key:
         params["api_key"] = config.api_key

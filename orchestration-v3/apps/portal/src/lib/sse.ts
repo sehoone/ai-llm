@@ -14,7 +14,7 @@ export interface StreamOptions {
 }
 
 /**
- * 공용 SSE 전송 — fetch는 axios 인터셉터를 안 타므로 Bearer를 직접 첨부(ADR-0011).
+ * 공용 SSE 전송 — fetch는 axios 인터셉터를 안 타므로 Bearer를 직접 첨부.
  * 토큰·baseURL·상태코드·중단 처리 같은 횡단 관심사를 여기에 모으고,
  * 도메인별 이벤트 매핑은 onEvent 콜백으로 위임한다.
  */

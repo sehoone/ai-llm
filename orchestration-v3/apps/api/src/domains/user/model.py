@@ -14,7 +14,7 @@ class UserRole(StrEnum):
 
     @property
     def is_admin(self) -> bool:
-        """관리 권한(소유권 바이패스·관리 UI)을 가진 역할인가 — 공통 술어 (ADR-0035).
+        """관리 권한(소유권 바이패스·관리 UI)을 가진 역할인가 — 공통 술어.
 
         역할 정책이 바뀌어도 이 한 곳만 고치면 전 도메인의 admin 체크가 따라온다.
         """

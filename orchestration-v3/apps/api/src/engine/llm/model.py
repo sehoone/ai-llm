@@ -92,7 +92,7 @@ def build_chat_model(
 
     `tools`가 있으면 bind_tools(Phase 2+ 실도구용 — Phase 0 chat 기본 경로는 비움).
     """
-    # streaming=True → .invoke()도 토큰 콜백을 발생시켜 messages 모드가 조각을 포착 (ADR-0011 §2).
+    # streaming=True → .invoke()도 토큰 콜백을 발생시켜 messages 모드가 조각을 포착.
     params: dict[str, Any] = {"model": config.model_id, "streaming": True}
     if config.api_key:
         params["api_key"] = config.api_key

@@ -423,7 +423,7 @@ class WorkflowService:
         w = self.repo.get(endpoint.workflow_id)
         if w is None:
             raise HTTPException(status_code=404, detail="Bound workflow not found")
-        # 미발행 워크플로우는 인증 필요(ADR-0019 보안). 발행 워크플로우는 공개.
+        # 미발행 워크플로우는 인증 필요. 발행 워크플로우는 공개.
         if not w.is_published and caller is None:
             raise HTTPException(status_code=401, detail="Authentication required (unpublished)")
         return await self.execute(w, input_data, w.user_id)

@@ -13,7 +13,7 @@ from typing import Any
 
 
 class RiskTier(StrEnum):
-    """도구 실행의 위험 티어 (ADR-0008 §1)."""
+    """도구 실행의 위험 티어."""
 
     AUTO = "AUTO"        # 읽기·안전 — 사용자 승인 없이 실행
     CONFIRM = "CONFIRM"  # 부수효과·비가역·범위초과 — 실행 전 승인 필요
@@ -40,10 +40,10 @@ def stricter(a: RiskTier, b: RiskTier) -> RiskTier:
 class ToolSpec:
     """등록된 도구 1개의 정의 + 위험 메타데이터.
 
-    - `risk`: 기본 티어. 명시 안 하면 보수적으로 `CONFIRM`(ADR-0008 §1).
+    - `risk`: 기본 티어. 명시 안 하면 보수적으로 `CONFIRM`.
     - `allow_edit`: `CONFIRM` 승인 시 사용자의 인자 수정 허용 여부. 파괴적·비가역 도구는 False.
     - `escalate_when`: 인자 기반 **승격** 술어. 참이면 티어를 최소 `CONFIRM`으로 올린다(강등 불가).
-    - `kind`: 도구 종류(ADR-0025). `INTERRUPT`(ask_user)는 핸들러를 실행하지 않고 되묻기 interrupt를 낸다.
+    - `kind`: 도구 종류. `INTERRUPT`(ask_user)는 핸들러를 실행하지 않고 되묻기 interrupt를 낸다.
     - `parameters`: 모델 bind_tools용 JSON Schema(OpenAI function parameters). MCP 도구는 로더가
       원 도구 스키마에서 채운다(ADR-0022). 없으면 인자 없는 함수로 bind한다.
     """

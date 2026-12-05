@@ -123,7 +123,7 @@ class Settings(BaseSettings):
 
     @property
     def langfuse_is_enabled(self) -> bool:
-        """키가 모두 존재하고 enabled일 때만 관측 활성 (ADR-0007)."""
+        """키가 모두 존재하고 enabled일 때만 관측 활성."""
         return self.langfuse_enabled and bool(self.langfuse_public_key) and bool(self.langfuse_secret_key)
 
     @property

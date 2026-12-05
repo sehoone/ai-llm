@@ -23,7 +23,7 @@ _IMPORT_EXTS = (".skill.md", ".md", ".txt", ".zip")
 
 
 def _parse_skill_markdown(text: str, filename: str) -> tuple[str, str | None, str, str, str]:
-    """SKILL.md 파싱 (ADR-0024, claude.ai 참고) → (name, description, body, icon, color).
+    """SKILL.md 파싱 (claude.ai 참고) → (name, description, body, icon, color).
 
     맨 앞 `---` … `---` 블록을 YAML frontmatter로 해석(간단한 `key: value`만 — pyyaml 미의존).
     frontmatter가 없으면 파일명(확장자 제거)을 이름으로, 전체를 본문으로 쓴다.
@@ -100,10 +100,10 @@ class SkillService:
         self.repo.delete(s)
 
     def import_file(self, user: User, filename: str, raw: bytes) -> Skill:
-        """업로드 파일에서 스킬 1건 생성 (ADR-0024 — claude.ai식 SKILL.md 임포트, 경량).
+        """업로드 파일에서 스킬 1건 생성 (claude.ai식 SKILL.md 임포트, 경량).
 
         .md/.txt는 텍스트, .zip은 내부 SKILL.md를 추출해 frontmatter+본문을 파싱한다.
-        코드 실행/리소스는 범위 밖(ADR-0024) — 순수 지침 본문만 저장한다.
+        코드 실행/리소스는 범위 밖 — 순수 지침 본문만 저장한다.
         """
         if len(raw) > _MAX_IMPORT_BYTES:
             raise HTTPException(status_code=400, detail="파일이 너무 큽니다(최대 1MB).")

@@ -6,7 +6,7 @@
 도메인 소유(ADR-0005): 스케줄은 AI 연산이 아니라 인프라 트리거. APScheduler는 선택 의존(lazy import,
 미설치 시 graceful no-op — workflow 스케줄러와 동일 철학).
 
-후속(ADR-0029): 체크포인트 보존(고아·비활성 thread) 스윕을 이 잡에 추가.
+후속: 체크포인트 보존(고아·비활성 thread) 스윕을 이 잡에 추가.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from src.core.config import settings
 logger = logging.getLogger(__name__)
 
 # 전역 advisory lock 키(스윕 중복 방지). 다른 advisory lock과 충돌하지 않도록 고정 상수로 관리.
-_SWEEP_LOCK_KEY = 290_001  # ADR-0029 chat maintenance sweep
+_SWEEP_LOCK_KEY = 290_001  # chat maintenance sweep
 
 
 async def run_maintenance() -> None:
@@ -55,7 +55,7 @@ async def run_maintenance() -> None:
 
 
 class ChatMaintenanceScheduler:
-    """프로세스 싱글톤 — 유지보수 잡을 cron으로 구동 (ADR-0029)."""
+    """프로세스 싱글톤 — 유지보수 잡을 cron으로 구동."""
 
     def __init__(self) -> None:
         self._scheduler = None  # AsyncIOScheduler | None

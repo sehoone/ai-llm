@@ -496,7 +496,7 @@ function AssistantForm({
         ))}
       </div>
 
-      {/* 가시성 grant (ADR-0034) — 전원/역할/사용자/그룹. 비우면 아무에게도 안 보인다. */}
+      {/* 가시성 grant — 전원/역할/사용자/그룹. 비우면 아무에게도 안 보인다. */}
       <div className='space-y-2 rounded-lg border border-dashed p-3'>
         <div className='flex items-center justify-between'>
           <span className='text-sm font-medium'>가시성</span>

@@ -94,7 +94,7 @@ def load_mcp_specs(servers: Sequence[McpServer]) -> list[ToolSpec]:
                 name=name,
                 description=getattr(tool, "description", "") or "",
                 handler=_make_handler(tool),
-                risk=RiskTier.CONFIRM,  # 외부 부수효과 — HITL 경유 (ADR-0008 §1)
+                risk=RiskTier.CONFIRM,  # 외부 부수효과 — HITL 경유
                 allow_edit=True,
                 parameters=_tool_parameters(tool),  # 모델 bind용 JSON Schema
             )
@@ -105,7 +105,7 @@ def load_mcp_specs(servers: Sequence[McpServer]) -> list[ToolSpec]:
 def _tool_parameters(tool: Any) -> dict[str, Any] | None:
     """LangChain MCP 도구에서 OpenAI function parameters(JSON Schema)를 추출.
 
-    모델 bind_tools가 도구 인자를 알도록 원 스키마를 보존한다(ADR-0022 wiring). 변환 실패 시
+    모델 bind_tools가 도구 인자를 알도록 원 스키마를 보존한다. 변환 실패 시
     None → 인자 없는 함수로 bind(degrade, 챗을 막지 않음).
     """
     try:

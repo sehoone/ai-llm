@@ -31,7 +31,7 @@ async def import_skill(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[SkillResponse]:
-    """SKILL.md / .md / .txt / .zip 업로드 → 스킬 1건 생성 (ADR-0024, claude.ai 참고·경량)."""
+    """SKILL.md / .md / .txt / .zip 업로드 → 스킬 1건 생성 (claude.ai 참고·경량)."""
     raw = await file.read()
     s = SkillService(session).import_file(user, file.filename or "skill.md", raw)
     return ApiResponse.ok(SkillResponse.from_model(s))

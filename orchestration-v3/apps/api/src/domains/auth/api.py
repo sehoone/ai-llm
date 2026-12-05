@@ -61,7 +61,7 @@ def login(
     return _issue_login(user)
 
 
-# 레이트리밋은 nginx limit_req(zone=register)로 이전 (ADR-0032 Phase 2)
+# 레이트리밋은 nginx limit_req(zone=register)로 이전
 @router.post(
     "/register",
     status_code=status.HTTP_201_CREATED,
@@ -96,7 +96,7 @@ def logout(
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
     session: Session = Depends(get_session),
 ) -> ApiResponse[None]:
-    """현재 JWT를 폐기(블랙리스트 등록) — 만료 전이라도 이후 인증을 차단 (ADR-0032 Phase 2).
+    """현재 JWT를 폐기(블랙리스트 등록) — 만료 전이라도 이후 인증을 차단.
 
     API 키(sk-)는 로그아웃 대상이 아니다(활성/만료로 관리). 토큰이 유효하지 않으면 멱등하게 ok.
     """

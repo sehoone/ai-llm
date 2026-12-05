@@ -100,7 +100,7 @@ export function ChatSidebar({
     ? sessions.filter((s) => (s.title || '').toLowerCase().includes(q.toLowerCase()))
     : sessions;
 
-  // 계층 구성(ADR-0021/0033): 프로젝트 소속 대화는 프로젝트별로, 어시스턴트 대화는 어시스턴트별로
+  // 계층 구성: 프로젝트 소속 대화는 프로젝트별로, 어시스턴트 대화는 어시스턴트별로
   // 묶고, 둘 다 아닌 것만 일반("최근 대화"). 세션은 최신순 → 그룹 순서도 최근 활동이 위로 온다.
   const generalSessions = filtered.filter((s) => !s.projectId && !s.assistantId);
   const projectOrder: string[] = [];
@@ -241,7 +241,7 @@ export function ChatSidebar({
           );
         })}
 
-        {/* 어시스턴트별 그룹 — 헤더(Sparkles + 이름) + 들여쓴 대화 목록 (ADR-0033) */}
+        {/* 어시스턴트별 그룹 — 헤더(Sparkles + 이름) + 들여쓴 대화 목록 */}
         {assistantOrder.map((aid) => {
           const meta = assistantMeta[aid];
           return (

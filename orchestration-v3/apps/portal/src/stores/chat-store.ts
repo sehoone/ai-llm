@@ -23,7 +23,7 @@ interface ChatStore {
   messagesLoading: boolean;
   sending: boolean;
   pendingApproval: PendingApproval | null;
-  pendingClarification: PendingClarification | null; // 되묻기 대기 — ADR-0025
+  pendingClarification: PendingClarification | null; // 되묻기 대기
   selectedModelId: number | null; // null = 기본 모델
   selectedRagGroup: string | null; // null = RAG 미사용
   selectedSkillIds: string[]; // 활성 스킬(지침 프리셋) — ADR-0024

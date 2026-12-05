@@ -3,7 +3,7 @@
 `system.md`를 읽어 플레이스홀더를 렌더한다. 본문에 리터럴 중괄호(코드/JSON 예시)가 있을 수 있어
 모든 중괄호를 이스케이프한 뒤 알려진 플레이스홀더만 복원해 `str.format`에 넘긴다(V2 로더 계승).
 
-engine 모듈 — `domains`·FastAPI 비의존(ADR-0005).
+engine 모듈 — `domains`·FastAPI 비의존.
 """
 
 from __future__ import annotations

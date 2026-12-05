@@ -65,7 +65,7 @@ async def lifespan(app: FastAPI):
 
         worker_task = asyncio.create_task(worker_loop(worker_stop))
     yield
-    # 종료 시 워커 정지 + 스케줄러 정리 + 체크포인터 풀 닫기 + Langfuse flush (ADR-0032 등).
+    # 종료 시 워커 정지 + 스케줄러 정리 + 체크포인터 풀 닫기 + Langfuse flush.
     if worker_task is not None:
         worker_stop.set()
         await worker_task
@@ -80,19 +80,19 @@ app = FastAPI(title="orchestration-v3 api", version="0.1.0", lifespan=lifespan)
 # 전역 예외 핸들러 (ADR-0032) — 모든 에러를 ApiResponse(success=False)로 정규화(프론트 unwrap 계약).
 register_exception_handlers(app)
 
-# 허용 Host 화이트리스트 (ADR-0032) — "*"가 아니면 Host 헤더를 검증(스푸핑 차단). 상용에서 좁힌다.
+# 허용 Host 화이트리스트 — "*"가 아니면 Host 헤더를 검증(스푸핑 차단). 상용에서 좁힌다.
 if settings.allowed_hosts_list != ["*"]:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts_list)
 
-# 요청 상관관계 + 액세스 로그 (ADR-0031). 순수 ASGI 미들웨어로 엔드포인트와 컨텍스트를 공유한다.
+# 요청 상관관계 + 액세스 로그. 순수 ASGI 미들웨어로 엔드포인트와 컨텍스트를 공유한다.
 app.add_middleware(RequestLoggingMiddleware)
 
-# Prometheus 메트릭 (ADR-0032 Phase 2) — GET /metrics 노출(요청 수·지연·상태코드).
+# Prometheus 메트릭 — GET /metrics 노출(요청 수·지연·상태코드).
 # 내부망 전용(nginx는 /api/·/health*만 프록시). prometheus가 api:8000을 직접 스크레이프.
 Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
 
-# ── 헬스 (ADR-0032) ──
+# ── 헬스 ──
 # liveness: 프로세스 생존만(의존성 미조회) — k8s/compose가 재시작 판단. /health는 하위호환 별칭.
 # readiness: DB(필수)+스토리지(권장)까지 확인 — LB가 트래픽 투입/드레인 판단.
 @app.get("/health")

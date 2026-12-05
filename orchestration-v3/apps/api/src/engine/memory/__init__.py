@@ -25,7 +25,7 @@ _init_failed = False
 
 
 def is_enabled() -> bool:
-    """메모리 사용 가능 여부 — opt-in 플래그(ADR-0015). LLM 좌표는 도메인이 주입한다."""
+    """메모리 사용 가능 여부 — opt-in 플래그. LLM 좌표는 도메인이 주입한다."""
     return settings.memory_enabled
 
 

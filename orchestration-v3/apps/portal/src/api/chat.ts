@@ -72,7 +72,7 @@ export const chatApi = {
   },
 };
 
-// HITL 승인 (ADR-0008)
+// HITL 승인
 export interface ApprovalRequest {
   toolCallId: string;
   name: string;
@@ -90,7 +90,7 @@ export interface ApprovalDecision {
   args?: Record<string, unknown>;
 }
 
-// 되묻기 (ADR-0025)
+// 되묻기
 export interface ClarifyOption {
   value: string;
   label: string;
@@ -190,7 +190,7 @@ async function runStream(
   );
 }
 
-/** 메시지 전송 + 토큰 스트리밍(SSE). files는 base64 멀티모달 첨부(ADR-0014). */
+/** 메시지 전송 + 토큰 스트리밍(SSE). files는 base64 멀티모달 첨부. */
 export async function streamMessage(
   sessionId: number,
   content: string,

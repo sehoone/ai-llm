@@ -133,7 +133,7 @@ export type StreamPhase = 'uploading' | 'extracting' | 'thinking'
 
 /** Callbacks for a chat SSE run (send message or resume after approval). */
 export interface ChatStreamCallbacks {
-  /** Progress phase before the first token (attachment upload/extraction/thinking) — ADR-0011 §5. */
+  /** Progress phase before the first token (attachment upload/extraction/thinking). */
   onStatus?: (phase: StreamPhase, filename?: string | null) => void
   /** Streamed assistant token delta — append to the current assistant bubble (ADR-0011). */
   onContent: (delta: string) => void

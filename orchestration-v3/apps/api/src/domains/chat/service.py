@@ -124,7 +124,7 @@ def _config_from_resource(r: LlmResource) -> LlmConfig:
 
 
 # ── engine 조립 (프로세스 단일) ──
-# model은 리졸버 — 요청별 주입된 LlmConfig를 해석(ADR-0011 §4).
+# model은 리졸버 — 요청별 주입된 LlmConfig를 해석.
 # 체크포인터: import 시점은 **항상 InMemory**(ADR-0028) — postgres 풀은 이벤트 루프가 필요해
 # lifespan(start_checkpointer)에서 열어 그래프를 교체한다. _run은 호출 시 모듈 전역 _graph를 읽는다.
 _registry = default_registry()
@@ -262,7 +262,7 @@ def _build_graph_content(text: str, files: list[FileAttachment] | None) -> Any:
             parts.append(
                 {"type": "text", "text": f"\n\n--- {f.filename} ---\n{decoded}\n--- end of {f.filename} ---"}
             )
-        else:  # PDF·Office 등 문서 → engine 본문 추출 (ADR-0016)
+        else:  # PDF·Office 등 문서 → engine 본문 추출
             try:
                 raw = base64.b64decode(f.data)
                 res = extract_text(
@@ -325,7 +325,7 @@ class ChatService:
             except Exception:
                 logger.exception("attachment_delete_failed", extra={"key": att.storage_path})
         self.repo.delete_session(s)
-        # LangGraph 체크포인트 thread 정리(ADR-0029) — DB/스토리지 정리 후, best-effort.
+        # LangGraph 체크포인트 thread 정리 — DB/스토리지 정리 후, best-effort.
         await cleanup_session_threads(session_id, thread_rev)
 
     def get_session_owned(self, session_id: int, user: User) -> ChatSession:
@@ -340,7 +340,7 @@ class ChatService:
         return self.repo.list_messages(session_id)
 
     def attachments_for(self, message_ids: list[int]) -> dict:
-        """메시지 id별 첨부 메타 (배치 조회) — ADR-0014."""
+        """메시지 id별 첨부 메타 (배치 조회)."""
         return self.repo.attachments_by_message_ids(message_ids)
 
     # ── 대화 이력(관리자 뷰) ──
@@ -436,7 +436,7 @@ class ChatService:
                 "status",
                 {"phase": "extracting", "filename": files[0].filename if len(files) == 1 else None},
             )
-        # 파일 있으면 멀티모달 (ADR-0014). 추출(markitdown)은 블로킹이라 스레드로.
+        # 파일 있으면 멀티모달. 추출(markitdown)은 블로킹이라 스레드로.
         graph_content = await run_in_threadpool(_build_graph_content, text, files)
         # 장기 메모리 주입 (ADR-0015): 관련 메모리를 system prompt로 렌더해 맨 앞에 둔다.
         # LLM·임베더는 DB 리소스에서 해석(env 미참조). 비활성(기본)이면 DB 조회 생략.
@@ -452,7 +452,7 @@ class ChatService:
             graph_messages.append(SystemMessage(content=load_system_prompt(long_term_memory=mem_str)))
         graph_messages.append(HumanMessage(content=graph_content))
         graph_input: Any = {"messages": graph_messages}
-        yield _sse("status", {"phase": "thinking"})  # 그래프 실행 직전 — 첫 토큰 대기 (ADR-0011 §5)
+        yield _sse("status", {"phase": "thinking"})  # 그래프 실행 직전 — 첫 토큰 대기
         async for frame in self._run(
             session,
             user,
@@ -665,7 +665,7 @@ class ChatService:
         servers: list[McpServer] = []
         auto_names: set[str] = set()
         if assistant is not None:
-            # 어시스턴트 번들 구성(connector·tool_policy)만으로 치환 (ADR-0033 §5).
+            # 어시스턴트 번들 구성(connector·tool_policy)만으로 치환.
             for it in AssistantService(self.session).items_of(assistant.id):
                 if it.item_type == "connector" and it.ref_id:
                     c = conn_repo.get(it.ref_id)
@@ -700,7 +700,7 @@ class ChatService:
     ) -> ToolRegistry | None:
         """실모델(llm_config 있음)에서만 요청별 레지스트리를 조립. Fake 폴백은 None(기본 레지스트리).
 
-        MCP 로드는 blocking(네트워크)이라 스레드풀로 격리한다(ADR-0026).
+        MCP 로드는 blocking(네트워크)이라 스레드풀로 격리한다.
         """
         if llm_config is None:
             return None
@@ -744,7 +744,7 @@ class ChatService:
                 self.repo.mark(row, ApprovalStatus.REJECTED, user.id)
                 decision_map[tool_call_id] = {"approved": False, "reason": "미결정(기본 거부)"}
 
-        yield _sse("status", {"phase": "thinking"})  # 재개 후 모델 재호출 대기 (ADR-0011 §5)
+        yield _sse("status", {"phase": "thinking"})  # 재개 후 모델 재호출 대기
         # 재개 시에도 실모델을 쓰도록 llm_config를 재해석해 주입한다. 생략하면 _resolve_model이
         # 기본(Fake)로 폴백해 재개 답변이 가짜가 된다. 원 요청의 모델 선택은 미영속이라 기본 chat 리소스를 쓴다.
         # 레지스트리도 재조립 — 승인된 커넥터·플러그인 도구가 tools 노드에서 실제 핸들러로 실행되게 한다.
@@ -798,9 +798,9 @@ class ChatService:
             "auto_approve_tools": list(_auto_approve_for(user.role)),
         }
         if llm_config is not None:
-            configurable["llm_config"] = llm_config  # 리졸버가 해석 (ADR-0011 §4)
+            configurable["llm_config"] = llm_config  # 리졸버가 해석
         if registry is not None:
-            # 커넥터·플러그인 도구 포함 요청별 레지스트리 (ADR-0022/0030). 리졸버가 모델에 bind하고
+            # 커넥터·플러그인 도구 포함 요청별 레지스트리. 리졸버가 모델에 bind하고
             # gate/tools 노드가 이 레지스트리로 승인·실행한다. None이면 그래프 기본(데모) 레지스트리.
             configurable["tool_registry"] = registry
         # 관측(ADR-0007): Langfuse 콜백 핸들러·metadata를 run config에 병합. 도메인이 컨텍스트
@@ -877,7 +877,7 @@ class ChatService:
                     yield _sse("artifact_end", {"identifier": ident, "version": version})
 
         try:
-            # async astream (ADR-0026): await 지점에서 클라이언트 취소가 모델까지 전파된다.
+            # async astream: await 지점에서 클라이언트 취소가 모델까지 전파된다.
             async for mode, chunk in _graph.astream(
                 graph_input, config=config, stream_mode=["updates", "messages"]
             ):
@@ -939,8 +939,8 @@ class ChatService:
                             self.repo.add_message(session.id, "tool", msg.content or "", None)
                             yield _sse("message", {"role": "tool", "content": msg.content, "tool_calls": None})
 
-            # 스트림 정상 종료 — 첫 대화면 제목 자동생성 (ADR-0011 §3). 제목 LLM = 이번 턴 DB 설정.
-            # 제목 생성은 블로킹 LLM 호출이라 스레드로 격리 (ADR-0026).
+            # 스트림 정상 종료 — 첫 대화면 제목 자동생성. 제목 LLM = 이번 턴 DB 설정.
+            # 제목 생성은 블로킹 LLM 호출이라 스레드로 격리.
             if is_first and user_content and full_answer.strip():
                 title = await run_in_threadpool(
                     self._maybe_generate_title, session, user_content, full_answer, llm_config
@@ -948,7 +948,7 @@ class ChatService:
                 if title:
                     yield _sse("title", {"title": title})
             yield _sse("done", {"session_id": session.id})
-            # done 이후 장기 메모리 적재 (ADR-0015) — 블로킹(LLM+벡터)이라 스레드로 격리 (ADR-0026).
+            # done 이후 장기 메모리 적재 (ADR-0015) — 블로킹(LLM+벡터)이라 스레드로 격리.
             # LLM·임베더는 DB 리소스에서 해석(env 미참조).
             if user_content and full_answer.strip() and memory.is_enabled():
                 mem_llm, mem_embedder = self._resolve_memory_configs()

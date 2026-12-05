@@ -78,7 +78,7 @@ class ProjectService:
         rag = RagService(self.session)
         for doc in rag.list_documents(user, rag_group=p.rag_group, rag_key=p.rag_key):
             rag.delete_document(user, doc.id)
-        # 기본 활성 스킬 매핑 정리(ADR-0024 §4) — 스킬 자체는 공유 자원이라 보존.
+        # 기본 활성 스킬 매핑 정리 — 스킬 자체는 공유 자원이라 보존.
         self.repo.set_skill_ids(p.id, [])
         self.repo.delete(p)
 

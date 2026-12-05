@@ -50,7 +50,7 @@ class FileStorage(Protocol):
     def delete(self, key: str) -> None: ...
 
     def health(self) -> bool:
-        """readiness 프로브용 경량 점검 (ADR-0032) — 백엔드가 응답하는지만 확인."""
+        """readiness 프로브용 경량 점검 — 백엔드가 응답하는지만 확인."""
         ...
 
 

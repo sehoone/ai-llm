@@ -143,7 +143,7 @@ export function ChatHeaderTitle() {
   );
 }
 
-/** 액션 슬롯 — 새 대화(사이드바와 동일: 일반 대화이므로 프로젝트 스코프 해제, ADR-0021). */
+/** 액션 슬롯 — 새 대화(사이드바와 동일: 일반 대화이므로 프로젝트 스코프 해제). */
 export function ChatHeaderActions() {
   const { newChat } = useChat();
   return (

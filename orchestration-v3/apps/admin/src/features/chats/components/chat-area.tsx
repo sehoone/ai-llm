@@ -80,7 +80,7 @@ interface ChatAreaProps {
   onOpenArtifact?: (identifier: string) => void
 }
 
-/** 진행 단계 → 사용자 라벨 (ADR-0011 §5). */
+/** 진행 단계 → 사용자 라벨. */
 function phaseLabel(phase: StreamPhase, filename?: string | null): string {
   switch (phase) {
     case 'uploading':
@@ -372,7 +372,7 @@ export const ChatArea = memo(function ChatArea({ messages, isLoading, streamPhas
                     )}
                   </div>
                 ) : !message.content && streamPhase && index === messages.length - 1 ? (
-                  // 빈 assistant 버블(첫 토큰 대기) — 진행 단계 표시 (ADR-0011 §5).
+                  // 빈 assistant 버블(첫 토큰 대기) — 진행 단계 표시.
                   <PhaseIndicator label={phaseLabel(streamPhase.phase, streamPhase.filename)} />
                 ) : (
                   <AssistantMessage content={message.content} onOpenArtifact={onOpenArtifact} />

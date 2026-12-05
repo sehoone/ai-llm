@@ -14,7 +14,7 @@ export type AssistantItemInput = Camel<Schemas['AssistantItemInput']>
 export type CreateAssistantData = Camel<Schemas['AssistantCreateRequest']>
 export type UpdateAssistantData = Camel<Schemas['AssistantUpdateRequest']>
 
-// 가시성 grant (access 공용 — ADR-0034). subjectType: all | role | user | group.
+// 가시성 grant (access 공용). subjectType: all | role | user | group.
 export type Grant = Camel<Schemas['GrantResponse']>
 export type GrantInput = Camel<Schemas['GrantInput']>
 

@@ -1,7 +1,6 @@
 """chat 도메인 라우터 (ADR-0008).
 
 - 메시지 전송·승인 재개는 SSE(text/event-stream) 스트림.
-- 승인(HITL) 메커니즘은 ADR-0008 참고.
 """
 
 from __future__ import annotations

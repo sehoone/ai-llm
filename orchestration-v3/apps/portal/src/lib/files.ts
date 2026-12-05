@@ -30,7 +30,7 @@ export function validateFile(f: File): string | null {
   return null;
 }
 
-/** File → base64(접두어 제거). 전송용(ADR-0014 FileAttachment.data). */
+/** File → base64(접두어 제거). 전송용(FileAttachment.data). */
 export function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
