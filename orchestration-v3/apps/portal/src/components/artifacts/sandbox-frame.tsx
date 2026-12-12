@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-
 import { AlertTriangle } from 'lucide-react';
 
 /**
@@ -117,9 +116,15 @@ try {
       // otherwise wrap the fragment in a minimal document.
       if (/<html[\s>]/i.test(content)) {
         if (/<head[\s>]/i.test(content)) {
-          return content.replace(/<head([^>]*)>/i, `<head$1>${head}<script>${ERROR_RELAY}</script>`);
+          return content.replace(
+            /<head([^>]*)>/i,
+            `<head$1>${head}<script>${ERROR_RELAY}</script>`
+          );
         }
-        return content.replace(/<html([^>]*)>/i, `<html$1><head>${head}<script>${ERROR_RELAY}</script></head>`);
+        return content.replace(
+          /<html([^>]*)>/i,
+          `<html$1><head>${head}<script>${ERROR_RELAY}</script></head>`
+        );
       }
       return `<!doctype html><html><head>${head}${base}</head><body><script>${ERROR_RELAY}</script>${content}</body></html>`;
   }
@@ -137,7 +142,13 @@ interface SandboxFrameProps {
   dataSet?: (data: DataRecord) => Promise<void>;
 }
 
-export function SandboxFrame({ type, content, className, dataGet, dataSet }: SandboxFrameProps) {
+export function SandboxFrame({
+  type,
+  content,
+  className,
+  dataGet,
+  dataSet,
+}: SandboxFrameProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   // Errors are tagged with the document they came from, so an error from a
   // previous render is never shown against newly-rendered content.
@@ -177,7 +188,10 @@ export function SandboxFrame({ type, content, className, dataGet, dataSet }: San
       if (data.__artifact_data && data.id) {
         const win = iframeRef.current?.contentWindow;
         const reply = (payload: { data?: DataRecord; error?: string }) =>
-          win?.postMessage({ __artifact_data_reply: true, id: data.id, ...payload }, '*');
+          win?.postMessage(
+            { __artifact_data_reply: true, id: data.id, ...payload },
+            '*'
+          );
         if (data.__artifact_data === 'get') {
           const run = dataGetRef.current?.();
           if (!run) return reply({ data: {} });
@@ -203,15 +217,15 @@ export function SandboxFrame({ type, content, className, dataGet, dataSet }: San
     <div className={`relative h-full w-full ${className ?? ''}`}>
       <iframe
         ref={iframeRef}
-        title="artifact-preview"
-        sandbox="allow-scripts"
+        title='artifact-preview'
+        sandbox='allow-scripts'
         srcDoc={srcDoc}
-        className="h-full w-full border-0 bg-white"
+        className='h-full w-full border-0 bg-white'
       />
       {activeError && (
-        <div className="absolute inset-x-0 bottom-0 flex items-start gap-2 border-t border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span className="break-words">{activeError}</span>
+        <div className='absolute inset-x-0 bottom-0 flex items-start gap-2 border-t border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive'>
+          <AlertTriangle className='mt-0.5 h-3.5 w-3.5 shrink-0' />
+          <span className='break-words'>{activeError}</span>
         </div>
       )}
     </div>

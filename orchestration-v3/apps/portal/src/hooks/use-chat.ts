@@ -2,6 +2,7 @@
 
 import { useCallback, useRef } from 'react';
 import { toast } from 'sonner';
+import { artifactApi } from '@/api/artifacts';
 import {
   chatApi,
   regenerate as apiRegenerate,
@@ -14,10 +15,9 @@ import {
   type FileAttachment,
   type StreamCallbacks,
 } from '@/api/chat';
-import { fileToBase64 } from '@/lib/files';
-import { artifactApi } from '@/api/artifacts';
-import { useChatStore } from '@/stores/chat-store';
 import { useArtifactStore } from '@/stores/artifact-store';
+import { useChatStore } from '@/stores/chat-store';
+import { fileToBase64 } from '@/lib/files';
 
 const FLUSH_MS = 60; // 토큰 반영 throttle — 스트리밍 중 마크다운 재파싱 빈도 제한
 
@@ -245,9 +245,18 @@ export function useChat() {
     const sessionId = st.activeId;
     st.setSending(true);
     getState().dropLastAssistant();
-    getState().appendMessages({ id: Date.now(), role: 'assistant', content: '' });
+    getState().appendMessages({
+      id: Date.now(),
+      role: 'assistant',
+      content: '',
+    });
     await drive(sessionId, (cb, signal) =>
-      apiRegenerate(sessionId, cb, signal, getState().selectedModelId ?? undefined)
+      apiRegenerate(
+        sessionId,
+        cb,
+        signal,
+        getState().selectedModelId ?? undefined
+      )
     );
   }, [drive]);
 
@@ -265,10 +274,20 @@ export function useChat() {
       // 재개 content는 이어지는 assistant 턴 — 마지막이 assistant가 아니면 빈 버블 추가.
       const msgs = getState().messages;
       if (!msgs.length || msgs[msgs.length - 1].role !== 'assistant') {
-        getState().appendMessages({ id: Date.now(), role: 'assistant', content: '' });
+        getState().appendMessages({
+          id: Date.now(),
+          role: 'assistant',
+          content: '',
+        });
       }
       await drive(pending.sessionId, (cb, signal) =>
-        submitApprovals(pending.sessionId, pending.groupKey, decisions, cb, signal)
+        submitApprovals(
+          pending.sessionId,
+          pending.groupKey,
+          decisions,
+          cb,
+          signal
+        )
       );
     },
     [drive]
@@ -284,7 +303,11 @@ export function useChat() {
       // 재개 content는 이어지는 assistant 턴 — 마지막이 assistant가 아니면 빈 버블 추가.
       const msgs = getState().messages;
       if (!msgs.length || msgs[msgs.length - 1].role !== 'assistant') {
-        getState().appendMessages({ id: Date.now(), role: 'assistant', content: '' });
+        getState().appendMessages({
+          id: Date.now(),
+          role: 'assistant',
+          content: '',
+        });
       }
       await drive(pending.sessionId, (cb, signal) =>
         submitClarify(pending.sessionId, pending.toolCallId, answer, cb, signal)

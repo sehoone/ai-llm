@@ -1,14 +1,14 @@
-'use client'
+'use client';
 
-import { useEffect, useState } from 'react'
-import { Download, Loader2 } from 'lucide-react'
-import { meetingApi } from '@/api/meetings'
-import { Button } from '@/components/ui/button'
-import { logger } from '@/lib/logger'
+import { useEffect, useState } from 'react';
+import { Download, Loader2 } from 'lucide-react';
+import { meetingApi } from '@/api/meetings';
+import { logger } from '@/lib/logger';
+import { Button } from '@/components/ui/button';
 
 interface Props {
-  meetingId: string
-  filename: string
+  meetingId: string;
+  filename: string;
 }
 
 /**
@@ -17,36 +17,38 @@ interface Props {
  * an object URL.
  */
 export function AudioPlayer({ meetingId, filename }: Props) {
-  const [url, setUrl] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [url, setUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let objectUrl: string | null = null
-    let cancelled = false
+    let objectUrl: string | null = null;
+    let cancelled = false;
     meetingApi
       .getAudioBlob(meetingId)
       .then((blob) => {
-        if (cancelled) return
-        objectUrl = URL.createObjectURL(blob)
-        setUrl(objectUrl)
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
       })
       .catch((e) => {
-        logger.error(e)
-        if (!cancelled) setError('오디오를 불러오지 못했습니다.')
+        logger.error(e);
+        if (!cancelled) setError('오디오를 불러오지 못했습니다.');
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+        if (!cancelled) setLoading(false);
+      });
     return () => {
-      cancelled = true
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [meetingId])
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [meetingId]);
 
   return (
     <div className='flex items-center gap-3 rounded-lg border bg-muted/20 p-3'>
-      <span className='shrink-0 text-sm font-medium text-muted-foreground'>🎧 녹음 파일</span>
+      <span className='shrink-0 text-sm font-medium text-muted-foreground'>
+        🎧 녹음 파일
+      </span>
       {loading ? (
         <div className='flex items-center gap-2 text-sm text-muted-foreground'>
           <Loader2 className='h-4 w-4 animate-spin' /> 불러오는 중…
@@ -70,5 +72,5 @@ export function AudioPlayer({ meetingId, filename }: Props) {
         )
       )}
     </div>
-  )
+  );
 }

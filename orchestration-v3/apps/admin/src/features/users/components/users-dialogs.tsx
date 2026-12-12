@@ -1,11 +1,11 @@
-'use client'
+'use client';
 
-import { UsersActionDialog } from './users-action-dialog'
-import { UsersDeleteDialog } from './users-delete-dialog'
-import { useUsers } from './users-provider'
+import { UsersActionDialog } from './users-action-dialog';
+import { UsersDeleteDialog } from './users-delete-dialog';
+import { useUsers } from './users-provider';
 
 export function UsersDialogs() {
-  const { open, setOpen, currentRow, setCurrentRow } = useUsers()
+  const { open, setOpen, currentRow, setCurrentRow } = useUsers();
   return (
     <>
       <UsersActionDialog
@@ -21,8 +21,8 @@ export function UsersDialogs() {
             open={open === 'edit'}
             onOpenChange={(isOpen) => {
               if (!isOpen) {
-                setOpen(null)
-                setTimeout(() => setCurrentRow(null), 500)
+                setOpen(null);
+                setTimeout(() => setCurrentRow(null), 500);
               }
             }}
             currentRow={currentRow}
@@ -33,8 +33,8 @@ export function UsersDialogs() {
             open={open === 'delete'}
             onOpenChange={(isOpen) => {
               if (!isOpen) {
-                setOpen(null)
-                setTimeout(() => setCurrentRow(null), 500)
+                setOpen(null);
+                setTimeout(() => setCurrentRow(null), 500);
               }
             }}
             currentRow={currentRow}
@@ -42,5 +42,5 @@ export function UsersDialogs() {
         </>
       )}
     </>
-  )
+  );
 }

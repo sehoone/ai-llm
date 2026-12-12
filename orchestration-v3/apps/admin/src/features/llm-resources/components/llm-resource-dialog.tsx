@@ -1,16 +1,17 @@
-import { useEffect } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { type z } from 'zod'
-import { type LLMResourceForm, llmResourceSchema } from '../data/schema'
-import { type LlmResource } from '@/api/llm-resources'
+import { useEffect } from 'react';
+import { type z } from 'zod';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { type LlmResource } from '@/api/llm-resources';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@/components/ui/dialog';
 import {
   Form,
   FormControl,
@@ -19,23 +20,22 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
+} from '@/components/ui/select';
+import { type LLMResourceForm, llmResourceSchema } from '../data/schema';
 
 interface LLMResourceDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  resource?: LlmResource
-  onSubmit: (data: LLMResourceForm) => Promise<void>
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  resource?: LlmResource;
+  onSubmit: (data: LLMResourceForm) => Promise<void>;
 }
 
 const DEFAULT_VALUES = {
@@ -51,7 +51,7 @@ const DEFAULT_VALUES = {
   priority: 0,
   weight: 1,
   isActive: true,
-}
+};
 
 export function LLMResourceDialog({
   open,
@@ -59,48 +59,54 @@ export function LLMResourceDialog({
   resource,
   onSubmit,
 }: LLMResourceDialogProps) {
-  const form = useForm<z.input<typeof llmResourceSchema>, unknown, LLMResourceForm>({
+  const form = useForm<
+    z.input<typeof llmResourceSchema>,
+    unknown,
+    LLMResourceForm
+  >({
     resolver: zodResolver(llmResourceSchema),
     defaultValues: DEFAULT_VALUES,
-  })
+  });
 
-  const provider = useWatch({ control: form.control, name: 'provider' })
-  const isAzure = provider === 'azure'
+  const provider = useWatch({ control: form.control, name: 'provider' });
+  const isAzure = provider === 'azure';
 
   useEffect(() => {
     // 응답 행(LlmResource, apiKey 미포함)으로 폼 프리필 — 기본값과 병합해 누락 필드 채움.
     form.reset(
       resource
-        ? ({ ...DEFAULT_VALUES, ...resource } as z.input<typeof llmResourceSchema>)
+        ? ({ ...DEFAULT_VALUES, ...resource } as z.input<
+            typeof llmResourceSchema
+          >)
         : DEFAULT_VALUES
-    )
-  }, [resource, form, open])
+    );
+  }, [resource, form, open]);
 
   const handleSubmit = async (data: LLMResourceForm) => {
-    await onSubmit(data)
-    form.reset()
-    onOpenChange(false)
-  }
+    await onSubmit(data);
+    form.reset();
+    onOpenChange(false);
+  };
 
   const getApiBasePlaceholder = (p: string) => {
     switch (p) {
       case 'azure':
-        return 'https://{resource-name}.openai.azure.com/'
+        return 'https://{resource-name}.openai.azure.com/';
       case 'anthropic':
-        return 'https://api.anthropic.com'
+        return 'https://api.anthropic.com';
       case 'google':
-        return 'https://generativelanguage.googleapis.com'
+        return 'https://generativelanguage.googleapis.com';
       case 'ollama':
-        return 'http://localhost:11434'
+        return 'http://localhost:11434';
       case 'openai':
       default:
-        return 'https://api.openai.com/v1'
+        return 'https://api.openai.com/v1';
     }
-  }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-[480px] overflow-y-auto max-h-[85vh]'>
+      <DialogContent className='max-h-[85vh] overflow-y-auto sm:max-w-[480px]'>
         <DialogHeader>
           <DialogTitle>
             {resource ? 'Edit Resource' : 'Add Resource'}
@@ -112,8 +118,10 @@ export function LLMResourceDialog({
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className='space-y-4'>
-
+          <form
+            onSubmit={form.handleSubmit(handleSubmit)}
+            className='space-y-4'
+          >
             {/* Resource Type */}
             <FormField
               control={form.control}
@@ -152,8 +160,12 @@ export function LLMResourceDialog({
                     </FormControl>
                     <SelectContent>
                       <SelectItem value='openai'>OpenAI</SelectItem>
-                      <SelectItem value='azure'>Azure OpenAI (AI Foundry)</SelectItem>
-                      <SelectItem value='anthropic'>Anthropic (Claude)</SelectItem>
+                      <SelectItem value='azure'>
+                        Azure OpenAI (AI Foundry)
+                      </SelectItem>
+                      <SelectItem value='anthropic'>
+                        Anthropic (Claude)
+                      </SelectItem>
                       <SelectItem value='google'>Google (Gemini)</SelectItem>
                       <SelectItem value='ollama'>Ollama (Local)</SelectItem>
                       <SelectItem value='other'>Other</SelectItem>
@@ -172,7 +184,12 @@ export function LLMResourceDialog({
                 <FormItem>
                   <FormLabel>Resource Name</FormLabel>
                   <FormControl>
-                    <Input {...field} placeholder={isAzure ? 'e.g. azure-gpt4o-eastus' : 'e.g. my-openai'} />
+                    <Input
+                      {...field}
+                      placeholder={
+                        isAzure ? 'e.g. azure-gpt4o-eastus' : 'e.g. my-openai'
+                      }
+                    />
                   </FormControl>
                   <FormDescription>관리용 식별자 (중복 허용)</FormDescription>
                   <FormMessage />
@@ -186,9 +203,18 @@ export function LLMResourceDialog({
               name='modelName'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Model Name <span className='text-muted-foreground font-normal'>(호출 선택 키)</span></FormLabel>
+                  <FormLabel>
+                    Model Name{' '}
+                    <span className='font-normal text-muted-foreground'>
+                      (호출 선택 키)
+                    </span>
+                  </FormLabel>
                   <FormControl>
-                    <Input {...field} value={field.value || ''} placeholder='e.g. gpt-4o' />
+                    <Input
+                      {...field}
+                      value={field.value || ''}
+                      placeholder='e.g. gpt-4o'
+                    />
                   </FormControl>
                   <FormDescription>
                     {isAzure
@@ -206,12 +232,25 @@ export function LLMResourceDialog({
               name='apiBase'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>API Base URL {isAzure && <span className='text-muted-foreground font-normal'>(Target URL)</span>}</FormLabel>
+                  <FormLabel>
+                    API Base URL{' '}
+                    {isAzure && (
+                      <span className='font-normal text-muted-foreground'>
+                        (Target URL)
+                      </span>
+                    )}
+                  </FormLabel>
                   <FormControl>
-                    <Input {...field} placeholder={getApiBasePlaceholder(provider)} autoComplete='off' />
+                    <Input
+                      {...field}
+                      placeholder={getApiBasePlaceholder(provider)}
+                      autoComplete='off'
+                    />
                   </FormControl>
                   {isAzure && (
-                    <FormDescription>Azure AI Foundry의 리전별 엔드포인트 URL</FormDescription>
+                    <FormDescription>
+                      Azure AI Foundry의 리전별 엔드포인트 URL
+                    </FormDescription>
                   )}
                   <FormMessage />
                 </FormItem>
@@ -231,12 +270,15 @@ export function LLMResourceDialog({
                       value={field.value ?? ''}
                       type='password'
                       autoComplete='off'
-                      placeholder={resource ? '변경 시에만 입력 (비우면 기존 키 유지)' : ''}
+                      placeholder={
+                        resource ? '변경 시에만 입력 (비우면 기존 키 유지)' : ''
+                      }
                     />
                   </FormControl>
                   {resource && (
                     <FormDescription>
-                      보안상 기존 키는 표시되지 않습니다. 변경할 경우에만 입력하세요.
+                      보안상 기존 키는 표시되지 않습니다. 변경할 경우에만
+                      입력하세요.
                     </FormDescription>
                   )}
                   <FormMessage />
@@ -246,8 +288,10 @@ export function LLMResourceDialog({
 
             {/* Azure-specific section */}
             {isAzure && (
-              <div className='rounded-md border p-4 space-y-4 bg-muted/30'>
-                <p className='text-sm font-medium text-muted-foreground'>Azure AI Foundry 설정</p>
+              <div className='space-y-4 rounded-md border bg-muted/30 p-4'>
+                <p className='text-sm font-medium text-muted-foreground'>
+                  Azure AI Foundry 설정
+                </p>
 
                 <FormField
                   control={form.control}
@@ -256,9 +300,15 @@ export function LLMResourceDialog({
                     <FormItem>
                       <FormLabel>Deployment Name</FormLabel>
                       <FormControl>
-                        <Input {...field} value={field.value || ''} placeholder='e.g. gpt4o-deployment' />
+                        <Input
+                          {...field}
+                          value={field.value || ''}
+                          placeholder='e.g. gpt4o-deployment'
+                        />
                       </FormControl>
-                      <FormDescription>Azure 포털에서 설정한 배포명</FormDescription>
+                      <FormDescription>
+                        Azure 포털에서 설정한 배포명
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -272,7 +322,11 @@ export function LLMResourceDialog({
                       <FormItem>
                         <FormLabel>API Version</FormLabel>
                         <FormControl>
-                          <Input {...field} value={field.value || ''} placeholder='e.g. 2024-08-01-preview' />
+                          <Input
+                            {...field}
+                            value={field.value || ''}
+                            placeholder='e.g. 2024-08-01-preview'
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -285,7 +339,11 @@ export function LLMResourceDialog({
                       <FormItem>
                         <FormLabel>Region</FormLabel>
                         <FormControl>
-                          <Input {...field} value={field.value || ''} placeholder='e.g. eastus' />
+                          <Input
+                            {...field}
+                            value={field.value || ''}
+                            placeholder='e.g. eastus'
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -336,7 +394,11 @@ export function LLMResourceDialog({
                   <FormItem>
                     <FormLabel>Priority</FormLabel>
                     <FormControl>
-                      <Input type='number' {...field} value={field.value as number} />
+                      <Input
+                        type='number'
+                        {...field}
+                        value={field.value as number}
+                      />
                     </FormControl>
                     <FormDescription>높을수록 먼저 시도</FormDescription>
                     <FormMessage />
@@ -350,9 +412,16 @@ export function LLMResourceDialog({
                   <FormItem>
                     <FormLabel>Weight</FormLabel>
                     <FormControl>
-                      <Input type='number' min={1} {...field} value={field.value as number} />
+                      <Input
+                        type='number'
+                        min={1}
+                        {...field}
+                        value={field.value as number}
+                      />
                     </FormControl>
-                    <FormDescription>동일 priority 내 분산 비율</FormDescription>
+                    <FormDescription>
+                      동일 priority 내 분산 비율
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -364,9 +433,12 @@ export function LLMResourceDialog({
               control={form.control}
               name='isActive'
               render={({ field }) => (
-                <FormItem className='flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4'>
+                <FormItem className='flex flex-row items-start space-y-0 space-x-3 rounded-md border p-4'>
                   <FormControl>
-                    <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
                   </FormControl>
                   <div className='space-y-1 leading-none'>
                     <FormLabel>Active</FormLabel>
@@ -375,10 +447,12 @@ export function LLMResourceDialog({
               )}
             />
 
-            <Button type='submit' className='w-full'>Save</Button>
+            <Button type='submit' className='w-full'>
+              Save
+            </Button>
           </form>
         </Form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

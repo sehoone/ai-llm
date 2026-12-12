@@ -1,5 +1,5 @@
-import api from './axios';
 import type { Camel, Schemas } from '@/types/contracts';
+import api from '@/api/axios';
 
 // plugin 도메인 (ADR-0030). 설치형 능력 번들 + 카테고리 마켓플레이스.
 // 사용자는 published 플러그인을 카테고리별로 탐색·설치하고, 설치·활성 플러그인이 기여하는
@@ -12,12 +12,18 @@ export type PluginStatus = 'draft' | 'published' | 'deprecated';
 export type PluginItemType = 'connector' | 'skill' | 'rag' | 'tool_policy';
 
 export type PluginCategory = Camel<Schemas['CategoryResponse']>;
-export type PluginItem = Omit<Camel<Schemas['PluginItemResponse']>, 'itemType'> & {
+export type PluginItem = Omit<
+  Camel<Schemas['PluginItemResponse']>,
+  'itemType'
+> & {
   itemType: PluginItemType;
 };
 // items는 스키마상 optional(items?)이지만 백엔드가 항상 직렬화([] 기본) → required로 좁히고,
 // 요소도 itemType union을 가진 PluginItem으로 교체(스키마 파생은 itemType: string).
-export type Plugin = Omit<Camel<Schemas['PluginResponse']>, 'status' | 'items'> & {
+export type Plugin = Omit<
+  Camel<Schemas['PluginResponse']>,
+  'status' | 'items'
+> & {
   status: PluginStatus;
   items: PluginItem[];
 };
@@ -33,7 +39,8 @@ export type Installation = Camel<Schemas['InstallationResponse']>;
 export const pluginsApi = {
   marketplace: async (): Promise<MarketplaceSection[]> =>
     (await api.get<MarketplaceSection[]>(`${BASE}/marketplace`)).data,
-  detail: async (id: string): Promise<Plugin> => (await api.get<Plugin>(`${BASE}/${id}`)).data,
+  detail: async (id: string): Promise<Plugin> =>
+    (await api.get<Plugin>(`${BASE}/${id}`)).data,
   installed: async (): Promise<Installation[]> =>
     (await api.get<Installation[]>(`${BASE}/installed`)).data,
   categories: async (): Promise<PluginCategory[]> =>

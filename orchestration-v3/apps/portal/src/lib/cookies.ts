@@ -12,7 +12,11 @@ export function getCookie(name: string): string | undefined {
   return undefined;
 }
 
-export function setCookie(name: string, value: string, maxAge: number = DEFAULT_MAX_AGE): void {
+export function setCookie(
+  name: string,
+  value: string,
+  maxAge: number = DEFAULT_MAX_AGE
+): void {
   if (typeof document === 'undefined') return;
   document.cookie = `${name}=${value}; path=/; max-age=${maxAge}`;
 }

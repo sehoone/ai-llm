@@ -1,8 +1,8 @@
 'use client';
 
 import { Globe, Trash2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import type { ArtifactSummary } from '@/api/artifacts';
+import { cn } from '@/lib/utils';
 
 const TYPE_LABELS: Record<string, string> = {
   'text/html': 'HTML',
@@ -34,10 +34,16 @@ interface ArtifactCardProps {
   onDelete: () => void;
 }
 
-export function ArtifactCard({ artifact, sessionName, selected, onClick, onDelete }: ArtifactCardProps) {
+export function ArtifactCard({
+  artifact,
+  sessionName,
+  selected,
+  onClick,
+  onDelete,
+}: ArtifactCardProps) {
   return (
     <div
-      role="button"
+      role='button'
       tabIndex={0}
       onClick={onClick}
       onKeyDown={(e) => {
@@ -48,35 +54,42 @@ export function ArtifactCard({ artifact, sessionName, selected, onClick, onDelet
         selected ? 'border-primary bg-accent' : 'border-border'
       )}
     >
-      <div className="flex items-center gap-2">
-        <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+      <div className='flex items-center gap-2'>
+        <span className='rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground'>
           {TYPE_LABELS[artifact.artifactType] ?? artifact.artifactType}
         </span>
-        <span className="text-[10px] text-muted-foreground">v{artifact.currentVersion}</span>
-        {artifact.isPublished && <Globe className="size-3 text-green-500" aria-label="공개됨" />}
+        <span className='text-[10px] text-muted-foreground'>
+          v{artifact.currentVersion}
+        </span>
+        {artifact.isPublished && (
+          <Globe className='size-3 text-green-500' aria-label='공개됨' />
+        )}
         <button
-          type="button"
+          type='button'
           onClick={(e) => {
             e.stopPropagation();
             onDelete();
           }}
-          title="삭제"
-          className="ms-auto rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
+          title='삭제'
+          className='ms-auto rounded p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive'
         >
-          <Trash2 className="size-3.5" />
+          <Trash2 className='size-3.5' />
         </button>
       </div>
 
-      <div className="truncate text-sm font-medium" title={artifact.title || artifact.identifier}>
+      <div
+        className='truncate text-sm font-medium'
+        title={artifact.title || artifact.identifier}
+      >
         {artifact.title || artifact.identifier}
       </div>
 
-      <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+      <div className='flex items-center gap-1 text-[11px] text-muted-foreground'>
         <span>{formatWhen(artifact.updatedAt)}</span>
         {sessionName && (
           <>
             <span>·</span>
-            <span className="truncate" title={sessionName}>
+            <span className='truncate' title={sessionName}>
               {sessionName}
             </span>
           </>

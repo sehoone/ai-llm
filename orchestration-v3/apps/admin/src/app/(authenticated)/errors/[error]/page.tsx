@@ -1,16 +1,20 @@
-import { ConfigDrawer } from '@/components/config-drawer'
-import { Header } from '@/components/layout/header'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
-import { ForbiddenError } from '@/features/errors/forbidden'
-import { GeneralError } from '@/features/errors/general-error'
-import { MaintenanceError } from '@/features/errors/maintenance-error'
-import { NotFoundError } from '@/features/errors/not-found-error'
-import { UnauthorisedError } from '@/features/errors/unauthorized-error'
+import { ConfigDrawer } from '@/components/config-drawer';
+import { Header } from '@/components/layout/header';
+import { ProfileDropdown } from '@/components/profile-dropdown';
+import { Search } from '@/components/search';
+import { ThemeSwitch } from '@/components/theme-switch';
+import { ForbiddenError } from '@/features/errors/forbidden';
+import { GeneralError } from '@/features/errors/general-error';
+import { MaintenanceError } from '@/features/errors/maintenance-error';
+import { NotFoundError } from '@/features/errors/not-found-error';
+import { UnauthorisedError } from '@/features/errors/unauthorized-error';
 
-export default async function ErrorPage({ params }: { params: Promise<{ error: string }> }) {
-  const { error } = await params
+export default async function ErrorPage({
+  params,
+}: {
+  params: Promise<{ error: string }>;
+}) {
+  const { error } = await params;
 
   const errorMap: Record<string, React.ComponentType> = {
     unauthorized: UnauthorisedError,
@@ -18,8 +22,8 @@ export default async function ErrorPage({ params }: { params: Promise<{ error: s
     'not-found': NotFoundError,
     'internal-server-error': GeneralError,
     'maintenance-error': MaintenanceError,
-  }
-  const ErrorComponent = errorMap[error] || NotFoundError
+  };
+  const ErrorComponent = errorMap[error] || NotFoundError;
 
   return (
     <>
@@ -35,5 +39,5 @@ export default async function ErrorPage({ params }: { params: Promise<{ error: s
         <ErrorComponent />
       </div>
     </>
-  )
+  );
 }

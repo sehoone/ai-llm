@@ -1,6 +1,5 @@
 // fetch 응답 본문(ReadableStream)에서 event-SSE 프레임을 파싱한다(ADR-0011).
 // 프레임 구분은 빈 줄(\n\n), 각 프레임은 `event:`/`data:` 라인으로 구성. data는 JSON 우선 파싱.
-
 import { useAuthStore } from '@/stores/auth-store';
 
 type OnEvent = (event: string, data: unknown) => void;
@@ -54,7 +53,10 @@ export async function postStream(
   }
 }
 
-export async function readSSE(response: Response, onEvent: OnEvent): Promise<void> {
+export async function readSSE(
+  response: Response,
+  onEvent: OnEvent
+): Promise<void> {
   const reader = response.body?.getReader();
   if (!reader) return;
   const decoder = new TextDecoder();
@@ -79,7 +81,8 @@ function dispatchFrame(frame: string, onEvent: OnEvent): void {
   const dataLines: string[] = [];
   for (const line of frame.split('\n')) {
     if (line.startsWith('event:')) event = line.slice(6).trim();
-    else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
+    else if (line.startsWith('data:'))
+      dataLines.push(line.slice(5).replace(/^ /, ''));
   }
   if (dataLines.length === 0) return;
   const raw = dataLines.join('\n');

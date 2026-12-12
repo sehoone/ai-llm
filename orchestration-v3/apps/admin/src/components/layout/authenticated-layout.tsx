@@ -1,22 +1,22 @@
-'use client'
+'use client';
 
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/utils';
 import {
   LayoutProvider,
   type Collapsible,
   type Variant,
-} from '@/context/layout-provider'
-import { SearchProvider } from '@/context/search-provider'
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/layout/app-sidebar'
-import { SkipToMain } from '@/components/skip-to-main'
+} from '@/context/layout-provider';
+import { SearchProvider } from '@/context/search-provider';
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { AppSidebar } from '@/components/layout/app-sidebar';
+import { SkipToMain } from '@/components/skip-to-main';
 
 type AuthenticatedLayoutProps = {
-  children: React.ReactNode
-  defaultOpen?: boolean
-  defaultCollapsible?: Collapsible
-  defaultVariant?: Variant
-}
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+  defaultCollapsible?: Collapsible;
+  defaultVariant?: Variant;
+};
 
 export function AuthenticatedLayout({
   children,
@@ -52,5 +52,5 @@ export function AuthenticatedLayout({
         </SidebarProvider>
       </LayoutProvider>
     </SearchProvider>
-  )
+  );
 }

@@ -77,14 +77,19 @@ export const useChatStore = create<ChatStore>((set) => ({
   setMessagesLoading: (messagesLoading) => set({ messagesLoading }),
   setSending: (sending) => set({ sending }),
   setPendingApproval: (pendingApproval) => set({ pendingApproval }),
-  setPendingClarification: (pendingClarification) => set({ pendingClarification }),
+  setPendingClarification: (pendingClarification) =>
+    set({ pendingClarification }),
   setSelectedModelId: (selectedModelId) => set({ selectedModelId }),
   setSelectedRagGroup: (selectedRagGroup) => set({ selectedRagGroup }),
   setSelectedSkillIds: (selectedSkillIds) => set({ selectedSkillIds }),
   setActiveProjectId: (activeProjectId) => set({ activeProjectId }),
   // 어시스턴트 선택 시 프로젝트 컨텍스트는 해제한다(상호 배타).
   setActiveAssistant: (activeAssistantId, activeAssistantName = null) =>
-    set({ activeAssistantId, activeAssistantName, ...(activeAssistantId ? { activeProjectId: null } : {}) }),
+    set({
+      activeAssistantId,
+      activeAssistantName,
+      ...(activeAssistantId ? { activeProjectId: null } : {}),
+    }),
 
   appendMessages: (...m) => set((s) => ({ messages: [...s.messages, ...m] })),
   updateLastContent: (updater) =>
@@ -117,9 +122,13 @@ export const useChatStore = create<ChatStore>((set) => ({
     }),
 
   upsertSessionFront: (sess) =>
-    set((s) => ({ sessions: [sess, ...s.sessions.filter((x) => x.id !== sess.id)] })),
+    set((s) => ({
+      sessions: [sess, ...s.sessions.filter((x) => x.id !== sess.id)],
+    })),
   patchSessionTitle: (id, title) =>
-    set((s) => ({ sessions: s.sessions.map((x) => (x.id === id ? { ...x, title } : x)) })),
+    set((s) => ({
+      sessions: s.sessions.map((x) => (x.id === id ? { ...x, title } : x)),
+    })),
   removeSession: (id) =>
     set((s) => ({
       sessions: s.sessions.filter((x) => x.id !== id),

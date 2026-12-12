@@ -1,5 +1,5 @@
-import { SettingsAppearance } from '@/features/settings/appearance'
+import { SettingsAppearance } from '@/features/settings/appearance';
 
 export default function SettingsAppearancePage() {
-  return <SettingsAppearance />
+  return <SettingsAppearance />;
 }

@@ -1,50 +1,50 @@
-'use client'
+'use client';
 
-import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
-import { Bot, Plus, Trash2, Rocket, Pencil, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { Badge } from '@/components/ui/badge'
+import { useCallback, useEffect, useState } from 'react';
+import { Bot, Plus, Trash2, Rocket, Pencil, X } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   assistantsApi,
   type Assistant,
   type AssistantItemInput,
   type CreateAssistantData,
   type GrantInput,
-} from '@/api/assistants'
-import { pluginsApi, type PluginCategory } from '@/api/plugins'
-import { llmResourceApi, type ChatModel } from '@/api/llm-resources'
-import { groupsApi, type Group } from '@/api/groups'
-import { ragApi, type RagGroup } from '@/api/rag'
-import { usersApi } from '@/api/users'
-import type { User } from '@/features/users/data/schema'
+} from '@/api/assistants';
+import { groupsApi, type Group } from '@/api/groups';
+import { llmResourceApi, type ChatModel } from '@/api/llm-resources';
+import { pluginsApi, type PluginCategory } from '@/api/plugins';
+import { ragApi, type RagGroup } from '@/api/rag';
+import { usersApi } from '@/api/users';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import type { User } from '@/features/users/data/schema';
 
 const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'outline'> = {
   published: 'default',
   draft: 'secondary',
   deprecated: 'outline',
-}
+};
 
-type AssistantItemType = 'connector' | 'skill' | 'tool_policy'
-const ITEM_TYPES: AssistantItemType[] = ['connector', 'skill', 'tool_policy']
-type SubjectType = 'all' | 'role' | 'user' | 'group'
-const SUBJECT_TYPES: SubjectType[] = ['all', 'role', 'user', 'group']
-const ROLES = ['SYSADMIN', 'MANAGER', 'USER']
+type AssistantItemType = 'connector' | 'skill' | 'tool_policy';
+const ITEM_TYPES: AssistantItemType[] = ['connector', 'skill', 'tool_policy'];
+type SubjectType = 'all' | 'role' | 'user' | 'group';
+const SUBJECT_TYPES: SubjectType[] = ['all', 'role', 'user', 'group'];
+const ROLES = ['SYSADMIN', 'MANAGER', 'USER'];
 
 const selectCls =
-  'h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm outline-none focus-visible:ring-1 focus-visible:ring-ring'
+  'h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
 // 어시스턴트 거버넌스 (ADR-0033) — admin 저작 독립 챗 서비스(한정 이용).
 // 프롬프트·모델·도구·지식을 관리자가 정의하고, 가시성은 grant(ADR-0034)로 제어한다.
 export function Assistants() {
-  const [assistants, setAssistants] = useState<Assistant[]>([])
-  const [categories, setCategories] = useState<PluginCategory[]>([])
-  const [models, setModels] = useState<ChatModel[]>([])
-  const [groups, setGroups] = useState<Group[]>([])
-  const [users, setUsers] = useState<User[]>([])
-  const [ragGroups, setRagGroups] = useState<RagGroup[]>([])
+  const [assistants, setAssistants] = useState<Assistant[]>([]);
+  const [categories, setCategories] = useState<PluginCategory[]>([]);
+  const [models, setModels] = useState<ChatModel[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [ragGroups, setRagGroups] = useState<RagGroup[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -55,45 +55,57 @@ export function Assistants() {
         groupsApi.list().catch(() => []),
         usersApi.list().catch(() => []),
         ragApi.listGroups().catch(() => []),
-      ])
-      setAssistants(as)
-      setCategories(cs)
-      setModels(ms)
-      setGroups(gs)
-      setUsers(us)
-      setRagGroups(rgs)
+      ]);
+      setAssistants(as);
+      setCategories(cs);
+      setModels(ms);
+      setGroups(gs);
+      setUsers(us);
+      setRagGroups(rgs);
     } catch {
-      toast.error('어시스턴트 데이터를 불러오지 못했습니다.')
+      toast.error('어시스턴트 데이터를 불러오지 못했습니다.');
     }
-  }, [])
+  }, []);
   useEffect(() => {
-    load()
-  }, [load])
+    // 마운트 시 1회 로드 — 의도된 패턴(향후 react-query 전환 대상)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
 
-  const [creating, setCreating] = useState(false)
-  const [editId, setEditId] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
 
-  const catName = (id: string | null) => categories.find((c) => c.id === id)?.name ?? '미분류'
+  const catName = (id: string | null) =>
+    categories.find((c) => c.id === id)?.name ?? '미분류';
   const modelName = (id: number | null) =>
-    id == null ? '기본 모델' : (models.find((m) => m.id === id)?.name ?? `#${id}`)
+    id == null
+      ? '기본 모델'
+      : (models.find((m) => m.id === id)?.name ?? `#${id}`);
 
   async function publish(a: Assistant) {
     try {
-      const updated = await assistantsApi.publish(a.id)
-      setAssistants((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))
-      toast.success(`"${a.name}"을(를) 발행했습니다.`)
+      const updated = await assistantsApi.publish(a.id);
+      setAssistants((prev) =>
+        prev.map((x) => (x.id === updated.id ? updated : x))
+      );
+      toast.success(`"${a.name}"을(를) 발행했습니다.`);
     } catch {
-      toast.error('발행에 실패했습니다.')
+      toast.error('발행에 실패했습니다.');
     }
   }
 
   async function remove(a: Assistant) {
-    if (!window.confirm(`"${a.name}" 어시스턴트를 삭제할까요? 번들·가시성 설정도 함께 제거됩니다.`)) return
+    if (
+      !window.confirm(
+        `"${a.name}" 어시스턴트를 삭제할까요? 번들·가시성 설정도 함께 제거됩니다.`
+      )
+    )
+      return;
     try {
-      await assistantsApi.remove(a.id)
-      setAssistants((prev) => prev.filter((x) => x.id !== a.id))
+      await assistantsApi.remove(a.id);
+      setAssistants((prev) => prev.filter((x) => x.id !== a.id));
     } catch {
-      toast.error('삭제에 실패했습니다.')
+      toast.error('삭제에 실패했습니다.');
     }
   }
 
@@ -122,8 +134,8 @@ export function Assistants() {
             ragGroups={ragGroups}
             onCancel={() => setCreating(false)}
             onSaved={async () => {
-              setCreating(false)
-              await load()
+              setCreating(false);
+              await load();
             }}
           />
         )}
@@ -140,8 +152,8 @@ export function Assistants() {
               ragGroups={ragGroups}
               onCancel={() => setEditId(null)}
               onSaved={async () => {
-                setEditId(null)
-                await load()
+                setEditId(null);
+                await load();
               }}
             />
           ) : (
@@ -151,18 +163,30 @@ export function Assistants() {
                 <div className='min-w-0 flex-1'>
                   <div className='flex items-center gap-2'>
                     <span className='truncate font-medium'>{a.name}</span>
-                    <Badge variant={STATUS_VARIANT[a.status] ?? 'secondary'}>{a.status}</Badge>
+                    <Badge variant={STATUS_VARIANT[a.status] ?? 'secondary'}>
+                      {a.status}
+                    </Badge>
                   </div>
                   <div className='truncate text-xs text-muted-foreground'>
-                    {catName(a.categoryId)} · {modelName(a.llmResourceId)} · 번들 {a.items?.length ?? 0}개
+                    {catName(a.categoryId)} · {modelName(a.llmResourceId)} ·
+                    번들 {a.items?.length ?? 0}개
                   </div>
                 </div>
                 {a.status !== 'published' && (
-                  <Button size='sm' variant='outline' onClick={() => publish(a)}>
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    onClick={() => publish(a)}
+                  >
                     <Rocket className='size-4' /> 발행
                   </Button>
                 )}
-                <Button size='sm' variant='ghost' onClick={() => setEditId(a.id)} aria-label='편집'>
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  onClick={() => setEditId(a.id)}
+                  aria-label='편집'
+                >
                   <Pencil className='size-4' />
                 </Button>
                 <button
@@ -179,50 +203,55 @@ export function Assistants() {
 
         {assistants.length === 0 && !creating && (
           <p className='py-16 text-center text-sm text-muted-foreground'>
-            아직 어시스턴트가 없습니다. &ldquo;새 어시스턴트&rdquo;로 추가하세요. 발행 + 가시성 grant를
-            설정해야 포털 &ldquo;일반 대화&rdquo;에 노출됩니다.
+            아직 어시스턴트가 없습니다. &ldquo;새 어시스턴트&rdquo;로
+            추가하세요. 발행 + 가시성 grant를 설정해야 포털 &ldquo;일반
+            대화&rdquo;에 노출됩니다.
           </p>
         )}
       </div>
     </div>
-  )
+  );
 }
 
 // ── 전체접근 정책 (역할 wildcard grant — ADR-0035 §4) ────────────────────────
 // SYSADMIN은 암묵적 전체접근(저작자). MANAGER·USER는 토글 시 "전체 어시스턴트 접근" 부여.
-const POLICY_ROLES = ['MANAGER', 'USER'] as const
+const POLICY_ROLES = ['MANAGER', 'USER'] as const;
 
 function AccessPolicyPanel() {
-  const [enabled, setEnabled] = useState<Set<string>>(new Set())
-  const [saving, setSaving] = useState(false)
+  const [enabled, setEnabled] = useState<Set<string>>(new Set());
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     assistantsApi
       .getAccessPolicy()
       .then((grants) =>
         setEnabled(
-          new Set(grants.filter((g) => g.subjectType === 'role' && g.subjectId).map((g) => g.subjectId as string))
+          new Set(
+            grants
+              .filter((g) => g.subjectType === 'role' && g.subjectId)
+              .map((g) => g.subjectId as string)
+          )
         )
       )
-      .catch(() => {})
-  }, [])
+      .catch(() => {});
+  }, []);
 
   async function toggle(role: string) {
-    const next = new Set(enabled)
-    if (next.has(role)) next.delete(role)
-    else next.add(role)
-    setEnabled(next)
-    setSaving(true)
+    const next = new Set(enabled);
+    if (next.has(role)) next.delete(role);
+    else next.add(role);
+    setEnabled(next);
+    setSaving(true);
     try {
       await assistantsApi.setAccessPolicy(
         Array.from(next).map((r) => ({ subjectType: 'role', subjectId: r }))
-      )
-      toast.success('접근 정책을 저장했습니다.')
+      );
+      toast.success('접근 정책을 저장했습니다.');
     } catch {
-      toast.error('저장에 실패했습니다.')
-      setEnabled(enabled) // 롤백
+      toast.error('저장에 실패했습니다.');
+      setEnabled(enabled); // 롤백
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
   }
 
@@ -230,7 +259,8 @@ function AccessPolicyPanel() {
     <div className='mb-6 space-y-2 rounded-xl border bg-card p-4'>
       <div className='text-sm font-medium'>전체 어시스턴트 접근 정책</div>
       <p className='text-xs text-muted-foreground'>
-        켠 역할은 발행된 <b>모든</b> 어시스턴트에 접근합니다(개별 grant 불필요). SYSADMIN은 항상 전체 접근.
+        켠 역할은 발행된 <b>모든</b> 어시스턴트에 접근합니다(개별 grant 불필요).
+        SYSADMIN은 항상 전체 접근.
       </p>
       <div className='flex flex-wrap gap-2 pt-1'>
         <Badge variant='default'>SYSADMIN · 전체 (고정)</Badge>
@@ -250,7 +280,7 @@ function AccessPolicyPanel() {
         ))}
       </div>
     </div>
-  )
+  );
 }
 
 // ── 생성/편집 폼 (메타 + 프롬프트 + 모델 + 번들 + 가시성 grant) ──────────────────
@@ -264,25 +294,27 @@ function AssistantForm({
   onCancel,
   onSaved,
 }: {
-  assistant?: Assistant
-  categories: PluginCategory[]
-  models: ChatModel[]
-  groups: Group[]
-  users: User[]
-  ragGroups: RagGroup[]
-  onCancel: () => void
-  onSaved: () => Promise<void>
+  assistant?: Assistant;
+  categories: PluginCategory[];
+  models: ChatModel[];
+  groups: Group[];
+  users: User[];
+  ragGroups: RagGroup[];
+  onCancel: () => void;
+  onSaved: () => Promise<void>;
 }) {
-  const [name, setName] = useState(assistant?.name ?? '')
-  const [description, setDescription] = useState(assistant?.description ?? '')
-  const [categoryId, setCategoryId] = useState(assistant?.categoryId ?? '')
-  const [icon, setIcon] = useState(assistant?.icon ?? 'bot')
-  const [color, setColor] = useState(assistant?.color ?? '#6366f1')
-  const [instructions, setInstructions] = useState(assistant?.instructions ?? '')
+  const [name, setName] = useState(assistant?.name ?? '');
+  const [description, setDescription] = useState(assistant?.description ?? '');
+  const [categoryId, setCategoryId] = useState(assistant?.categoryId ?? '');
+  const [icon, setIcon] = useState(assistant?.icon ?? 'bot');
+  const [color, setColor] = useState(assistant?.color ?? '#6366f1');
+  const [instructions, setInstructions] = useState(
+    assistant?.instructions ?? ''
+  );
   const [llmResourceId, setLlmResourceId] = useState<string>(
     assistant?.llmResourceId != null ? String(assistant.llmResourceId) : ''
-  )
-  const [ragGroup, setRagGroup] = useState(assistant?.ragGroup ?? '')
+  );
+  const [ragGroup, setRagGroup] = useState(assistant?.ragGroup ?? '');
   const [items, setItems] = useState<AssistantItemInput[]>(
     (assistant?.items ?? []).map((it) => ({
       itemType: it.itemType as AssistantItemType,
@@ -290,27 +322,34 @@ function AssistantForm({
       config: it.config,
       sort: it.sort,
     }))
-  )
-  const [grants, setGrants] = useState<GrantInput[]>([])
-  const [saving, setSaving] = useState(false)
+  );
+  const [grants, setGrants] = useState<GrantInput[]>([]);
+  const [saving, setSaving] = useState(false);
 
   // 편집 시 기존 grant 로드.
   useEffect(() => {
-    if (!assistant) return
+    if (!assistant) return;
     assistantsApi
       .listGrants(assistant.id)
-      .then((rows) => setGrants(rows.map((g) => ({ subjectType: g.subjectType, subjectId: g.subjectId }))))
+      .then((rows) =>
+        setGrants(
+          rows.map((g) => ({
+            subjectType: g.subjectType,
+            subjectId: g.subjectId,
+          }))
+        )
+      )
       .catch(() => {
         /* grant 로드 실패는 무시 */
-      })
-  }, [assistant])
+      });
+  }, [assistant]);
 
   async function save() {
     if (!name.trim()) {
-      toast.error('이름은 필수입니다.')
-      return
+      toast.error('이름은 필수입니다.');
+      return;
     }
-    setSaving(true)
+    setSaving(true);
     try {
       const payload: CreateAssistantData = {
         name: name.trim(),
@@ -322,48 +361,63 @@ function AssistantForm({
         llmResourceId: llmResourceId ? Number(llmResourceId) : null,
         ragGroup: ragGroup.trim() || null,
         sortOrder: assistant?.sortOrder ?? 0,
-      }
+      };
       const saved = assistant
         ? await assistantsApi.update(assistant.id, payload)
-        : await assistantsApi.create(payload)
+        : await assistantsApi.create(payload);
       // 번들·grant는 전량 교체. refId 빈 행(tool_policy 제외) 제외.
       const cleanedItems = items
-        .filter((it) => it.itemType === 'tool_policy' || (it.refId ?? '').trim())
+        .filter(
+          (it) => it.itemType === 'tool_policy' || (it.refId ?? '').trim()
+        )
         .map((it, i) => ({
           itemType: it.itemType,
           refId: (it.refId ?? '').trim() || null,
           config: it.config ?? {},
           sort: i,
-        }))
-      await assistantsApi.setItems(saved.id, cleanedItems)
+        }));
+      await assistantsApi.setItems(saved.id, cleanedItems);
       const cleanedGrants = grants
         .filter((g) => g.subjectType === 'all' || (g.subjectId ?? '').trim())
         .map((g) => ({
           subjectType: g.subjectType,
-          subjectId: g.subjectType === 'all' ? null : (g.subjectId ?? '').trim() || null,
-        }))
-      await assistantsApi.setGrants(saved.id, cleanedGrants)
-      toast.success(assistant ? '수정했습니다.' : '어시스턴트를 생성했습니다.')
-      await onSaved()
+          subjectId:
+            g.subjectType === 'all' ? null : (g.subjectId ?? '').trim() || null,
+        }));
+      await assistantsApi.setGrants(saved.id, cleanedGrants);
+      toast.success(assistant ? '수정했습니다.' : '어시스턴트를 생성했습니다.');
+      await onSaved();
     } catch {
-      toast.error('저장에 실패했습니다.')
+      toast.error('저장에 실패했습니다.');
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
   }
 
   function updateItem(idx: number, next: Partial<AssistantItemInput>) {
-    setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...next } : it)))
+    setItems((prev) =>
+      prev.map((it, i) => (i === idx ? { ...it, ...next } : it))
+    );
   }
   function updateGrant(idx: number, next: Partial<GrantInput>) {
-    setGrants((prev) => prev.map((g, i) => (i === idx ? { ...g, ...next } : g)))
+    setGrants((prev) =>
+      prev.map((g, i) => (i === idx ? { ...g, ...next } : g))
+    );
   }
 
   return (
     <div className='space-y-3 rounded-xl border bg-card p-4'>
       <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-        <Input placeholder='이름' value={name} onChange={(e) => setName(e.target.value)} />
-        <select className={selectCls} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+        <Input
+          placeholder='이름'
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <select
+          className={selectCls}
+          value={categoryId}
+          onChange={(e) => setCategoryId(e.target.value)}
+        >
           <option value=''>카테고리 없음</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
@@ -407,7 +461,9 @@ function AssistantForm({
           </select>
         </div>
         <div className='space-y-1'>
-          <label className='text-xs text-muted-foreground'>지식 (RAG 그룹, 선택)</label>
+          <label className='text-xs text-muted-foreground'>
+            지식 (RAG 그룹, 선택)
+          </label>
           <select
             className={`${selectCls} w-full`}
             value={ragGroup}
@@ -428,8 +484,16 @@ function AssistantForm({
       </div>
 
       <div className='grid grid-cols-2 gap-3'>
-        <Input placeholder='icon' value={icon} onChange={(e) => setIcon(e.target.value)} />
-        <Input placeholder='#color' value={color} onChange={(e) => setColor(e.target.value)} />
+        <Input
+          placeholder='icon'
+          value={icon}
+          onChange={(e) => setIcon(e.target.value)}
+        />
+        <Input
+          placeholder='#color'
+          value={color}
+          onChange={(e) => setColor(e.target.value)}
+        />
       </div>
 
       {/* 번들 구성 — connector/skill id 참조 또는 tool_policy 설정 (어시스턴트 도구로 치환) */}
@@ -440,7 +504,15 @@ function AssistantForm({
             size='sm'
             variant='outline'
             onClick={() =>
-              setItems((prev) => [...prev, { itemType: 'connector', refId: '', config: {}, sort: prev.length }])
+              setItems((prev) => [
+                ...prev,
+                {
+                  itemType: 'connector',
+                  refId: '',
+                  config: {},
+                  sort: prev.length,
+                },
+              ])
             }
           >
             <Plus className='size-3.5' /> 항목 추가
@@ -448,7 +520,8 @@ function AssistantForm({
         </div>
         {items.length === 0 && (
           <p className='text-xs text-muted-foreground'>
-            커넥터·스킬 id를 참조하거나 tool_policy로 도구 위험 티어를 조정합니다. 비우면 기본 도구만.
+            커넥터·스킬 id를 참조하거나 tool_policy로 도구 위험 티어를
+            조정합니다. 비우면 기본 도구만.
           </p>
         )}
         {items.map((it, idx) => (
@@ -456,7 +529,11 @@ function AssistantForm({
             <select
               className={selectCls}
               value={it.itemType}
-              onChange={(e) => updateItem(idx, { itemType: e.target.value as AssistantItemType })}
+              onChange={(e) =>
+                updateItem(idx, {
+                  itemType: e.target.value as AssistantItemType,
+                })
+              }
             >
               {ITEM_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -471,7 +548,9 @@ function AssistantForm({
                 value={JSON.stringify(it.config ?? {})}
                 onChange={(e) => {
                   try {
-                    updateItem(idx, { config: JSON.parse(e.target.value || '{}') })
+                    updateItem(idx, {
+                      config: JSON.parse(e.target.value || '{}'),
+                    });
                   } catch {
                     /* 유효한 JSON이 될 때까지 무시 */
                   }
@@ -486,7 +565,9 @@ function AssistantForm({
               />
             )}
             <button
-              onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+              onClick={() =>
+                setItems((prev) => prev.filter((_, i) => i !== idx))
+              }
               className='text-muted-foreground hover:text-destructive'
               aria-label='항목 제거'
             >
@@ -503,14 +584,20 @@ function AssistantForm({
           <Button
             size='sm'
             variant='outline'
-            onClick={() => setGrants((prev) => [...prev, { subjectType: 'all', subjectId: null }])}
+            onClick={() =>
+              setGrants((prev) => [
+                ...prev,
+                { subjectType: 'all', subjectId: null },
+              ])
+            }
           >
             <Plus className='size-3.5' /> grant 추가
           </Button>
         </div>
         {grants.length === 0 && (
           <p className='text-xs text-muted-foreground'>
-            grant가 없으면 포털에서 아무에게도 보이지 않습니다. 전원 공개는 &ldquo;all&rdquo;.
+            grant가 없으면 포털에서 아무에게도 보이지 않습니다. 전원 공개는
+            &ldquo;all&rdquo;.
           </p>
         )}
         {grants.map((g, idx) => (
@@ -519,7 +606,10 @@ function AssistantForm({
               className={selectCls}
               value={g.subjectType}
               onChange={(e) =>
-                updateGrant(idx, { subjectType: e.target.value as SubjectType, subjectId: null })
+                updateGrant(idx, {
+                  subjectType: e.target.value as SubjectType,
+                  subjectId: null,
+                })
               }
             >
               {SUBJECT_TYPES.map((t) => (
@@ -532,7 +622,9 @@ function AssistantForm({
               <select
                 className={`${selectCls} flex-1`}
                 value={g.subjectId ?? ''}
-                onChange={(e) => updateGrant(idx, { subjectId: e.target.value })}
+                onChange={(e) =>
+                  updateGrant(idx, { subjectId: e.target.value })
+                }
               >
                 <option value=''>역할 선택</option>
                 {ROLES.map((r) => (
@@ -546,7 +638,9 @@ function AssistantForm({
               <select
                 className={`${selectCls} flex-1`}
                 value={g.subjectId ?? ''}
-                onChange={(e) => updateGrant(idx, { subjectId: e.target.value })}
+                onChange={(e) =>
+                  updateGrant(idx, { subjectId: e.target.value })
+                }
               >
                 <option value=''>그룹 선택</option>
                 {groups.map((gr) => (
@@ -560,7 +654,9 @@ function AssistantForm({
               <select
                 className={`${selectCls} flex-1`}
                 value={g.subjectId ?? ''}
-                onChange={(e) => updateGrant(idx, { subjectId: e.target.value })}
+                onChange={(e) =>
+                  updateGrant(idx, { subjectId: e.target.value })
+                }
               >
                 <option value=''>사용자 선택</option>
                 {users.map((u) => (
@@ -571,10 +667,14 @@ function AssistantForm({
               </select>
             )}
             {g.subjectType === 'all' && (
-              <span className='flex-1 text-xs text-muted-foreground'>전원 공개</span>
+              <span className='flex-1 text-xs text-muted-foreground'>
+                전원 공개
+              </span>
             )}
             <button
-              onClick={() => setGrants((prev) => prev.filter((_, i) => i !== idx))}
+              onClick={() =>
+                setGrants((prev) => prev.filter((_, i) => i !== idx))
+              }
               className='text-muted-foreground hover:text-destructive'
               aria-label='grant 제거'
             >
@@ -593,5 +693,5 @@ function AssistantForm({
         </Button>
       </div>
     </div>
-  )
+  );
 }

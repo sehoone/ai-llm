@@ -1,8 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { toast } from 'sonner';
 import { Bot } from 'lucide-react';
+import { toast } from 'sonner';
 import { assistantsApi, type AssistantCatalogItem } from '@/api/assistants';
 import { useChatStore } from '@/stores/chat-store';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -36,42 +36,43 @@ export function AssistantCatalog({ onSelected }: { onSelected?: () => void }) {
   }
 
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col justify-center gap-8 px-4 py-16">
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold">어시스턴트를 골라 시작하세요</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          목적별 전용 어시스턴트로 대화합니다. 프롬프트·모델·도구는 관리자가 설정합니다.
+    <div className='mx-auto flex h-full max-w-3xl flex-col justify-center gap-8 px-4 py-16'>
+      <div className='text-center'>
+        <h1 className='text-2xl font-semibold'>어시스턴트를 골라 시작하세요</h1>
+        <p className='mt-2 text-sm text-muted-foreground'>
+          목적별 전용 어시스턴트로 대화합니다. 프롬프트·모델·도구는 관리자가
+          설정합니다.
         </p>
       </div>
 
       {items === null ? (
-        <div className="grid w-full gap-3 sm:grid-cols-2">
+        <div className='grid w-full gap-3 sm:grid-cols-2'>
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-20 rounded-xl" />
+            <Skeleton key={i} className='h-20 rounded-xl' />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+        <div className='rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground'>
           사용 가능한 어시스턴트가 없습니다. 관리자에게 문의하세요.
         </div>
       ) : (
-        <div className="grid w-full gap-3 sm:grid-cols-2">
+        <div className='grid w-full gap-3 sm:grid-cols-2'>
           {items.map((a) => (
             <button
               key={a.id}
               onClick={() => pick(a)}
-              className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-start transition hover:bg-accent hover:text-accent-foreground"
+              className='flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-start transition hover:bg-accent hover:text-accent-foreground'
             >
               <span
-                className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg text-white"
+                className='mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg text-white'
                 style={{ backgroundColor: a.color || '#6366f1' }}
               >
-                <Bot className="size-5" />
+                <Bot className='size-5' />
               </span>
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{a.name}</span>
+              <span className='min-w-0'>
+                <span className='block truncate font-medium'>{a.name}</span>
                 {a.description && (
-                  <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">
+                  <span className='mt-0.5 line-clamp-2 block text-xs text-muted-foreground'>
                     {a.description}
                   </span>
                 )}

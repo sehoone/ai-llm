@@ -1,5 +1,5 @@
-import { Workflows } from '@/features/workflows'
+import { Workflows } from '@/features/workflows';
 
 export default function WorkflowsPage() {
-  return <Workflows />
+  return <Workflows />;
 }

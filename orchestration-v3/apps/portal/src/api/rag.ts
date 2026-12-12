@@ -1,5 +1,5 @@
-import api from './axios';
 import type { Camel, Schemas } from '@/types/contracts';
+import api from '@/api/axios';
 
 // RAG 지식베이스 그룹(ADR-0012) — 챗에 rag_group(이름)으로 컨텍스트 사전 주입.
 export type RagGroup = Camel<Schemas['GroupResponse']>;

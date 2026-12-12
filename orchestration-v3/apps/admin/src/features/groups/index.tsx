@@ -1,43 +1,53 @@
-'use client'
+'use client';
 
-import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
-import { UsersRound, Plus, Trash2, Pencil, X, Check } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { Badge } from '@/components/ui/badge'
-import { groupsApi, type Group, type CreateGroupData } from '@/api/groups'
-import { usersApi } from '@/api/users'
-import type { User } from '@/features/users/data/schema'
+import { useCallback, useEffect, useState } from 'react';
+import { UsersRound, Plus, Trash2, Pencil, X, Check } from 'lucide-react';
+import { toast } from 'sonner';
+import { groupsApi, type Group, type CreateGroupData } from '@/api/groups';
+import { usersApi } from '@/api/users';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import type { User } from '@/features/users/data/schema';
 
 // 사용자 그룹 (ADR-0034) — 공용 접근 제어 primitive(부서·팀). 어시스턴트 등 리소스 가시성 grant의 subject.
 export function Groups() {
-  const [groups, setGroups] = useState<Group[]>([])
-  const [users, setUsers] = useState<User[]>([])
-  const [creating, setCreating] = useState(false)
-  const [editId, setEditId] = useState<string | null>(null)
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [gs, us] = await Promise.all([groupsApi.list(), usersApi.list().catch(() => [])])
-      setGroups(gs)
-      setUsers(us)
+      const [gs, us] = await Promise.all([
+        groupsApi.list(),
+        usersApi.list().catch(() => []),
+      ]);
+      setGroups(gs);
+      setUsers(us);
     } catch {
-      toast.error('그룹 데이터를 불러오지 못했습니다.')
+      toast.error('그룹 데이터를 불러오지 못했습니다.');
     }
-  }, [])
+  }, []);
   useEffect(() => {
-    load()
-  }, [load])
+    // 마운트 시 1회 로드 — 의도된 패턴(향후 react-query 전환 대상)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
 
   async function remove(g: Group) {
-    if (!window.confirm(`"${g.name}" 그룹을 삭제할까요? 멤버십·관련 가시성 grant도 정리됩니다.`)) return
+    if (
+      !window.confirm(
+        `"${g.name}" 그룹을 삭제할까요? 멤버십·관련 가시성 grant도 정리됩니다.`
+      )
+    )
+      return;
     try {
-      await groupsApi.remove(g.id)
-      setGroups((prev) => prev.filter((x) => x.id !== g.id))
+      await groupsApi.remove(g.id);
+      setGroups((prev) => prev.filter((x) => x.id !== g.id));
     } catch {
-      toast.error('삭제에 실패했습니다.')
+      toast.error('삭제에 실패했습니다.');
     }
   }
 
@@ -59,8 +69,8 @@ export function Groups() {
           <GroupForm
             onCancel={() => setCreating(false)}
             onSaved={async () => {
-              setCreating(false)
-              await load()
+              setCreating(false);
+              await load();
             }}
           />
         )}
@@ -73,8 +83,8 @@ export function Groups() {
               users={users}
               onCancel={() => setEditId(null)}
               onSaved={async () => {
-                setEditId(null)
-                await load()
+                setEditId(null);
+                await load();
               }}
             />
           ) : (
@@ -87,10 +97,17 @@ export function Groups() {
                     <Badge variant='secondary'>멤버 {g.memberCount}명</Badge>
                   </div>
                   {g.description && (
-                    <div className='truncate text-xs text-muted-foreground'>{g.description}</div>
+                    <div className='truncate text-xs text-muted-foreground'>
+                      {g.description}
+                    </div>
                   )}
                 </div>
-                <Button size='sm' variant='ghost' onClick={() => setEditId(g.id)} aria-label='편집'>
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  onClick={() => setEditId(g.id)}
+                  aria-label='편집'
+                >
                   <Pencil className='size-4' />
                 </Button>
                 <button
@@ -107,12 +124,13 @@ export function Groups() {
 
         {groups.length === 0 && !creating && (
           <p className='py-16 text-center text-sm text-muted-foreground'>
-            그룹이 없습니다. 그룹으로 부서·팀을 묶어 어시스턴트 가시성을 부여할 수 있습니다.
+            그룹이 없습니다. 그룹으로 부서·팀을 묶어 어시스턴트 가시성을 부여할
+            수 있습니다.
           </p>
         )}
       </div>
     </div>
-  )
+  );
 }
 
 // ── 그룹 생성/편집 폼 (메타 + 멤버십) ────────────────────────────────────────
@@ -122,61 +140,67 @@ function GroupForm({
   onCancel,
   onSaved,
 }: {
-  group?: Group
-  users?: User[]
-  onCancel: () => void
-  onSaved: () => Promise<void>
+  group?: Group;
+  users?: User[];
+  onCancel: () => void;
+  onSaved: () => Promise<void>;
 }) {
-  const [name, setName] = useState(group?.name ?? '')
-  const [description, setDescription] = useState(group?.description ?? '')
-  const [members, setMembers] = useState<Set<number>>(new Set())
-  const [saving, setSaving] = useState(false)
+  const [name, setName] = useState(group?.name ?? '');
+  const [description, setDescription] = useState(group?.description ?? '');
+  const [members, setMembers] = useState<Set<number>>(new Set());
+  const [saving, setSaving] = useState(false);
 
   // 편집 시 기존 멤버 로드.
   useEffect(() => {
-    if (!group) return
+    if (!group) return;
     groupsApi
       .getMembers(group.id)
       .then((ids) => setMembers(new Set(ids)))
       .catch(() => {
         /* 멤버 로드 실패는 무시 */
-      })
-  }, [group])
+      });
+  }, [group]);
 
   function toggleMember(id: number) {
     setMembers((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }
 
   async function save() {
     if (!name.trim()) {
-      toast.error('이름은 필수입니다.')
-      return
+      toast.error('이름은 필수입니다.');
+      return;
     }
-    setSaving(true)
+    setSaving(true);
     try {
       const payload: CreateGroupData = {
         name: name.trim(),
         description: description.trim() || undefined,
-      }
-      const saved = group ? await groupsApi.update(group.id, payload) : await groupsApi.create(payload)
-      await groupsApi.setMembers(saved.id, Array.from(members))
-      toast.success(group ? '수정했습니다.' : '그룹을 생성했습니다.')
-      await onSaved()
+      };
+      const saved = group
+        ? await groupsApi.update(group.id, payload)
+        : await groupsApi.create(payload);
+      await groupsApi.setMembers(saved.id, Array.from(members));
+      toast.success(group ? '수정했습니다.' : '그룹을 생성했습니다.');
+      await onSaved();
     } catch {
-      toast.error('저장에 실패했습니다.')
+      toast.error('저장에 실패했습니다.');
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
   }
 
   return (
     <div className='space-y-3 rounded-xl border bg-card p-4'>
-      <Input placeholder='그룹 이름' value={name} onChange={(e) => setName(e.target.value)} />
+      <Input
+        placeholder='그룹 이름'
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
       <Textarea
         placeholder='설명 (선택)'
         value={description}
@@ -189,25 +213,32 @@ function GroupForm({
           <span className='text-sm font-medium'>멤버 ({members.size}명)</span>
           <div className='max-h-60 space-y-1 overflow-y-auto'>
             {users.map((u) => {
-              const id = Number(u.id)
-              const on = members.has(id)
+              const id = Number(u.id);
+              const on = members.has(id);
               return (
                 <button
                   key={String(u.id)}
                   onClick={() => toggleMember(id)}
                   className={`flex w-full items-center justify-between rounded-md border px-3 py-1.5 text-start text-sm transition ${
-                    on ? 'border-primary bg-primary/5' : 'border-border hover:bg-accent'
+                    on
+                      ? 'border-primary bg-primary/5'
+                      : 'border-border hover:bg-accent'
                   }`}
                 >
                   <span className='truncate'>
-                    {u.username} <span className='text-xs text-muted-foreground'>· {u.email}</span>
+                    {u.username}{' '}
+                    <span className='text-xs text-muted-foreground'>
+                      · {u.email}
+                    </span>
                   </span>
                   {on && <Check className='size-4 text-primary' />}
                 </button>
-              )
+              );
             })}
             {users.length === 0 && (
-              <p className='text-xs text-muted-foreground'>사용자가 없습니다.</p>
+              <p className='text-xs text-muted-foreground'>
+                사용자가 없습니다.
+              </p>
             )}
           </div>
         </div>
@@ -227,5 +258,5 @@ function GroupForm({
         </Button>
       </div>
     </div>
-  )
+  );
 }

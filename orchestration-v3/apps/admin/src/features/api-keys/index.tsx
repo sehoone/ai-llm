@@ -1,8 +1,19 @@
-import { useEffect, useState } from 'react'
-import { Plus, Copy, Trash2, Loader2, KeyRound, X } from 'lucide-react'
-import { format } from 'date-fns'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { useEffect, useState } from 'react';
+import { format } from 'date-fns';
+import { Plus, Copy, Trash2, Loader2, KeyRound, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiKeysApi, type ApiKey } from '@/api/api-keys';
+import { logger } from '@/lib/logger';
+import { cn } from '@/lib/utils';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -10,45 +21,36 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { cn } from '@/lib/utils'
-import { apiKeysApi, type ApiKey } from '@/api/api-keys'
-import { logger } from '@/lib/logger'
-import { ApiKeyCreateDialog } from './components/api-key-create-dialog'
-import { ConfirmDialog } from '@/components/confirm-dialog'
+} from '@/components/ui/table';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { ApiKeyCreateDialog } from './components/api-key-create-dialog';
 
 export default function ApiKeys() {
-  const [keys, setKeys] = useState<ApiKey[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
-  const [revokeId, setRevokeId] = useState<number | null>(null)
-  const [isRevoking, setIsRevoking] = useState(false)
-  const [newlyCreatedKey, setNewlyCreatedKey] = useState<string | null>(null)
+  const [keys, setKeys] = useState<ApiKey[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [revokeId, setRevokeId] = useState<number | null>(null);
+  const [isRevoking, setIsRevoking] = useState(false);
+  const [newlyCreatedKey, setNewlyCreatedKey] = useState<string | null>(null);
 
   const fetchKeys = async () => {
     try {
-      setIsLoading(true)
-      const data = await apiKeysApi.list()
-      setKeys(data)
+      setIsLoading(true);
+      const data = await apiKeysApi.list();
+      setKeys(data);
     } catch (error) {
-      logger.error('fetch api-keys failed', error)
-      toast.error('Failed to fetch API keys')
+      logger.error('fetch api-keys failed', error);
+      toast.error('Failed to fetch API keys');
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   useEffect(() => {
-    fetchKeys()
-  }, [])
+    // 마운트 시 1회 로드 — 의도된 패턴(향후 react-query 전환 대상)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchKeys();
+  }, []);
 
   const handleCreate = async (values: { name: string; expiresAt?: Date }) => {
     try {
@@ -58,48 +60,48 @@ export default function ApiKeys() {
         expiresAt: values.expiresAt
           ? format(values.expiresAt, "yyyy-MM-dd'T'HH:mm:ss")
           : undefined,
-      })
-      setIsCreateOpen(false)
-      setNewlyCreatedKey(created.key)
-      fetchKeys()
+      });
+      setIsCreateOpen(false);
+      setNewlyCreatedKey(created.key);
+      fetchKeys();
     } catch (error) {
-      logger.error('create api-key failed', error)
-      toast.error('Failed to create API key')
+      logger.error('create api-key failed', error);
+      toast.error('Failed to create API key');
     }
-  }
+  };
 
   const handleConfirmRevoke = async () => {
-    if (revokeId === null) return
+    if (revokeId === null) return;
 
     try {
-      setIsRevoking(true)
-      await apiKeysApi.remove(revokeId)
-      toast.success('API Key revoked successfully')
-      fetchKeys()
+      setIsRevoking(true);
+      await apiKeysApi.remove(revokeId);
+      toast.success('API Key revoked successfully');
+      fetchKeys();
     } catch (error) {
-      logger.error('revoke api-key failed', error)
-      toast.error('Failed to revoke API key')
+      logger.error('revoke api-key failed', error);
+      toast.error('Failed to revoke API key');
     } finally {
-      setIsRevoking(false)
-      setRevokeId(null)
+      setIsRevoking(false);
+      setRevokeId(null);
     }
-  }
+  };
 
   const copyToClipboard = (text: string) => {
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(text)
+      navigator.clipboard.writeText(text);
     } else {
-      const el = document.createElement('textarea')
-      el.value = text
-      el.style.position = 'fixed'
-      el.style.opacity = '0'
-      document.body.appendChild(el)
-      el.select()
-      document.execCommand('copy')
-      document.body.removeChild(el)
+      const el = document.createElement('textarea');
+      el.value = text;
+      el.style.position = 'fixed';
+      el.style.opacity = '0';
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
     }
-    toast.success('Copied to clipboard')
-  }
+    toast.success('Copied to clipboard');
+  };
 
   return (
     <div className='flex flex-col gap-4 p-4 md:p-8'>
@@ -124,10 +126,11 @@ export default function ApiKeys() {
           </AlertTitle>
           <AlertDescription>
             <p className='mb-2 text-sm text-green-700 dark:text-green-300'>
-              This is the only time the full key will be shown. Store it somewhere safe.
+              This is the only time the full key will be shown. Store it
+              somewhere safe.
             </p>
             <div className='flex items-center gap-2 rounded-md border border-green-300 bg-white px-3 py-2 dark:bg-green-950/40'>
-              <code className='flex-1 truncate text-xs font-mono text-green-900 dark:text-green-200'>
+              <code className='flex-1 truncate font-mono text-xs text-green-900 dark:text-green-200'>
                 {newlyCreatedKey}
               </code>
               <Button
@@ -141,7 +144,7 @@ export default function ApiKeys() {
               <Button
                 size='icon'
                 variant='ghost'
-                className='shrink-0 h-8 w-8 text-green-600 hover:bg-green-100'
+                className='h-8 w-8 shrink-0 text-green-600 hover:bg-green-100'
                 onClick={() => setNewlyCreatedKey(null)}
               >
                 <X className='h-4 w-4' />
@@ -155,9 +158,7 @@ export default function ApiKeys() {
       <Card>
         <CardHeader>
           <CardTitle>API Keys</CardTitle>
-          <CardDescription>
-            A list of your API keys.
-          </CardDescription>
+          <CardDescription>A list of your API keys.</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -202,7 +203,7 @@ export default function ApiKeys() {
                     <TableCell>
                       <div
                         className={cn(
-                          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+                          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none',
                           key.isActive
                             ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
                             : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300'
@@ -247,5 +248,5 @@ export default function ApiKeys() {
         isLoading={isRevoking}
       />
     </div>
-  )
+  );
 }

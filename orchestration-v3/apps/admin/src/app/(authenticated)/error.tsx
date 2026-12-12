@@ -1,19 +1,22 @@
-'use client'
+'use client';
 
-import { useEffect } from 'react'
-import { GeneralError } from '@/features/errors/general-error'
-import { logger } from '@/lib/logger'
+import { useEffect } from 'react';
+import { logger } from '@/lib/logger';
+import { GeneralError } from '@/features/errors/general-error';
 
 export default function Error({
   error,
   reset,
 }: {
-  error: Error & { digest?: string }
-  reset: () => void
+  error: Error & { digest?: string };
+  reset: () => void;
 }) {
   useEffect(() => {
-    logger.error('Unhandled page error', { message: error.message, digest: error.digest })
-  }, [error])
+    logger.error('Unhandled page error', {
+      message: error.message,
+      digest: error.digest,
+    });
+  }, [error]);
 
-  return <GeneralError onReset={reset} />
+  return <GeneralError onReset={reset} />;
 }

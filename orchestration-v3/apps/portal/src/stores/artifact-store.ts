@@ -55,13 +55,23 @@ export const useArtifactStore = create<ArtifactStore>((set) => ({
     set((s) => {
       const a = s.artifacts[identifier];
       if (!a) return s;
-      return { artifacts: { ...s.artifacts, [identifier]: { ...a, content: a.content + delta } } };
+      return {
+        artifacts: {
+          ...s.artifacts,
+          [identifier]: { ...a, content: a.content + delta },
+        },
+      };
     }),
   endArtifact: (identifier, version) =>
     set((s) => {
       const a = s.artifacts[identifier];
       if (!a) return s;
-      return { artifacts: { ...s.artifacts, [identifier]: { ...a, version, complete: true } } };
+      return {
+        artifacts: {
+          ...s.artifacts,
+          [identifier]: { ...a, version, complete: true },
+        },
+      };
     }),
 
   openPanel: (identifier) => set({ panelOpen: true, activeId: identifier }),

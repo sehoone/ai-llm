@@ -1,6 +1,6 @@
 // src/app/(authenticated)/groups/page.tsx
-import { Groups } from '@/features/groups'
+import { Groups } from '@/features/groups';
 
 export default function GroupsPage() {
-  return <Groups />
+  return <Groups />;
 }

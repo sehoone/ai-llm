@@ -15,7 +15,14 @@ export const ACCEPTED_TYPES = [
   'application/vnd.openxmlformats-officedocument.presentationml.presentation', // pptx
 ];
 
-export const ACCEPT_ATTR = [...ACCEPTED_TYPES, '.md', '.csv', '.docx', '.xlsx', '.pptx'].join(',');
+export const ACCEPT_ATTR = [
+  ...ACCEPTED_TYPES,
+  '.md',
+  '.csv',
+  '.docx',
+  '.xlsx',
+  '.pptx',
+].join(',');
 
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 

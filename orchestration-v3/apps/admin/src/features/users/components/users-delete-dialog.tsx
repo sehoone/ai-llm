@@ -1,34 +1,34 @@
-'use client'
+'use client';
 
-import { useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { type User } from '../data/schema'
-import { useUsers } from './users-provider'
+import { useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { type User } from '../data/schema';
+import { useUsers } from './users-provider';
 
 type UserDeleteDialogProps = {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  currentRow: User
-}
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  currentRow: User;
+};
 
 export function UsersDeleteDialog({
   open,
   onOpenChange,
   currentRow,
 }: UserDeleteDialogProps) {
-  const [value, setValue] = useState('')
-  const { deleteUser } = useUsers()
+  const [value, setValue] = useState('');
+  const { deleteUser } = useUsers();
 
   const handleDelete = async () => {
-    if (value.trim() !== currentRow.username) return
+    if (value.trim() !== currentRow.username) return;
 
-    await deleteUser(currentRow)
-    onOpenChange(false)
-  }
+    await deleteUser(currentRow);
+    onOpenChange(false);
+  };
 
   return (
     <ConfirmDialog
@@ -78,5 +78,5 @@ export function UsersDeleteDialog({
       confirmText='Delete'
       destructive
     />
-  )
+  );
 }

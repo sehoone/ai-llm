@@ -10,8 +10,8 @@ import {
   Key,
   Puzzle,
   Bot,
-} from 'lucide-react'
-import { type SidebarData } from '../types'
+} from 'lucide-react';
+import { type SidebarData } from '../types';
 
 export const sidebarData: SidebarData = {
   user: {
@@ -43,7 +43,7 @@ export const sidebarData: SidebarData = {
               url: '/chat-history',
               icon: ListTodo, // Using ListTodo as a placeholder icon
             },
-          ]
+          ],
         },
         {
           title: 'DataSource',
@@ -52,8 +52,8 @@ export const sidebarData: SidebarData = {
               title: 'RAG Documents',
               url: '/rag-documents',
               icon: FileText,
-            }
-          ]
+            },
+          ],
         },
         {
           title: 'Workflows',
@@ -79,7 +79,7 @@ export const sidebarData: SidebarData = {
           title: 'User Groups',
           url: '/groups',
           icon: UsersRound,
-        }
+        },
       ],
     },
     {
@@ -98,4 +98,4 @@ export const sidebarData: SidebarData = {
       ],
     },
   ],
-}
+};

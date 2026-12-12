@@ -1,13 +1,13 @@
-'use client'
+'use client';
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { useQueryClient } from '@tanstack/react-query'
-import { meetingApi } from '@/api/meetings'
-import { useRecorderStore } from '@/stores/recorder-store'
-import { logger } from '@/lib/logger'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { meetingApi } from '@/api/meetings';
+import { useRecorderStore } from '@/stores/recorder-store';
+import { logger } from '@/lib/logger';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -15,16 +15,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { formatTimestamp } from './lib'
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { formatTimestamp } from './lib';
 
 const LANGUAGES = [
   { value: 'ko-KR', label: '한국어' },
   { value: 'en-US', label: 'English' },
   { value: 'ja-JP', label: '日本語' },
   { value: 'zh-CN', label: '中文' },
-]
+];
 
 /**
  * Global finalize dialog for a finished recording. Mounted once in the
@@ -32,44 +32,54 @@ const LANGUAGES = [
  * recovered recording (after reload/crash) can be saved too.
  */
 export function SaveRecordingDialog() {
-  const router = useRouter()
-  const queryClient = useQueryClient()
-  const { status, blob, blobUrl, saveOpen, recovered, elapsedMs, setSaveOpen, discard } =
-    useRecorderStore()
-  const [title, setTitle] = useState('')
-  const [language, setLanguage] = useState('ko-KR')
-  const [submitting, setSubmitting] = useState(false)
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const {
+    status,
+    blob,
+    blobUrl,
+    saveOpen,
+    recovered,
+    elapsedMs,
+    setSaveOpen,
+    discard,
+  } = useRecorderStore();
+  const [title, setTitle] = useState('');
+  const [language, setLanguage] = useState('ko-KR');
+  const [submitting, setSubmitting] = useState(false);
 
-  const open = saveOpen && status === 'stopped' && !!blob
+  const open = saveOpen && status === 'stopped' && !!blob;
 
   const handleSave = async () => {
-    if (!blob) return
-    setSubmitting(true)
+    if (!blob) return;
+    setSubmitting(true);
     try {
       await meetingApi.create({
         file: blob,
         filename: `recording-${Date.now()}.webm`,
         title: title.trim(),
         language,
-      })
-      toast.success('회의록 생성을 시작했습니다. 처리에는 수 분이 걸릴 수 있습니다.')
-      queryClient.invalidateQueries({ queryKey: ['meetings'] })
-      setTitle('')
-      discard() // clears blob + IndexedDB + closes (saveOpen=false)
-      router.push('/meeting-minutes')
+      });
+      toast.success(
+        '회의록 생성을 시작했습니다. 처리에는 수 분이 걸릴 수 있습니다.'
+      );
+      queryClient.invalidateQueries({ queryKey: ['meetings'] });
+      setTitle('');
+      discard(); // clears blob + IndexedDB + closes (saveOpen=false)
+      router.push('/meeting-minutes');
     } catch (err) {
-      logger.error(err)
-      toast.error('업로드에 실패했습니다.')
+      logger.error(err);
+      toast.error('업로드에 실패했습니다.');
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
-  }
+  };
 
   const handleDiscard = () => {
-    if (!confirm('이 녹음을 삭제하시겠습니까?')) return
-    setTitle('')
-    discard()
-  }
+    if (!confirm('이 녹음을 삭제하시겠습니까?')) return;
+    setTitle('');
+    discard();
+  };
 
   return (
     <Dialog open={open} onOpenChange={(o) => setSaveOpen(o)}>
@@ -86,7 +96,9 @@ export function SaveRecordingDialog() {
         <div className='space-y-4'>
           {blobUrl && (
             <div className='flex items-center gap-2 rounded-md border bg-muted/20 p-2'>
-              <span className='shrink-0 text-xs text-muted-foreground'>🎧 {formatTimestamp(elapsedMs)}</span>
+              <span className='shrink-0 text-xs text-muted-foreground'>
+                🎧 {formatTimestamp(elapsedMs)}
+              </span>
               <audio controls src={blobUrl} className='min-w-0 flex-1'>
                 <track kind='captions' />
               </audio>
@@ -95,7 +107,12 @@ export function SaveRecordingDialog() {
 
           <div className='grid grid-cols-2 gap-3'>
             <div className='space-y-1.5'>
-              <label htmlFor='save-title' className='text-sm font-medium leading-none'>제목</label>
+              <label
+                htmlFor='save-title'
+                className='text-sm leading-none font-medium'
+              >
+                제목
+              </label>
               <Input
                 id='save-title'
                 placeholder='예: 주간 기획회의'
@@ -104,10 +121,15 @@ export function SaveRecordingDialog() {
               />
             </div>
             <div className='space-y-1.5'>
-              <label htmlFor='save-lang' className='text-sm font-medium leading-none'>언어</label>
+              <label
+                htmlFor='save-lang'
+                className='text-sm leading-none font-medium'
+              >
+                언어
+              </label>
               <select
                 id='save-lang'
-                className='flex h-9 w-full items-center rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring'
+                className='flex h-9 w-full items-center rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:ring-1 focus:ring-ring focus:outline-none'
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
               >
@@ -126,7 +148,11 @@ export function SaveRecordingDialog() {
             삭제
           </Button>
           <div className='flex gap-2'>
-            <Button variant='outline' onClick={() => setSaveOpen(false)} disabled={submitting}>
+            <Button
+              variant='outline'
+              onClick={() => setSaveOpen(false)}
+              disabled={submitting}
+            >
               나중에
             </Button>
             <Button onClick={handleSave} disabled={submitting}>
@@ -136,5 +162,5 @@ export function SaveRecordingDialog() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

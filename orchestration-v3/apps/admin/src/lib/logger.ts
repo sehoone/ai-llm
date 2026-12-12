@@ -1,3 +1,4 @@
+/* eslint-disable no-console -- 이 모듈은 pino 브라우저 출력 싱크로, console 사용이 의도된 유일한 지점 */
 import pino from 'pino';
 import { serializeError } from '@/lib/serialize-error';
 
@@ -24,7 +25,8 @@ const LEVEL_TO_CONSOLE: Record<number, 'debug' | 'info' | 'warn' | 'error'> = {
 function writeToConsole(o: object) {
   const { level, time, msg, ...rest } = o as Record<string, unknown>;
   const method = LEVEL_TO_CONSOLE[level as number] ?? 'log';
-  const ts = typeof time === 'number' ? new Date(time).toLocaleTimeString() : time;
+  const ts =
+    typeof time === 'number' ? new Date(time).toLocaleTimeString() : time;
   const prefix = `[${ts}]${msg ? ` ${msg}` : ''}`;
   if (Object.keys(rest).length > 0) {
     console[method](prefix, rest);
@@ -40,14 +42,15 @@ const pinoLogger = pino({
     write: writeToConsole,
   },
   // 서버 사이드에서 예쁘게 출력하려면 pino-pretty 등을 추가 설정할 수 있습니다.
-  transport: !isProduction && typeof window === 'undefined'
-    ? {
-        target: 'pino-pretty',
-        options: {
-          colorize: true,
-        },
-      }
-    : undefined,
+  transport:
+    !isProduction && typeof window === 'undefined'
+      ? {
+          target: 'pino-pretty',
+          options: {
+            colorize: true,
+          },
+        }
+      : undefined,
 });
 
 type Level = 'debug' | 'info' | 'warn' | 'error';

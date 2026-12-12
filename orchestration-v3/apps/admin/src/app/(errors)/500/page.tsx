@@ -1,5 +1,5 @@
-import { GeneralError } from '@/features/errors/general-error'
+import { GeneralError } from '@/features/errors/general-error';
 
 export default function GeneralErrorPage() {
-  return <GeneralError />
+  return <GeneralError />;
 }

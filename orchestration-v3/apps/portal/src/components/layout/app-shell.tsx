@@ -2,15 +2,15 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { AppHeader } from '@/components/layout/app-header';
-import { ChatSidebar } from '@/components/chat/chat-sidebar';
-import { SettingsDialog } from '@/components/settings/settings-dialog';
-import { RecordingBar } from '@/components/meeting/recording-bar';
-import { SaveRecordingDialog } from '@/components/meeting/save-recording-dialog';
-import { useChat } from '@/hooks/use-chat';
 import { useChatStore } from '@/stores/chat-store';
 import { useUiStore } from '@/stores/ui-store';
+import { useChat } from '@/hooks/use-chat';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { ChatSidebar } from '@/components/chat/chat-sidebar';
+import { AppHeader } from '@/components/layout/app-header';
+import { RecordingBar } from '@/components/meeting/recording-bar';
+import { SaveRecordingDialog } from '@/components/meeting/save-recording-dialog';
+import { SettingsDialog } from '@/components/settings/settings-dialog';
 
 // 인증 구역 공통 앱 셸(ADR-0020 포털). claude.ai식 고정 사이드바 — 모든 화면에서 유지되고
 // 본문(children)만 교체. 세션 목록 로드·사이드바 콜백은 여기서 전역 스토어(use-chat)로 연결한다.
@@ -38,7 +38,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.push('/chat');
   }
 
-  const sidebar = (opts?: { onNavigate?: () => void; onToggleCollapse?: () => void }) => (
+  const sidebar = (opts?: {
+    onNavigate?: () => void;
+    onToggleCollapse?: () => void;
+  }) => (
     <ChatSidebar
       onSelect={selectAndGo}
       onNewChat={newAndGo}
@@ -50,14 +53,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex h-svh">
+    <div className='flex h-svh'>
       {!collapsed && (
-        <aside className="hidden w-72 shrink-0 border-e border-sidebar-border md:block">
+        <aside className='hidden w-72 shrink-0 border-e border-sidebar-border md:block'>
           {sidebar({ onToggleCollapse: () => setCollapsed(true) })}
         </aside>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className='flex min-w-0 flex-1 flex-col'>
         {/* 전 화면 공통 헤더 — 제목·액션은 각 화면이 usePageHeader로 주입(header-store 슬롯). */}
         <AppHeader onOpenMenu={() => setMobileOpen(true)} />
         {children}
@@ -65,8 +68,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* 모바일 사이드바 Sheet — 트리거는 AppHeader 햄버거, 본체는 여기서 1개 유지(사이드바 콜백 소유). */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-72 p-0">
-          <SheetTitle className="sr-only">메뉴</SheetTitle>
+        <SheetContent side='left' className='w-72 p-0'>
+          <SheetTitle className='sr-only'>메뉴</SheetTitle>
           {sidebar({
             onNavigate: () => setMobileOpen(false),
             onToggleCollapse: () => setMobileOpen(false),

@@ -1,4 +1,4 @@
-'use client'
+'use client';
 
 import {
   Bar,
@@ -9,12 +9,12 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-} from 'recharts'
-import type { TrendPoint } from '@/api/dashboard'
+} from 'recharts';
+import type { TrendPoint } from '@/api/dashboard';
 
 type Props = {
-  data: TrendPoint[]
-}
+  data: TrendPoint[];
+};
 
 /** 일별 사용량 추이 — 대화·메시지 건수(최근 N일). */
 export function Overview({ data }: Props) {
@@ -23,7 +23,7 @@ export function Overview({ data }: Props) {
     name: p.date.slice(5),
     sessions: p.sessions,
     messages: p.messages,
-  }))
+  }));
 
   return (
     <ResponsiveContainer width='100%' height={350}>
@@ -65,5 +65,5 @@ export function Overview({ data }: Props) {
         />
       </BarChart>
     </ResponsiveContainer>
-  )
+  );
 }

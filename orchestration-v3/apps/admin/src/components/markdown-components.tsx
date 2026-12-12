@@ -1,25 +1,24 @@
-'use client'
+'use client';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable react-refresh/only-export-components */
-import { useState } from 'react'
-
-import { Check, Copy } from 'lucide-react'
+import { useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 
 const CodeBlock = ({
   language,
   children,
 }: {
-  language: string
-  children: string
+  language: string;
+  children: string;
 }) => {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState(false);
 
   const copy = async () => {
-    await navigator.clipboard.writeText(children)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
+    await navigator.clipboard.writeText(children);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
     <div className='my-4 overflow-hidden rounded-xl border border-zinc-700 bg-zinc-950'>
@@ -51,18 +50,16 @@ const CodeBlock = ({
         </code>
       </pre>
     </div>
-  )
-}
+  );
+};
 
 export const markdownComponents = {
   pre: ({ children }: any) => <>{children}</>,
   code: ({ node, className, children, ...props }: any) => {
-    const match = /language-(\w+)/.exec(className || '')
-    const codeString = String(children).replace(/\n$/, '')
+    const match = /language-(\w+)/.exec(className || '');
+    const codeString = String(children).replace(/\n$/, '');
     if (match || codeString.includes('\n')) {
-      return (
-        <CodeBlock language={match?.[1] ?? ''}>{codeString}</CodeBlock>
-      )
+      return <CodeBlock language={match?.[1] ?? ''}>{codeString}</CodeBlock>;
     }
     return (
       <code
@@ -71,12 +68,12 @@ export const markdownComponents = {
       >
         {children}
       </code>
-    )
+    );
   },
 
   h1: ({ node, children, ...props }: any) => (
     <h1
-      className='mb-4 mt-6 border-b border-border pb-2 text-2xl font-bold first:mt-0'
+      className='mt-6 mb-4 border-b border-border pb-2 text-2xl font-bold first:mt-0'
       {...props}
     >
       {children}
@@ -84,30 +81,30 @@ export const markdownComponents = {
   ),
   h2: ({ node, children, ...props }: any) => (
     <h2
-      className='mb-3 mt-5 border-b border-border pb-1.5 text-xl font-semibold first:mt-0'
+      className='mt-5 mb-3 border-b border-border pb-1.5 text-xl font-semibold first:mt-0'
       {...props}
     >
       {children}
     </h2>
   ),
   h3: ({ node, children, ...props }: any) => (
-    <h3 className='mb-2 mt-4 text-lg font-semibold first:mt-0' {...props}>
+    <h3 className='mt-4 mb-2 text-lg font-semibold first:mt-0' {...props}>
       {children}
     </h3>
   ),
   h4: ({ node, children, ...props }: any) => (
-    <h4 className='mb-2 mt-3 text-base font-semibold first:mt-0' {...props}>
+    <h4 className='mt-3 mb-2 text-base font-semibold first:mt-0' {...props}>
       {children}
     </h4>
   ),
   h5: ({ node, children, ...props }: any) => (
-    <h5 className='mb-1.5 mt-2 text-sm font-semibold first:mt-0' {...props}>
+    <h5 className='mt-2 mb-1.5 text-sm font-semibold first:mt-0' {...props}>
       {children}
     </h5>
   ),
   h6: ({ node, children, ...props }: any) => (
     <h6
-      className='mb-1 mt-2 text-sm font-medium text-muted-foreground first:mt-0'
+      className='mt-2 mb-1 text-sm font-medium text-muted-foreground first:mt-0'
       {...props}
     >
       {children}
@@ -138,7 +135,7 @@ export const markdownComponents = {
 
   blockquote: ({ node, children, ...props }: any) => (
     <blockquote
-      className='my-3 border-l-4 border-primary/40 pl-4 italic text-muted-foreground'
+      className='my-3 border-l-4 border-primary/40 pl-4 text-muted-foreground italic'
       {...props}
     >
       {children}
@@ -193,8 +190,11 @@ export const markdownComponents = {
     </td>
   ),
   tr: ({ node, children, ...props }: any) => (
-    <tr className='transition-colors last:[&>td]:border-0 hover:bg-muted/30' {...props}>
+    <tr
+      className='transition-colors hover:bg-muted/30 last:[&>td]:border-0'
+      {...props}
+    >
       {children}
     </tr>
   ),
-}
+};

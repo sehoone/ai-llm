@@ -1,8 +1,12 @@
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import { Button } from '@/components/ui/button'
+import { useState } from 'react';
+import { z } from 'zod';
+import { format } from 'date-fns';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { CalendarIcon, Loader2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
 import {
   Dialog,
   DialogContent,
@@ -10,7 +14,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@/components/ui/dialog';
 import {
   Form,
   FormControl,
@@ -18,27 +22,23 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@/components/ui/popover'
-import { Calendar } from '@/components/ui/calendar'
-import { CalendarIcon, Loader2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { format } from 'date-fns'
+} from '@/components/ui/popover';
 
 const formSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   expiresAt: z.date().optional(),
-})
+});
 
 interface ApiKeyCreateDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onSubmit: (values: z.infer<typeof formSchema>) => Promise<void>
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSubmit: (values: z.infer<typeof formSchema>) => Promise<void>;
 }
 
 export function ApiKeyCreateDialog({
@@ -46,25 +46,25 @@ export function ApiKeyCreateDialog({
   onOpenChange,
   onSubmit,
 }: ApiKeyCreateDialogProps) {
-  const [isCalendarOpen, setIsCalendarOpen] = useState(false)
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       name: '',
     },
-  })
+  });
 
   const handleSubmit = async (values: z.infer<typeof formSchema>) => {
-    await onSubmit(values)
+    await onSubmit(values);
     // reset is handled by onOpenChange below after close
-  }
+  };
 
   return (
     <Dialog
       open={open}
       onOpenChange={(isOpen) => {
-        if (!isOpen) form.reset()
-        onOpenChange(isOpen)
+        if (!isOpen) form.reset();
+        onOpenChange(isOpen);
       }}
     >
       <DialogContent className='sm:max-w-[425px]'>
@@ -75,7 +75,10 @@ export function ApiKeyCreateDialog({
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className='space-y-4'>
+          <form
+            onSubmit={form.handleSubmit(handleSubmit)}
+            className='space-y-4'
+          >
             <FormField
               control={form.control}
               name='name'
@@ -95,7 +98,10 @@ export function ApiKeyCreateDialog({
               render={({ field }) => (
                 <FormItem className='flex flex-col'>
                   <FormLabel>Expiration Date (Optional)</FormLabel>
-                  <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+                  <Popover
+                    open={isCalendarOpen}
+                    onOpenChange={setIsCalendarOpen}
+                  >
                     <PopoverTrigger asChild>
                       <FormControl>
                         <Button
@@ -119,8 +125,8 @@ export function ApiKeyCreateDialog({
                         mode='single'
                         selected={field.value}
                         onSelect={(date) => {
-                          field.onChange(date)
-                          setIsCalendarOpen(false)
+                          field.onChange(date);
+                          setIsCalendarOpen(false);
                         }}
                         disabled={(date) => date < new Date()}
                         initialFocus
@@ -143,5 +149,5 @@ export function ApiKeyCreateDialog({
         </Form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

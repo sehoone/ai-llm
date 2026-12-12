@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from 'zod';
 
 export const apiKeySchema = z.object({
   id: z.number(),
@@ -7,6 +7,6 @@ export const apiKeySchema = z.object({
   isActive: z.boolean(),
   expiresAt: z.string().nullable().optional(),
   createdAt: z.string(),
-})
+});
 
-export type ApiKey = z.infer<typeof apiKeySchema>
+export type ApiKey = z.infer<typeof apiKeySchema>;

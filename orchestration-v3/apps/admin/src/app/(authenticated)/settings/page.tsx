@@ -1,5 +1,5 @@
-import { SettingsProfile } from '@/features/settings/profile'
+import { SettingsProfile } from '@/features/settings/profile';
 
 export default function SettingsProfilePage() {
-  return <SettingsProfile />
+  return <SettingsProfile />;
 }

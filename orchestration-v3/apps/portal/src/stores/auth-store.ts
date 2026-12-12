@@ -40,7 +40,8 @@ function decodeClaims(token: string): AuthUser | null {
 }
 
 export const useAuthStore = create<AuthState>()((set) => {
-  const initToken = typeof window !== 'undefined' ? getCookie(ACCESS_TOKEN) || '' : '';
+  const initToken =
+    typeof window !== 'undefined' ? getCookie(ACCESS_TOKEN) || '' : '';
 
   return {
     auth: {
@@ -48,16 +49,24 @@ export const useAuthStore = create<AuthState>()((set) => {
       accessToken: initToken,
       setSession: (accessToken) =>
         set((state) => {
-          if (typeof window !== 'undefined') setCookie(ACCESS_TOKEN, accessToken);
+          if (typeof window !== 'undefined')
+            setCookie(ACCESS_TOKEN, accessToken);
           return {
             ...state,
-            auth: { ...state.auth, accessToken, user: decodeClaims(accessToken) },
+            auth: {
+              ...state.auth,
+              accessToken,
+              user: decodeClaims(accessToken),
+            },
           };
         }),
       reset: () =>
         set((state) => {
           if (typeof window !== 'undefined') removeCookie(ACCESS_TOKEN);
-          return { ...state, auth: { ...state.auth, user: null, accessToken: '' } };
+          return {
+            ...state,
+            auth: { ...state.auth, user: null, accessToken: '' },
+          };
         }),
     },
   };

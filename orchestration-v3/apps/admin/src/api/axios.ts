@@ -1,7 +1,7 @@
-import axios from 'axios'
-import { toast } from 'sonner'
-import { useAuthStore } from '@/stores/auth-store'
-import { keysToCamel, keysToSnake } from '@/lib/case'
+import axios from 'axios';
+import { toast } from 'sonner';
+import { useAuthStore } from '@/stores/auth-store';
+import { keysToCamel, keysToSnake } from '@/lib/case';
 
 // 단일 백엔드(ADR-0003) — 모든 호출은 /api 로. next.config rewrite가 API_URL로 프록시.
 const api = axios.create({
@@ -9,34 +9,35 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-})
+});
 
-let redirecting = false
+let redirecting = false;
 
 /** 토큰 만료/무효 → 로그인 페이지로 이동. refresh 자작 없음 — 재로그인. */
 function reauthenticate() {
-  if (redirecting || typeof window === 'undefined') return
-  redirecting = true
-  useAuthStore.getState().auth.reset()
-  toast.error('인증이 만료되었습니다. 다시 로그인하세요.')
+  if (redirecting || typeof window === 'undefined') return;
+  redirecting = true;
+  useAuthStore.getState().auth.reset();
+  toast.error('인증이 만료되었습니다. 다시 로그인하세요.');
   // web은 /admin 하위(ADR-0020 basePath). 원시 window.location은 basePath 비적용이라 수동 prefix.
   // redirect 값은 basePath를 제거한 경로 — 로그인 페이지의 router.replace가 basePath를 다시 붙인다(중복 방지).
-  const path = window.location.pathname.replace(/^\/admin/, '') + window.location.search
-  const redirect = encodeURIComponent(path || '/')
-  window.location.href = `/admin/login?redirect=${redirect}`
+  const path =
+    window.location.pathname.replace(/^\/admin/, '') + window.location.search;
+  const redirect = encodeURIComponent(path || '/');
+  window.location.href = `/admin/login?redirect=${redirect}`;
 }
 
 // 요청: access token을 Bearer로 첨부 + 바디 camelCase→snake_case (FormData는 제외)
 api.interceptors.request.use((config) => {
-  const token = useAuthStore.getState().auth.accessToken
+  const token = useAuthStore.getState().auth.accessToken;
   if (token) {
-    config.headers.Authorization = `Bearer ${token}`
+    config.headers.Authorization = `Bearer ${token}`;
   }
   if (config.data && !(config.data instanceof FormData)) {
-    config.data = keysToSnake(config.data)
+    config.data = keysToSnake(config.data);
   }
-  return config
-})
+  return config;
+});
 
 // 응답: 백엔드 ApiResponse<T> 래퍼 { success, data } 자동 unwrap, 401 → 재로그인
 api.interceptors.response.use(
@@ -46,17 +47,17 @@ api.interceptors.response.use(
       typeof response.data.success === 'boolean' &&
       'data' in response.data
     ) {
-      response.data = response.data.data
+      response.data = response.data.data;
     }
-    response.data = keysToCamel(response.data)
-    return response
+    response.data = keysToCamel(response.data);
+    return response;
   },
   (error) => {
     if (error.response?.status === 401) {
-      reauthenticate()
+      reauthenticate();
     }
-    return Promise.reject(error)
+    return Promise.reject(error);
   }
-)
+);
 
-export default api
+export default api;

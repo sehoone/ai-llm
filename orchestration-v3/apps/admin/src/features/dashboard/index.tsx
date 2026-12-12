@@ -1,36 +1,40 @@
-import { useEffect, useState } from 'react'
-import { dashboardApi, type DashboardSummary, type KpiCard } from '@/api/dashboard'
+import { useEffect, useState } from 'react';
+import {
+  dashboardApi,
+  type DashboardSummary,
+  type KpiCard,
+} from '@/api/dashboard';
+import { logger } from '@/lib/logger';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
-import { ConfigDrawer } from '@/components/config-drawer'
-import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { ThemeSwitch } from '@/components/theme-switch'
-import { logger } from '@/lib/logger'
-import { DistributionCard } from './components/distribution'
-import { Overview } from './components/overview'
-import { RecentActivity } from './components/recent-activity'
+} from '@/components/ui/card';
+import { ConfigDrawer } from '@/components/config-drawer';
+import { Header } from '@/components/layout/header';
+import { Main } from '@/components/layout/main';
+import { ProfileDropdown } from '@/components/profile-dropdown';
+import { ThemeSwitch } from '@/components/theme-switch';
+import { DistributionCard } from './components/distribution';
+import { Overview } from './components/overview';
+import { RecentActivity } from './components/recent-activity';
 
 function formatDelta(delta: number | null | undefined): string | null {
-  if (delta === null || delta === undefined) return null
-  const sign = delta > 0 ? '+' : ''
-  return `${sign}${delta.toLocaleString()} (전 기간 대비)`
+  if (delta === null || delta === undefined) return null;
+  const sign = delta > 0 ? '+' : '';
+  return `${sign}${delta.toLocaleString()} (전 기간 대비)`;
 }
 
 function KpiCardView({ kpi }: { kpi: KpiCard }) {
-  const delta = formatDelta(kpi.delta)
+  const delta = formatDelta(kpi.delta);
   const deltaClass =
     kpi.delta && kpi.delta > 0
       ? 'text-emerald-600'
       : kpi.delta && kpi.delta < 0
         ? 'text-rose-600'
-        : 'text-muted-foreground'
+        : 'text-muted-foreground';
   return (
     <Card>
       <CardHeader className='pb-2'>
@@ -50,28 +54,30 @@ function KpiCardView({ kpi }: { kpi: KpiCard }) {
         ) : null}
       </CardContent>
     </Card>
-  )
+  );
 }
 
 export function Dashboard() {
-  const [summary, setSummary] = useState<DashboardSummary | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let active = true
+    let active = true;
     dashboardApi
       .summary(30)
       .then((data) => {
-        if (active) setSummary(data)
+        if (active) setSummary(data);
       })
-      .catch((e) => logger.error('Failed to load dashboard summary', e as Error))
+      .catch((e) =>
+        logger.error('Failed to load dashboard summary', e as Error)
+      )
       .finally(() => {
-        if (active) setLoading(false)
-      })
+        if (active) setLoading(false);
+      });
     return () => {
-      active = false
-    }
-  }, [])
+      active = false;
+    };
+  }, []);
 
   return (
     <>
@@ -214,7 +220,7 @@ export function Dashboard() {
         )}
       </Main>
     </>
-  )
+  );
 }
 
 function ContentStat({ label, value }: { label: string; value: number }) {
@@ -225,5 +231,5 @@ function ContentStat({ label, value }: { label: string; value: number }) {
       </div>
       <p className='text-xs text-muted-foreground'>{label}</p>
     </div>
-  )
+  );
 }

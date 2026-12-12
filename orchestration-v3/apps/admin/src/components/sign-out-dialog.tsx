@@ -1,30 +1,30 @@
-'use client'
+'use client';
 
-import { useRouter } from 'next/navigation'
-import { buildLogoutUrl } from '@/lib/oidc'
-import { useAuthStore } from '@/stores/auth-store'
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { useRouter } from 'next/navigation';
+import { useAuthStore } from '@/stores/auth-store';
+import { buildLogoutUrl } from '@/lib/oidc';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 
 interface SignOutDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
-  const router = useRouter()
-  const { auth } = useAuthStore()
+  const router = useRouter();
+  const { auth } = useAuthStore();
 
   const handleSignOut = async () => {
-    const idToken = auth.idToken
-    auth.reset()
+    const idToken = auth.idToken;
+    auth.reset();
     // IdP 세션 종료 지원 시 그쪽으로, 아니면 로컬 로그아웃 후 /login
-    const logoutUrl = await buildLogoutUrl(idToken)
+    const logoutUrl = await buildLogoutUrl(idToken);
     if (logoutUrl) {
-      window.location.href = logoutUrl
+      window.location.href = logoutUrl;
     } else {
-      router.replace('/login')
+      router.replace('/login');
     }
-  }
+  };
 
   return (
     <ConfirmDialog
@@ -37,5 +37,5 @@ export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
       handleConfirm={handleSignOut}
       className='sm:max-w-sm'
     />
-  )
+  );
 }

@@ -1,29 +1,29 @@
-'use client'
+'use client';
 
-import { createContext, useContext, useEffect, useState, useMemo } from 'react'
-import { setCookie, removeCookie } from '@/lib/cookies'
+import { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import { setCookie, removeCookie } from '@/lib/cookies';
 
-type Theme = 'dark' | 'light' | 'system'
-type ResolvedTheme = Exclude<Theme, 'system'>
+type Theme = 'dark' | 'light' | 'system';
+type ResolvedTheme = Exclude<Theme, 'system'>;
 
-const DEFAULT_THEME = 'system'
-const THEME_COOKIE_NAME = 'vite-ui-theme'
-const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
+const DEFAULT_THEME = 'system';
+const THEME_COOKIE_NAME = 'vite-ui-theme';
+const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year
 
 type ThemeProviderProps = {
-  children: React.ReactNode
-  defaultTheme?: Theme
-  storageKey?: string
-  initialTheme?: string
-}
+  children: React.ReactNode;
+  defaultTheme?: Theme;
+  storageKey?: string;
+  initialTheme?: string;
+};
 
 type ThemeProviderState = {
-  defaultTheme: Theme
-  resolvedTheme: ResolvedTheme
-  theme: Theme
-  setTheme: (theme: Theme) => void
-  resetTheme: () => void
-}
+  defaultTheme: Theme;
+  resolvedTheme: ResolvedTheme;
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+  resetTheme: () => void;
+};
 
 const initialState: ThemeProviderState = {
   defaultTheme: DEFAULT_THEME,
@@ -31,9 +31,9 @@ const initialState: ThemeProviderState = {
   theme: DEFAULT_THEME,
   setTheme: () => null,
   resetTheme: () => null,
-}
+};
 
-const ThemeContext = createContext<ThemeProviderState>(initialState)
+const ThemeContext = createContext<ThemeProviderState>(initialState);
 
 export function ThemeProvider({
   children,
@@ -44,50 +44,50 @@ export function ThemeProvider({
 }: ThemeProviderProps) {
   const [theme, _setTheme] = useState<Theme>(
     () => (initialTheme as Theme) || defaultTheme
-  )
+  );
 
   const resolvedTheme = useMemo((): ResolvedTheme => {
     if (theme === 'system') {
-      if (typeof window === 'undefined') return 'light'
+      if (typeof window === 'undefined') return 'light';
       return window.matchMedia('(prefers-color-scheme: dark)').matches
         ? 'dark'
-        : 'light'
+        : 'light';
     }
-    return theme as ResolvedTheme
-  }, [theme])
+    return theme as ResolvedTheme;
+  }, [theme]);
 
   useEffect(() => {
-    const root = window.document.documentElement
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    const root = window.document.documentElement;
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
     const applyTheme = (currentResolvedTheme: ResolvedTheme) => {
-      root.classList.remove('light', 'dark') // Remove existing theme classes
-      root.classList.add(currentResolvedTheme) // Add the new theme class
-    }
+      root.classList.remove('light', 'dark'); // Remove existing theme classes
+      root.classList.add(currentResolvedTheme); // Add the new theme class
+    };
 
     const handleChange = () => {
       if (theme === 'system') {
-        const systemTheme = mediaQuery.matches ? 'dark' : 'light'
-        applyTheme(systemTheme)
+        const systemTheme = mediaQuery.matches ? 'dark' : 'light';
+        applyTheme(systemTheme);
       }
-    }
+    };
 
-    applyTheme(resolvedTheme)
+    applyTheme(resolvedTheme);
 
-    mediaQuery.addEventListener('change', handleChange)
+    mediaQuery.addEventListener('change', handleChange);
 
-    return () => mediaQuery.removeEventListener('change', handleChange)
-  }, [theme, resolvedTheme])
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, [theme, resolvedTheme]);
 
   const setTheme = (theme: Theme) => {
-    setCookie(storageKey, theme, THEME_COOKIE_MAX_AGE)
-    _setTheme(theme)
-  }
+    setCookie(storageKey, theme, THEME_COOKIE_MAX_AGE);
+    _setTheme(theme);
+  };
 
   const resetTheme = () => {
-    removeCookie(storageKey)
-    _setTheme(DEFAULT_THEME)
-  }
+    removeCookie(storageKey);
+    _setTheme(DEFAULT_THEME);
+  };
 
   const contextValue = {
     defaultTheme,
@@ -95,20 +95,20 @@ export function ThemeProvider({
     resetTheme,
     theme,
     setTheme,
-  }
+  };
 
   return (
     <ThemeContext value={contextValue} {...props}>
       {children}
     </ThemeContext>
-  )
+  );
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const useTheme = () => {
-  const context = useContext(ThemeContext)
+  const context = useContext(ThemeContext);
 
-  if (!context) throw new Error('useTheme must be used within a ThemeProvider')
+  if (!context) throw new Error('useTheme must be used within a ThemeProvider');
 
-  return context
-}
+  return context;
+};

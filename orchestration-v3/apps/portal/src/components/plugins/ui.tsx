@@ -14,8 +14,8 @@ import {
   Puzzle,
   Sparkles,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import type { Plugin } from '@/api/plugins';
+import { Button } from '@/components/ui/button';
 
 // 플러그인 화면 공용 상수·프레젠테이션 조각 (ADR-0030). 페이지와 추가 폼·상세 시트가 공유한다.
 
@@ -36,11 +36,19 @@ export const SKILL_ICONS: Record<string, LucideIcon> = {
   business: Briefcase,
 };
 export const ICON_NAMES = Object.keys(SKILL_ICONS);
-export const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6'];
+export const COLORS = [
+  '#6366f1',
+  '#0ea5e9',
+  '#10b981',
+  '#f59e0b',
+  '#ef4444',
+  '#ec4899',
+  '#8b5cf6',
+];
 
 export function skillIconEl(name: string, color?: string) {
   const Icon = SKILL_ICONS[name] ?? Sparkles;
-  return <Icon className="size-5" style={color ? { color } : undefined} />;
+  return <Icon className='size-5' style={color ? { color } : undefined} />;
 }
 
 export function Section({
@@ -53,9 +61,9 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mb-8">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">{title}</h2>
+    <section className='mb-8'>
+      <div className='mb-3 flex items-center justify-between'>
+        <h2 className='text-sm font-semibold'>{title}</h2>
         {action}
       </div>
       {children}
@@ -64,12 +72,12 @@ export function Section({
 }
 
 export function Grid({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-2 sm:grid-cols-2">{children}</div>;
+  return <div className='grid gap-2 sm:grid-cols-2'>{children}</div>;
 }
 
 export function EmptyHint({ children }: { children: React.ReactNode }) {
   return (
-    <p className="rounded-lg border border-dashed border-border py-8 text-center text-sm text-muted-foreground">
+    <p className='rounded-lg border border-dashed border-border py-8 text-center text-sm text-muted-foreground'>
       {children}
     </p>
   );
@@ -102,19 +110,23 @@ export function Row({
       }`}
     >
       <span
-        className="flex size-9 shrink-0 items-center justify-center rounded-lg"
+        className='flex size-9 shrink-0 items-center justify-center rounded-lg'
         style={{ backgroundColor: `${color}1a`, color }}
       >
         {icon}
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1">
-          <span className="truncate text-sm font-medium">{name}</span>
+      <div className='min-w-0 flex-1'>
+        <div className='flex items-center gap-1'>
+          <span className='truncate text-sm font-medium'>{name}</span>
           {badge}
         </div>
-        {desc && <div className="truncate text-xs text-muted-foreground">{desc}</div>}
+        {desc && (
+          <div className='truncate text-xs text-muted-foreground'>{desc}</div>
+        )}
       </div>
-      {trailing && <div className="flex shrink-0 items-center gap-0.5">{trailing}</div>}
+      {trailing && (
+        <div className='flex shrink-0 items-center gap-0.5'>{trailing}</div>
+      )}
     </div>
   );
 }
@@ -130,13 +142,17 @@ export function PluginRow({
 }) {
   return (
     <Row
-      icon={<Puzzle className="size-5" />}
+      icon={<Puzzle className='size-5' />}
       color={p.color}
       name={p.name}
       desc={p.description || catName}
       onClick={onClick}
-      badge={p.installed ? <Check className="size-3.5 text-emerald-600" aria-label="연결됨" /> : undefined}
-      trailing={<ChevronRight className="size-4 text-muted-foreground" />}
+      badge={
+        p.installed ? (
+          <Check className='size-3.5 text-emerald-600' aria-label='연결됨' />
+        ) : undefined
+      }
+      trailing={<ChevronRight className='size-4 text-muted-foreground' />}
     />
   );
 }
@@ -164,10 +180,16 @@ export function Chip({
   );
 }
 
-export function FormCard({ title, children }: { title: string; children: React.ReactNode }) {
+export function FormCard({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="mb-6 space-y-3 rounded-xl border border-border bg-card p-4">
-      <div className="text-sm font-medium">{title}</div>
+    <div className='mb-6 space-y-3 rounded-xl border border-border bg-card p-4'>
+      <div className='text-sm font-medium'>{title}</div>
       {children}
     </div>
   );
@@ -185,8 +207,8 @@ export function FormActions({
   saveLabel: string;
 }) {
   return (
-    <div className="flex justify-end gap-2">
-      <Button variant="outline" onClick={onCancel} disabled={saving}>
+    <div className='flex justify-end gap-2'>
+      <Button variant='outline' onClick={onCancel} disabled={saving}>
         취소
       </Button>
       <Button onClick={onSave} disabled={saving}>

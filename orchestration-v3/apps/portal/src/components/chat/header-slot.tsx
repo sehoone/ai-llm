@@ -1,15 +1,16 @@
 'use client';
 
 import * as React from 'react';
-import { FolderKanban, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+  FolderKanban,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import { projectsApi } from '@/api/projects';
+import { useChatStore } from '@/stores/chat-store';
+import { useChat } from '@/hooks/use-chat';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,9 +21,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useChat } from '@/hooks/use-chat';
-import { useChatStore } from '@/stores/chat-store';
-import { projectsApi } from '@/api/projects';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
 
 // 공통 AppHeader 슬롯에 주입되는 chat 전용 조각(ADR-0020). 제목(동적 대화명·프로젝트 배지·인라인
 // 이름변경·삭제)과 우측 액션(새 대화)을 분리해 chat/page.tsx가 usePageHeader로 올린다. 펼치기/
@@ -45,7 +51,11 @@ export function ChatHeaderTitle() {
     projectsApi
       .list()
       .then((ps) =>
-        setProjectMeta(Object.fromEntries(ps.map((p) => [p.id, { name: p.name, color: p.color }])))
+        setProjectMeta(
+          Object.fromEntries(
+            ps.map((p) => [p.id, { name: p.name, color: p.color }])
+          )
+        )
       )
       .catch(() => {});
   }, []);
@@ -70,10 +80,10 @@ export function ChatHeaderTitle() {
   return (
     <>
       {project && (
-        <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
-          <FolderKanban className="size-4" style={{ color: project.color }} />
-          <span className="max-w-[160px] truncate">{project.name}</span>
-          <span className="text-border">·</span>
+        <span className='flex shrink-0 items-center gap-1 text-muted-foreground'>
+          <FolderKanban className='size-4' style={{ color: project.color }} />
+          <span className='max-w-[160px] truncate'>{project.name}</span>
+          <span className='text-border'>·</span>
         </span>
       )}
       {editing ? (
@@ -86,10 +96,10 @@ export function ChatHeaderTitle() {
             if (e.key === 'Enter') commitRename();
             else if (e.key === 'Escape') setEditing(false);
           }}
-          className="h-8 max-w-sm"
+          className='h-8 max-w-sm'
         />
       ) : (
-        <span className="truncate" title={title}>
+        <span className='truncate' title={title}>
           {title}
         </span>
       )}
@@ -98,19 +108,22 @@ export function ChatHeaderTitle() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              variant="ghost"
-              size="icon"
-              className="size-7 shrink-0 text-muted-foreground"
-              aria-label="대화 메뉴"
+              variant='ghost'
+              size='icon'
+              className='size-7 shrink-0 text-muted-foreground'
+              aria-label='대화 메뉴'
             >
-              <MoreHorizontal className="size-4" />
+              <MoreHorizontal className='size-4' />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
+          <DropdownMenuContent align='start'>
             <DropdownMenuItem onClick={startRename}>
               <Pencil /> 이름 변경
             </DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
+            <DropdownMenuItem
+              variant='destructive'
+              onClick={() => setDeleting(true)}
+            >
               <Trash2 /> 삭제
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -122,8 +135,8 @@ export function ChatHeaderTitle() {
           <AlertDialogHeader>
             <AlertDialogTitle>대화를 삭제할까요?</AlertDialogTitle>
             <AlertDialogDescription>
-              &ldquo;{active?.title || '새 대화'}&rdquo; 대화와 메시지가 영구 삭제됩니다. 되돌릴 수
-              없습니다.
+              &ldquo;{active?.title || '새 대화'}&rdquo; 대화와 메시지가 영구
+              삭제됩니다. 되돌릴 수 없습니다.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -148,14 +161,14 @@ export function ChatHeaderActions() {
   const { newChat } = useChat();
   return (
     <Button
-      variant="ghost"
-      size="sm"
+      variant='ghost'
+      size='sm'
       onClick={() => {
         useChatStore.getState().setActiveProjectId(null);
         newChat();
       }}
     >
-      <Plus className="size-4" /> 새 대화
+      <Plus className='size-4' /> 새 대화
     </Button>
   );
 }

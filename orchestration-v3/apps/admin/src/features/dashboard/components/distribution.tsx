@@ -4,9 +4,9 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
+} from '@/components/ui/card';
 
-type Row = { label: string; count: number }
+type Row = { label: string; count: number };
 
 /** 라벨별 건수를 비율 막대로 보여주는 소형 분포 카드. */
 export function DistributionCard({
@@ -14,11 +14,11 @@ export function DistributionCard({
   description,
   rows,
 }: {
-  title: string
-  description?: string
-  rows: Row[]
+  title: string;
+  description?: string;
+  rows: Row[];
 }) {
-  const total = rows.reduce((sum, r) => sum + r.count, 0)
+  const total = rows.reduce((sum, r) => sum + r.count, 0);
   return (
     <Card>
       <CardHeader className='pb-3'>
@@ -32,7 +32,7 @@ export function DistributionCard({
           <p className='text-sm text-muted-foreground'>데이터 없음</p>
         ) : (
           rows.map((r) => {
-            const pct = total > 0 ? Math.round((r.count / total) * 100) : 0
+            const pct = total > 0 ? Math.round((r.count / total) * 100) : 0;
             return (
               <div key={r.label} className='space-y-1'>
                 <div className='flex items-center justify-between text-xs'>
@@ -48,10 +48,10 @@ export function DistributionCard({
                   />
                 </div>
               </div>
-            )
+            );
           })
         )}
       </CardContent>
     </Card>
-  )
+  );
 }
