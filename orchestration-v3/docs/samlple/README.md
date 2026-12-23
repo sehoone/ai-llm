@@ -89,3 +89,16 @@ echo $LASTEXITCODE
 | `KeyError: 'AZURE_OPENAI_...'` | 환경변수 미설정. 2번 단계 다시 수행 |
 | `Activate.ps1 ... 실행할 수 없습니다` | PowerShell 실행정책 차단. `Set-ExecutionPolicy -Scope Process RemoteSigned` 후 재시도 |
 | `[확인 필요]` + JSON 덤프 | 모델이 도구를 호출하지 않았거나 실행 로그가 비어 있음. 덤프의 `output`을 확인 |
+
+## 6. 참고 문서
+
+### Azure OpenAI
+- [Use the Azure OpenAI Responses API (how-to)](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses) — Responses API 사용법 + **Code Interpreter 도구 섹션**(container 설정·요금·언어별 예제)
+- [Azure OpenAI Responses REST API reference](https://learn.microsoft.com/en-us/rest/api/microsoft-foundry/azureopenai/responses) — 요청/응답 스키마 레퍼런스
+
+### OpenAI (SDK·도구 레퍼런스)
+- [Code Interpreter tool guide](https://platform.openai.com/docs/guides/tools-code-interpreter) — code_interpreter 도구 개념·사용 패턴
+- [Responses API reference](https://platform.openai.com/docs/api-reference/responses) — `responses.create` 파라미터(`tools`·`tool_choice`·`include`) 레퍼런스
+- [openai-python SDK](https://github.com/openai/openai-python) — 이 스크립트가 쓰는 Python SDK
+
+> 참고: Code Interpreter는 토큰 요금과 별도로 **추가 과금**이 발생하며, container는 미사용 시 약 20분 후 만료된다.
