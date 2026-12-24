@@ -154,7 +154,9 @@ async def cleanup_session_threads(session_id: int, thread_rev: int) -> None:
         try:
             await fn(f"{session_id}:{rev}")
         except Exception:
-            logger.exception("checkpoint_thread_delete_failed", extra={"thread": f"{session_id}:{rev}"})
+            logger.exception(
+                "checkpoint_thread_delete_failed", extra={"thread": f"{session_id}:{rev}"}
+            )
 
 
 def _pg_conninfo() -> str:
@@ -222,6 +224,32 @@ def _chunk_text(chunk: Any) -> str:
     return ""
 
 
+def _chunk_code_calls(chunk: Any) -> list[dict[str, str]]:
+    """messages 조각에서 호스티드 code interpreter 실행 블록을 뽑는다 (ADR-0036 2단계).
+
+    azure Responses API는 code_interpreter 실행을 AIMessage content의
+    `{"type": "code_interpreter_call", "id", "code", "status", ...}` 블록으로 싣는다(실측 확인).
+    실행 **결과**는 이 블록이 아니라 후속 text 블록으로 흐르므로 여기선 **실행된 코드**만 노출한다.
+    """
+    try:
+        msg_chunk, _meta = chunk
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(msg_chunk, AIMessage) or not isinstance(msg_chunk.content, list):
+        return []
+    calls: list[dict[str, str]] = []
+    for p in msg_chunk.content:
+        if isinstance(p, dict) and p.get("type") == "code_interpreter_call":
+            calls.append(
+                {
+                    "id": str(p.get("id") or ""),
+                    "code": str(p.get("code") or ""),
+                    "status": str(p.get("status") or ""),
+                }
+            )
+    return calls
+
+
 def _auto_approve_for(role: UserRole) -> frozenset[str]:
     """역할 기반 CONFIRM 면제 목록. 현재는 없음(모두 승인 요구) — 정책 확장 지점."""
     return frozenset()
@@ -252,7 +280,10 @@ def _build_graph_content(text: str, files: list[FileAttachment] | None) -> Any:
     for f in files:
         if f.content_type in SUPPORTED_IMAGE_TYPES:
             parts.append(
-                {"type": "image_url", "image_url": {"url": f"data:{f.content_type};base64,{f.data}"}}
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:{f.content_type};base64,{f.data}"},
+                }
             )
         elif f.content_type in SUPPORTED_TEXT_TYPES:
             try:
@@ -260,7 +291,10 @@ def _build_graph_content(text: str, files: list[FileAttachment] | None) -> Any:
             except Exception:
                 decoded = ""
             parts.append(
-                {"type": "text", "text": f"\n\n--- {f.filename} ---\n{decoded}\n--- end of {f.filename} ---"}
+                {
+                    "type": "text",
+                    "text": f"\n\n--- {f.filename} ---\n{decoded}\n--- end of {f.filename} ---",
+                }
             )
         else:  # PDF·Office 등 문서 → engine 본문 추출
             try:
@@ -373,7 +407,9 @@ class ChatService:
             attachments=[AttachmentMeta.from_model(a) for a in (attachments or [])],
         )
 
-    def download_attachment(self, user: User, attachment_id: int) -> tuple[Iterator[bytes], str, str]:
+    def download_attachment(
+        self, user: User, attachment_id: int
+    ) -> tuple[Iterator[bytes], str, str]:
         """다운로드용 (바이트 스트림, filename, content_type). 소유자 또는 관리자만.
 
         MinIO 9000은 내부망이므로 백엔드가 객체를 스트리밍 프록시한다(ADR-0017 §4).
@@ -440,7 +476,9 @@ class ChatService:
         graph_content = await run_in_threadpool(_build_graph_content, text, files)
         # 장기 메모리 주입: 관련 메모리를 system prompt로 렌더해 맨 앞에 둔다.
         # LLM·임베더는 DB 리소스에서 해석(env 미참조). 비활성(기본)이면 DB 조회 생략.
-        mem_llm, mem_embedder = self._resolve_memory_configs() if memory.is_enabled() else (None, None)
+        mem_llm, mem_embedder = (
+            self._resolve_memory_configs() if memory.is_enabled() else (None, None)
+        )
         graph_messages: list = []
         # 프로젝트 지침 + 활성 스킬 본문을 system prompt로 합성해 맨 앞에 둔다.
         # 우선순위: project.instructions < 활성 스킬(요청 순).
@@ -449,7 +487,9 @@ class ChatService:
             graph_messages.append(SystemMessage(content=system_text))
         mem_str = await run_in_threadpool(memory.search, user.id, content, mem_llm, mem_embedder)
         if mem_str:
-            graph_messages.append(SystemMessage(content=load_system_prompt(long_term_memory=mem_str)))
+            graph_messages.append(
+                SystemMessage(content=load_system_prompt(long_term_memory=mem_str))
+            )
         graph_messages.append(HumanMessage(content=graph_content))
         graph_input: Any = {"messages": graph_messages}
         yield _sse("status", {"phase": "thinking"})  # 그래프 실행 직전 — 첫 토큰 대기
@@ -531,7 +571,9 @@ class ChatService:
             return
         for f in files:
             if f.content_type not in ALL_SUPPORTED_TYPES:
-                raise HTTPException(status_code=400, detail=f"Unsupported file type: {f.content_type}")
+                raise HTTPException(
+                    status_code=400, detail=f"Unsupported file type: {f.content_type}"
+                )
             try:
                 size = len(base64.b64decode(f.data))
             except Exception as e:  # noqa: BLE001
@@ -540,7 +582,8 @@ class ChatService:
                 ) from e
             if size > MAX_FILE_SIZE:
                 raise HTTPException(
-                    status_code=400, detail=f"File {f.filename} exceeds {MAX_FILE_SIZE // (1024 * 1024)}MB"
+                    status_code=400,
+                    detail=f"File {f.filename} exceeds {MAX_FILE_SIZE // (1024 * 1024)}MB",
                 )
 
     def _persist_attachments(
@@ -692,7 +735,9 @@ class ChatService:
                 if it.item_type == "connector" and it.ref_id:
                     c = conn_repo.get(it.ref_id)
                     if c is not None and c.mcp_url:
-                        servers.append(McpServer(url=c.mcp_url, token=c.credential_ref, name=c.name))
+                        servers.append(
+                            McpServer(url=c.mcp_url, token=c.credential_ref, name=c.name)
+                        )
                 elif it.item_type == "tool_policy":
                     cfg = it.config or {}
                     if cfg.get("tool") and str(cfg.get("tier", "")).upper() == "AUTO":
@@ -733,7 +778,9 @@ class ChatService:
         self, session_id: int, user: User, group_key: str, decisions: list[ApprovalDecision]
     ) -> AsyncIterator[str]:
         session = self.get_session_owned(session_id, user)
-        pending = {row.tool_call_id: row for row in self.repo.pending_by_group(session.id, group_key)}
+        pending = {
+            row.tool_call_id: row for row in self.repo.pending_by_group(session.id, group_key)
+        }
         if not pending:
             raise HTTPException(status_code=409, detail="No pending approvals for this group")
 
@@ -839,11 +886,14 @@ class ChatService:
         # 아티팩트 파서: assistant 토큰을 chat 본문과 아티팩트 이벤트로 가른다.
         parser = ArtifactStreamParser()
         art_repo = ArtifactRepository(self.session)
-        display_parts: list[str] = []          # 칩 포함 chat 본문(영속·제목용)
-        created_version_rows: list[int] = []   # 이번 assistant 턴에 생성된 아티팩트 버전 행
+        display_parts: list[str] = []  # 칩 포함 chat 본문(영속·제목용)
+        created_version_rows: list[int] = []  # 이번 assistant 턴에 생성된 아티팩트 버전 행
         current_artifact: dict[str, Any] | None = None
-        streamed_any = False                   # 현재 assistant 턴에 토큰이 흘렀는지(fake 폴백 판정)
-        full_answer = ""                       # 전체 답변(제목 입력)
+        streamed_any = False  # 현재 assistant 턴에 토큰이 흘렀는지(fake 폴백 판정)
+        full_answer = ""  # 전체 답변(제목 입력)
+        # 호스티드 code interpreter 실행 코드 중복 방지(ADR-0036 2단계). id→(code,status),
+        # 블록이 여러 청크에 재등장해도 변경 시에만 재방출. 라이브 SSE만(영속 안 함).
+        emitted_code_calls: dict[str, tuple[str, str]] = {}
 
         def _emit(events: Any) -> Iterator[str]:
             """파서 이벤트 → SSE. ARTIFACT_END에서 버전 영속."""
@@ -877,7 +927,9 @@ class ChatService:
                     yield _sse(
                         "artifact_delta",
                         {
-                            "identifier": current_artifact["identifier"] if current_artifact else None,
+                            "identifier": current_artifact["identifier"]
+                            if current_artifact
+                            else None,
                             "delta": ev.text,
                         },
                     )
@@ -908,6 +960,14 @@ class ChatService:
                 graph_input, config=config, stream_mode=["updates", "messages"]
             ):
                 if mode == "messages":
+                    # 호스티드 code interpreter 실행 코드 → SSE `code_execution`(ADR-0036 2단계).
+                    # 텍스트보다 먼저 방출 — UI가 "실행 중 코드"를 답변 앞에 보이게.
+                    for call in _chunk_code_calls(chunk):
+                        key = call["id"] or "ci"
+                        cur = (call["code"], call["status"])
+                        if call["code"] and emitted_code_calls.get(key) != cur:
+                            emitted_code_calls[key] = cur
+                            yield _sse("code_execution", call)
                     text = _chunk_text(chunk)
                     if text:
                         streamed_any = True
@@ -949,7 +1009,9 @@ class ChatService:
                             display = "".join(display_parts)
                             full_answer += display
                             tool_calls = getattr(msg, "tool_calls", None) or None
-                            saved = self.repo.add_message(session.id, "assistant", display, tool_calls)
+                            saved = self.repo.add_message(
+                                session.id, "assistant", display, tool_calls
+                            )
                             if created_version_rows:
                                 try:
                                     art_repo.set_versions_message_id(created_version_rows, saved.id)
@@ -963,7 +1025,10 @@ class ChatService:
                             streamed_any = False
                         else:  # ToolMessage 등
                             self.repo.add_message(session.id, "tool", msg.content or "", None)
-                            yield _sse("message", {"role": "tool", "content": msg.content, "tool_calls": None})
+                            yield _sse(
+                                "message",
+                                {"role": "tool", "content": msg.content, "tool_calls": None},
+                            )
 
             # 스트림 정상 종료 — 첫 대화면 제목 자동생성. 제목 LLM = 이번 턴 DB 설정.
             # 제목 생성은 블로킹 LLM 호출이라 스레드로 격리.
@@ -981,7 +1046,10 @@ class ChatService:
                 await run_in_threadpool(
                     memory.add,
                     user.id,
-                    [{"role": "user", "content": user_content}, {"role": "assistant", "content": full_answer}],
+                    [
+                        {"role": "user", "content": user_content},
+                        {"role": "assistant", "content": full_answer},
+                    ],
                     mem_llm,
                     mem_embedder,
                 )

@@ -109,6 +109,13 @@ export interface ClarifyAnswer {
   value?: string;
 }
 
+// 호스티드 code interpreter 실행 (ADR-0036 2단계) — azure 어시스턴트에서만. 라이브 SSE(영속 X).
+export interface CodeExecution {
+  id: string;
+  code: string;
+  status: string; // 'in_progress' | 'completed' 등
+}
+
 export interface StreamCallbacks {
   onDelta: (text: string) => void;
   onTitle?: (title: string) => void;
@@ -121,6 +128,8 @@ export interface StreamCallbacks {
   onArtifactStart?: (identifier: string, type: string, title: string) => void;
   onArtifactDelta?: (identifier: string, delta: string) => void;
   onArtifactEnd?: (identifier: string, version?: number) => void;
+  // 호스티드 code interpreter 실행 코드(ADR-0036 2단계)
+  onCodeExecution?: (exec: CodeExecution) => void;
 }
 
 /** 공통 SSE 구동 — 전송(fetch·Bearer·상태코드·중단)은 postStream, 여기선 이벤트 매핑만. */
@@ -185,6 +194,13 @@ async function runStream(
             String(d.identifier ?? ''),
             typeof d.version === 'number' ? d.version : undefined
           );
+          break;
+        case 'code_execution':
+          cb.onCodeExecution?.({
+            id: String(d.id ?? ''),
+            code: String(d.code ?? ''),
+            status: String(d.status ?? ''),
+          });
           break;
         default:
           break;
