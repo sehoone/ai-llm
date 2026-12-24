@@ -1,10 +1,10 @@
-import { WorkflowExecutions } from '@/features/workflows/executions'
+import { WorkflowExecutions } from '@/features/workflows/executions';
 
 interface Props {
-  params: Promise<{ id: string }>
+  params: Promise<{ id: string }>;
 }
 
 export default async function ExecutionsPage({ params }: Props) {
-  const { id } = await params
-  return <WorkflowExecutions workflowId={id} />
+  const { id } = await params;
+  return <WorkflowExecutions workflowId={id} />;
 }

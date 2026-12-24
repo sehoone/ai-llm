@@ -14,7 +14,7 @@ _REASONING_PREFIXES = ("gpt-5", "o1", "o3")
 
 @dataclass(frozen=True, slots=True)
 class LlmConfig:
-    """단일 LLM 호출 설정. provider별 `model_id`는 LiteLLM 관례를 따른다(ADR-0010 §1)."""
+    """단일 LLM 호출 설정. provider별 `model_id`는 LiteLLM 관례를 따른다."""
 
     provider: str = "openai"  # openai | azure | anthropic | google | ollama
     model: str = "gpt-4o-mini"

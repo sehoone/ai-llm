@@ -9,8 +9,8 @@ from pydantic import BaseModel, Field
 
 from src.domains.chat.model import ChatAttachment, ChatMessage, ChatSession
 
-# 지원 첨부 타입 — 이미지는 비전(ADR-0014), 단순 텍스트는 인라인 디코드,
-# 문서(PDF·Office)는 engine/extraction으로 본문 추출(ADR-0016).
+# 지원 첨부 타입 — 이미지는 비전, 단순 텍스트는 인라인 디코드,
+# 문서(PDF·Office)는 engine/extraction으로 본문 추출.
 SUPPORTED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
 SUPPORTED_TEXT_TYPES = {"text/plain", "text/markdown", "text/csv", "application/json"}
 SUPPORTED_DOC_TYPES = {
@@ -46,8 +46,11 @@ class AttachmentMeta(BaseModel):
 
 class SessionCreateRequest(BaseModel):
     title: str | None = None
-    # 선택: 소속 프로젝트 — 지정 시 project.instructions·지식이 대화에 자동 주입 (ADR-0021).
+    # 선택: 소속 프로젝트 — 지정 시 project.instructions·지식이 대화에 자동 주입.
     project_id: str | None = None
+    # 선택: 소속 어시스턴트 — 지정 시 프롬프트·모델·지식·도구가 강제된다(한정 이용).
+    # project_id와 상호 배타. 발행됨 ∧ grant 매칭이 아니면 404.
+    assistant_id: str | None = None
 
 
 class SessionRenameRequest(BaseModel):
@@ -58,10 +61,13 @@ class SessionResponse(BaseModel):
     id: int
     title: str
     project_id: str | None = None
+    assistant_id: str | None = None
 
     @classmethod
     def from_model(cls, s: ChatSession) -> "SessionResponse":
-        return cls(id=s.id, title=s.title, project_id=s.project_id)
+        return cls(
+            id=s.id, title=s.title, project_id=s.project_id, assistant_id=s.assistant_id
+        )
 
 
 class MessageResponse(BaseModel):
@@ -69,7 +75,7 @@ class MessageResponse(BaseModel):
     role: str
     content: str
     tool_calls: list[dict[str, Any]] | None = None
-    status: str = "complete"  # "complete" | "aborted" (중단된 부분 응답 — ADR-0025 §5)
+    status: str = "complete"  # "complete" | "aborted" (중단된 부분 응답)
     attachments: list[AttachmentMeta] | None = None
 
     @classmethod
@@ -88,18 +94,18 @@ class MessageResponse(BaseModel):
 
 class MessageRequest(BaseModel):
     content: str = Field(min_length=1)
-    # 선택: 이 요청에 사용할 chat 리소스(미지정 시 기본 모델) — ADR-0011 §4.
+    # 선택: 이 요청에 사용할 chat 리소스(미지정 시 기본 모델).
     llm_resource_id: int | None = None
-    # 선택: 지식베이스 그룹 — 지정 시 검색 컨텍스트를 사전 주입 (ADR-0012 §1).
+    # 선택: 지식베이스 그룹 — 지정 시 검색 컨텍스트를 사전 주입.
     rag_group: str | None = None
-    # 선택: 첨부 파일 (base64, 이미지는 비전) — ADR-0014.
+    # 선택: 첨부 파일 (base64, 이미지는 비전).
     files: list[FileAttachment] | None = None
-    # 선택: 활성 스킬(지침 프리셋) id — system prompt에 본문 합성 (ADR-0024).
+    # 선택: 활성 스킬(지침 프리셋) id — system prompt에 본문 합성.
     skill_ids: list[str] | None = None
 
 
 class RegenerateRequest(BaseModel):
-    """마지막 답변 재생성 (ADR-0020). 선택적으로 재생성 시 모델 변경."""
+    """마지막 답변 재생성. 선택적으로 재생성 시 모델 변경."""
 
     llm_resource_id: int | None = None
 
@@ -117,14 +123,14 @@ class ApprovalResumeRequest(BaseModel):
 
 
 class ClarifyAnswer(BaseModel):
-    """되묻기 응답 (ADR-0025 §4). 자유 입력(text) 또는 보기 선택(value) — 적어도 하나."""
+    """되묻기 응답. 자유 입력(text) 또는 보기 선택(value) — 적어도 하나."""
 
     text: str | None = None
     value: str | None = None
 
 
 class ClarifyResumeRequest(BaseModel):
-    """ask_user 되묻기에 대한 사용자 응답으로 그래프 재개 (ADR-0025 §4)."""
+    """ask_user 되묻기에 대한 사용자 응답으로 그래프 재개."""
 
     tool_call_id: str
     answer: ClarifyAnswer
@@ -133,7 +139,7 @@ class ClarifyResumeRequest(BaseModel):
 class ChatHistoryItem(BaseModel):
     """관리자 대화 이력 한 줄 — user 메시지(질문)와 뒤이은 assistant 메시지(답변)를 짝지은 뷰.
 
-    `id`는 user 메시지 id(첨부가 매달리는 행 — ADR-0014). 상세 조회·첨부 매핑의 키.
+    `id`는 user 메시지 id(첨부가 매달리는 행). 상세 조회·첨부 매핑의 키.
     """
 
     id: int

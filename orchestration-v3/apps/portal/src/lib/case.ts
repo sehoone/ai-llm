@@ -19,30 +19,32 @@ const OPAQUE_KEYS = new Set([
   'outputData',
   'tool_calls',
   'toolCalls',
-])
+]);
 
-const toCamel = (s: string): string => s.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase())
-const toSnake = (s: string): string => s.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase())
+const toCamel = (s: string): string =>
+  s.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+const toSnake = (s: string): string =>
+  s.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
 
 function convertKeys(value: unknown, keyFn: (k: string) => string): unknown {
-  if (Array.isArray(value)) return value.map((v) => convertKeys(v, keyFn))
+  if (Array.isArray(value)) return value.map((v) => convertKeys(v, keyFn));
   // 순수 plain object만 변환 — Blob/File/FormData/Date 등은 그대로 통과.
   if (
     value !== null &&
     typeof value === 'object' &&
     (value.constructor === Object || value.constructor === undefined)
   ) {
-    const out: Record<string, unknown> = {}
+    const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[keyFn(k)] = OPAQUE_KEYS.has(k) ? v : convertKeys(v, keyFn)
+      out[keyFn(k)] = OPAQUE_KEYS.has(k) ? v : convertKeys(v, keyFn);
     }
-    return out
+    return out;
   }
-  return value
+  return value;
 }
 
 /** 응답(snake) → 프론트(camel). 자유형 dict 값은 보존. */
-export const keysToCamel = <T>(v: unknown): T => convertKeys(v, toCamel) as T
+export const keysToCamel = <T>(v: unknown): T => convertKeys(v, toCamel) as T;
 
 /** 요청 바디(camel) → 백엔드(snake). FormData/Blob은 호출부에서 제외. */
-export const keysToSnake = (v: unknown): unknown => convertKeys(v, toSnake)
+export const keysToSnake = (v: unknown): unknown => convertKeys(v, toSnake);

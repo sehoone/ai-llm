@@ -122,7 +122,7 @@ nginx 단일 진입점(`:8060`)을 유지하고 location만 추가한다.
   스트리밍**(`lib/sse.ts`·`api/chat.ts`), 제목 자동갱신. **HITL 승인·첨부·아티팩트는 미지원**(승인 필요 시 안내 후 중단).
 
 **후속 작업 / 미결**
-- **"클로드급" 챗 고도화 로드맵** — 단계별 계획은 [`../portal-roadmap.md`](../portal-roadmap.md).
+- **"클로드급" 챗 고도화 로드맵** — 단계별 계획은 [`../portal-roadmap.md`](../archive/portal-roadmap.md).
   Phase 1(코어 챗: 디자인시스템·마크다운·스트리밍 제어·재생성·대화관리·테마) → Phase 2(첨부·아티팩트) →
   Phase 3(HITL·GPTs·RAG·메모리) → Phase 4(제품화 마감).
 - **가입 남용 방지(2차)** — 이메일 인증·초대코드·공유 저장소 기반 레이트리밋.

@@ -24,19 +24,29 @@ export function MessageActions({
   }
 
   return (
-    <div className="mt-1 flex items-center gap-1 text-muted-foreground opacity-0 transition group-hover/msg:opacity-100">
-      <Button variant="ghost" size="icon" className="size-7" onClick={copy} aria-label="복사">
-        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+    <div className='mt-1 flex items-center gap-1 text-muted-foreground opacity-0 transition group-hover/msg:opacity-100'>
+      <Button
+        variant='ghost'
+        size='icon'
+        className='size-7'
+        onClick={copy}
+        aria-label='복사'
+      >
+        {copied ? (
+          <Check className='size-3.5' />
+        ) : (
+          <Copy className='size-3.5' />
+        )}
       </Button>
       {onRegenerate && (
         <Button
-          variant="ghost"
-          size="icon"
-          className="size-7"
+          variant='ghost'
+          size='icon'
+          className='size-7'
           onClick={onRegenerate}
-          aria-label="다시 생성"
+          aria-label='다시 생성'
         >
-          <RefreshCw className="size-3.5" />
+          <RefreshCw className='size-3.5' />
         </Button>
       )}
     </div>

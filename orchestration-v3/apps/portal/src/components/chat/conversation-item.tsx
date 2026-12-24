@@ -2,15 +2,15 @@
 
 import * as React from 'react';
 import { FolderKanban, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import type { ChatSession } from '@/api/chat';
 import { cn } from '@/lib/utils';
-import { Input } from '@/components/ui/input';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { ChatSession } from '@/api/chat';
+import { Input } from '@/components/ui/input';
 
 export function ConversationItem({
   session,
@@ -52,7 +52,7 @@ export function ConversationItem({
           if (e.key === 'Enter') commit();
           else if (e.key === 'Escape') setEditing(false);
         }}
-        className="h-8"
+        className='h-8'
       />
     );
   }
@@ -66,31 +66,39 @@ export function ConversationItem({
     >
       <button
         onClick={onSelect}
-        className="min-w-0 flex-1 px-3 py-2 text-start"
+        className='min-w-0 flex-1 px-3 py-2 text-start'
         title={session.title || '새 대화'}
       >
-        <span className="block truncate text-sm">{session.title || '새 대화'}</span>
+        <span className='block truncate text-sm'>
+          {session.title || '새 대화'}
+        </span>
         {project && (
-          <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-            <FolderKanban className="size-3 shrink-0" style={{ color: project.color }} />
-            <span className="truncate">{project.name}</span>
+          <span className='mt-0.5 flex items-center gap-1 text-xs text-muted-foreground'>
+            <FolderKanban
+              className='size-3 shrink-0'
+              style={{ color: project.color }}
+            />
+            <span className='truncate'>{project.name}</span>
           </span>
         )}
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
-            className="me-1 rounded p-1 text-muted-foreground opacity-0 transition hover:bg-background/60 group-hover/item:opacity-100 data-[state=open]:opacity-100"
-            aria-label="대화 메뉴"
+            className='me-1 rounded p-1 text-muted-foreground opacity-0 transition group-hover/item:opacity-100 hover:bg-background/60 data-[state=open]:opacity-100'
+            aria-label='대화 메뉴'
           >
-            <MoreHorizontal className="size-4" />
+            <MoreHorizontal className='size-4' />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align='end'>
           <DropdownMenuItem onClick={() => setEditing(true)}>
             <Pencil /> 이름 변경
           </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onClick={() => onRequestDelete(session)}>
+          <DropdownMenuItem
+            variant='destructive'
+            onClick={() => onRequestDelete(session)}
+          >
             <Trash2 /> 삭제
           </DropdownMenuItem>
         </DropdownMenuContent>

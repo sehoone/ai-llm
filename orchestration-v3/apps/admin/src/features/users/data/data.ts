@@ -1,5 +1,5 @@
-import { Shield, Users } from 'lucide-react'
-import { type UserStatus } from './schema'
+import { Shield, Users } from 'lucide-react';
+import { type UserStatus } from './schema';
 
 export const callTypes = new Map<UserStatus, string>([
   ['active', 'bg-teal-100/30 text-teal-900 dark:text-teal-200 border-teal-200'],
@@ -9,17 +9,13 @@ export const callTypes = new Map<UserStatus, string>([
     'suspended',
     'bg-destructive/10 dark:bg-destructive/50 text-destructive dark:text-primary border-destructive/10',
   ],
-])
+]);
 
+// 역할 3단계 (ADR-0035): SYSADMIN(시스템 관리자) · MANAGER(중간 관리자) · USER(일반 사용자)
 export const roles = [
   {
-    label: 'Superadmin',
-    value: 'SUPERADMIN',
-    icon: Shield,
-  },
-  {
-    label: 'Admin',
-    value: 'ADMIN',
+    label: 'Sysadmin',
+    value: 'SYSADMIN',
     icon: Shield,
   },
   {
@@ -28,13 +24,8 @@ export const roles = [
     icon: Users,
   },
   {
-    label: 'Cashier',
-    value: 'CASHIER',
-    icon: Users,
-  },
-  {
     label: 'User',
     value: 'USER',
     icon: Users,
   },
-] as const
+] as const;

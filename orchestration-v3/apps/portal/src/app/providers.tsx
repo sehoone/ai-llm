@@ -16,10 +16,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider
+      attribute='class'
+      defaultTheme='system'
+      enableSystem
+      disableTransitionOnChange
+    >
       <QueryClientProvider client={queryClient}>
         {children}
-        <Toaster theme="system" richColors position="top-center" />
+        <Toaster theme='system' richColors position='top-center' />
       </QueryClientProvider>
     </ThemeProvider>
   );

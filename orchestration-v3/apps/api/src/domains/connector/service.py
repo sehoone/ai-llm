@@ -8,10 +8,11 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlmodel import Session
 
+from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.connector.model import Connector
 from src.domains.connector.repository import ConnectorRepository
 from src.domains.connector.schema import ConnectorCreateRequest, ConnectorUpdateRequest
-from src.domains.user.model import User, UserRole
+from src.domains.user.model import User
 from src.engine.agent.mcp import McpServer, load_mcp_specs
 
 
@@ -38,8 +39,7 @@ class ConnectorService:
         c = self.repo.get(connector_id)
         if c is None:
             raise HTTPException(status_code=404, detail="Connector not found")
-        if c.user_id != user.id and user.role not in (UserRole.ADMIN, UserRole.SUPERADMIN):
-            raise HTTPException(status_code=403, detail="Not your connector")
+        assert_owner_or_admin(c.user_id, user, detail="Not your connector")
         return c
 
     def update(self, connector_id: str, user: User, req: ConnectorUpdateRequest) -> Connector:

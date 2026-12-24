@@ -47,11 +47,15 @@ orchestration-v3의 주요 아키텍처 결정을 기록합니다. 각 ADR은 �
 | [0030](0030-plugins.md) | 플러그인 — 설치형 능력 번들 + 마켓플레이스 (plugin 도메인 + 거버넌스) | Proposed |
 | [0031](0031-structured-logging-and-request-context.md) | 구조화 로깅 + 요청 상관관계 (core/logging + request_id contextvar + 액세스 로그) | Proposed |
 | [0032](0032-production-readiness.md) | 상용 배포 준비 (예외 핸들러·헬스 분리·하드닝 + Phase2·3 로드맵) | Proposed |
+| [0033](0033-assistants.md) | 어시스턴트 — admin 저작 독립 챗 서비스 (assistant 도메인 + chat 시딩 재사용) | Accepted |
+| [0034](0034-resource-grants-and-user-groups.md) | 접근 제어 — 범용 리소스 grant + 사용자 그룹 (access 도메인) | Accepted |
+| [0035](0035-role-model-and-assistant-access-scope.md) | 역할 3단계 재편 + 어시스턴트 전체접근 (wildcard grant) | Accepted |
+| [0036](0036-chat-code-interpreter.md) | 챗 호스티드 code interpreter (Azure Responses API + per-assistant 내장도구) | Accepted |
 
 ## 관련 문서
 
-- [`../v2-chat-migration-roadmap.md`](../v2-chat-migration-roadmap.md) — V2 chat 기능 이식 단계별 로드맵(ADR-0010~0015 매핑).
+- [`../v2-chat-migration-roadmap.md`](../archive/v2-chat-migration-roadmap.md) — V2 chat 기능 이식 단계별 로드맵(ADR-0010~0015 매핑).
 
-- [`../portal-roadmap.md`](../portal-roadmap.md) — 사용자 포털을 "클로드급" 챗 경험으로 끌어올리는 단계별 로드맵(ADR-0020 실행 계획).
+- [`../portal-roadmap.md`](../archive/portal-roadmap.md) — 사용자 포털을 "클로드급" 챗 경험으로 끌어올리는 단계별 로드맵(ADR-0020 실행 계획).
 
 - [`../structure-and-references.md`](../structure-and-references.md) — 위 결정들이 업계 표준·사실상 표준과 어떻게 정렬되는지 검증·참조 소스 모음 (ADR이 아닌 레퍼런스).

@@ -1,15 +1,19 @@
-'use client'
+'use client';
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react';
 import {
   type SortingState,
   flexRender,
   getCoreRowModel,
   getSortedRowModel,
   useReactTable,
-} from '@tanstack/react-table'
-import { cn } from '@/lib/utils'
-import { useTableUrlState } from '@/hooks/use-table-url-state'
+} from '@tanstack/react-table';
+import { type ChatHistoryResponse } from '@/types/chat-api';
+import { toast } from 'sonner';
+import { chatApi } from '@/api/chat';
+import { logger } from '@/lib/logger';
+import { cn } from '@/lib/utils';
+import { useTableUrlState } from '@/hooks/use-table-url-state';
 import {
   Table,
   TableBody,
@@ -17,18 +21,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { DataTablePagination, DataTableToolbar } from '@/components/data-table'
-import { chatApi } from '@/api/chat'
-import { type ChatHistoryResponse } from '@/types/chat-api'
-import { logger } from '@/lib/logger'
-import { toast } from 'sonner'
-import { chatHistoryColumns as columns } from './columns'
+} from '@/components/ui/table';
+import { DataTablePagination, DataTableToolbar } from '@/components/data-table';
+import { chatHistoryColumns as columns } from './columns';
 
 export function ChatHistoryTable() {
-  const [data, setData] = useState<ChatHistoryResponse[]>([])
-  const [total, setTotal] = useState(0)
-  const [sorting, setSorting] = useState<SortingState>([])
+  const [data, setData] = useState<ChatHistoryResponse[]>([]);
+  const [total, setTotal] = useState(0);
+  const [sorting, setSorting] = useState<SortingState>([]);
 
   const {
     globalFilter,
@@ -39,27 +39,27 @@ export function ChatHistoryTable() {
   } = useTableUrlState({
     pagination: { defaultPage: 1, defaultPageSize: 20 },
     globalFilter: { enabled: true, key: 'filter' },
-  })
+  });
 
   const loadData = useCallback(async () => {
     try {
-      const offset = pagination.pageIndex * pagination.pageSize
+      const offset = pagination.pageIndex * pagination.pageSize;
       const result = await chatApi.getAllChatHistory(
         pagination.pageSize,
         offset,
         globalFilter ?? ''
-      )
-      setData(result.items)
-      setTotal(result.total)
+      );
+      setData(result.items);
+      setTotal(result.total);
     } catch (error) {
-      logger.error('Failed to load chat history', error)
-      toast.error('Failed to load chat history')
+      logger.error('Failed to load chat history', error);
+      toast.error('Failed to load chat history');
     }
-  }, [pagination.pageIndex, pagination.pageSize, globalFilter])
+  }, [pagination.pageIndex, pagination.pageSize, globalFilter]);
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
+    loadData();
+  }, [loadData]);
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
@@ -78,11 +78,11 @@ export function ChatHistoryTable() {
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     autoResetPageIndex: false,
-  })
+  });
 
   useEffect(() => {
-    ensurePageInRange(table.getPageCount())
-  }, [table, ensurePageInRange])
+    ensurePageInRange(table.getPageCount());
+  }, [table, ensurePageInRange]);
 
   return (
     <div className={cn('flex flex-1 flex-col gap-4')}>
@@ -107,7 +107,10 @@ export function ChatHistoryTable() {
                   >
                     {header.isPlaceholder
                       ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
+                      : flexRender(
+                          header.column.columnDef.header,
+                          header.getContext()
+                        )}
                   </TableHead>
                 ))}
               </TableRow>
@@ -126,14 +129,20 @@ export function ChatHistoryTable() {
                         cell.column.columnDef.meta?.tdClassName
                       )}
                     >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {flexRender(
+                        cell.column.columnDef.cell,
+                        cell.getContext()
+                      )}
                     </TableCell>
                   ))}
                 </TableRow>
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={columns.length} className='h-24 text-center'>
+                <TableCell
+                  colSpan={columns.length}
+                  className='h-24 text-center'
+                >
                   No results.
                 </TableCell>
               </TableRow>
@@ -143,5 +152,5 @@ export function ChatHistoryTable() {
       </div>
       <DataTablePagination table={table} className='mt-auto' />
     </div>
-  )
+  );
 }

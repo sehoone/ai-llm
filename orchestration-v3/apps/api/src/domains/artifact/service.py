@@ -9,7 +9,8 @@ from sqlmodel import Session
 
 from src.domains.artifact.model import Artifact
 from src.domains.artifact.repository import ArtifactRepository
-from src.domains.user.model import User, UserRole
+from src.domains.auth.dependencies import assert_owner_or_admin
+from src.domains.user.model import User
 
 # 사용자가 직접 만든 standalone 아티팩트는 chat 세션에 속하지 않는다(세션 0 센티넬).
 STANDALONE_SESSION_ID = 0
@@ -41,7 +42,7 @@ class ArtifactService:
     def list_artifacts(self, user: User, session_id: int | None) -> list[Artifact]:
         if session_id is not None:
             arts = self.repo.list_session_artifacts(session_id)
-            if user.role in (UserRole.ADMIN, UserRole.SUPERADMIN):
+            if user.role.is_admin:
                 return arts
             return [a for a in arts if a.user_id == user.id]
         return self.repo.list_user_artifacts(user.id)
@@ -115,6 +116,5 @@ class ArtifactService:
         art = self.repo.get_artifact(artifact_id)
         if art is None:
             raise HTTPException(status_code=404, detail="Artifact not found")
-        if art.user_id != user.id and user.role not in (UserRole.ADMIN, UserRole.SUPERADMIN):
-            raise HTTPException(status_code=403, detail="Not your artifact")
+        assert_owner_or_admin(art.user_id, user, detail="Not your artifact")
         return art

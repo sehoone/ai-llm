@@ -2,9 +2,9 @@
 
 import * as React from 'react';
 import { toast } from 'sonner';
+import { skillsApi, type Skill } from '@/api/skills';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { skillsApi, type Skill } from '@/api/skills';
 import { COLORS, FormActions, FormCard, ICON_NAMES, skillIconEl } from './ui';
 
 // 스킬(지침 프리셋) 추가·편집 폼 (ADR-0024). editing이 있으면 편집, 없으면 생성.
@@ -26,7 +26,8 @@ export function SkillForm({
     color: editing?.color ?? COLORS[0],
   });
   const [saving, setSaving] = React.useState(false);
-  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch: Partial<typeof form>) =>
+    setForm((f) => ({ ...f, ...patch }));
 
   async function save() {
     if (!form.name.trim() || !form.body.trim()) {
@@ -57,9 +58,13 @@ export function SkillForm({
 
   return (
     <FormCard title={editing ? '스킬 편집' : '스킬 추가'}>
-      <Input placeholder="이름" value={form.name} onChange={(e) => set({ name: e.target.value })} />
       <Input
-        placeholder="설명 (선택)"
+        placeholder='이름'
+        value={form.name}
+        onChange={(e) => set({ name: e.target.value })}
+      />
+      <Input
+        placeholder='설명 (선택)'
         value={form.description}
         onChange={(e) => set({ description: e.target.value })}
       />
@@ -69,13 +74,13 @@ export function SkillForm({
         value={form.body}
         onChange={(e) => set({ body: e.target.value })}
       />
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">아이콘</span>
+      <div className='flex flex-wrap items-center gap-4'>
+        <div className='flex items-center gap-1.5'>
+          <span className='text-xs text-muted-foreground'>아이콘</span>
           {ICON_NAMES.map((n) => (
             <button
               key={n}
-              type="button"
+              type='button'
               onClick={() => set({ icon: n })}
               aria-label={n}
               className={`rounded-md border p-1.5 transition hover:bg-accent ${
@@ -86,12 +91,12 @@ export function SkillForm({
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">색상</span>
+        <div className='flex items-center gap-1.5'>
+          <span className='text-xs text-muted-foreground'>색상</span>
           {COLORS.map((c) => (
             <button
               key={c}
-              type="button"
+              type='button'
               onClick={() => set({ color: c })}
               aria-label={c}
               className={`size-5 rounded-full transition ${
@@ -102,7 +107,12 @@ export function SkillForm({
           ))}
         </div>
       </div>
-      <FormActions onCancel={onClose} onSave={save} saving={saving} saveLabel="저장" />
+      <FormActions
+        onCancel={onClose}
+        onSave={save}
+        saving={saving}
+        saveLabel='저장'
+      />
     </FormCard>
   );
 }

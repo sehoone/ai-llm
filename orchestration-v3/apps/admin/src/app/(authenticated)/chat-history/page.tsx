@@ -1,5 +1,5 @@
-import { ChatHistory } from '@/features/chat-history'
+import { ChatHistory } from '@/features/chat-history';
 
 export default function ChatHistoryPage() {
-  return <ChatHistory />
+  return <ChatHistory />;
 }

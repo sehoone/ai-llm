@@ -2,6 +2,7 @@
 
 import { useCallback, useRef } from 'react';
 import { toast } from 'sonner';
+import { artifactApi } from '@/api/artifacts';
 import {
   chatApi,
   regenerate as apiRegenerate,
@@ -14,10 +15,9 @@ import {
   type FileAttachment,
   type StreamCallbacks,
 } from '@/api/chat';
-import { fileToBase64 } from '@/lib/files';
-import { artifactApi } from '@/api/artifacts';
-import { useChatStore } from '@/stores/chat-store';
 import { useArtifactStore } from '@/stores/artifact-store';
+import { useChatStore } from '@/stores/chat-store';
+import { fileToBase64 } from '@/lib/files';
 
 const FLUSH_MS = 60; // 토큰 반영 throttle — 스트리밍 중 마크다운 재파싱 빈도 제한
 
@@ -77,11 +77,11 @@ export function useChat() {
           getState().setPendingApproval({ sessionId, ...data });
         },
         onClarificationRequired: (data) => {
-          // 되묻기(ADR-0025): 스트림이 닫히고 사용자 응답 대기 — 되묻기 카드로 표시.
+          // 되묻기: 스트림이 닫히고 사용자 응답 대기 — 되묻기 카드로 표시.
           getState().setPendingClarification({ sessionId, ...data });
         },
         onError: (d) => toast.error(d),
-        // 아티팩트(ADR-0013): 시작 시 패널 자동 오픈, 델타 누적.
+        // 아티팩트: 시작 시 패널 자동 오픈, 델타 누적.
         onArtifactStart: (id, type, title) => {
           getArt().startArtifact(id, type, title);
           getArt().openPanel(id);
@@ -96,7 +96,7 @@ export function useChat() {
         flush(); // 버퍼에 남은 토큰을 마지막 버블에 먼저 반영(중단 표시보다 선행).
         abortRef.current = null;
         getState().setSending(false);
-        // 중단(ADR-0025 §5): flush 뒤 마지막 assistant 버블을 "중단됨"으로 표시(부분 응답 보존).
+        // 중단: flush 뒤 마지막 assistant 버블을 "중단됨"으로 표시(부분 응답 보존).
         if (controller.signal.aborted) {
           getState().markLastAssistantAborted();
         } else if (
@@ -132,6 +132,8 @@ export function useChat() {
     st.setActiveId(id);
     st.setPendingApproval(null);
     st.setPendingClarification(null);
+    // 기존 세션 선택 시 "새 대화" 어시스턴트 선택은 해제 — 잠금은 세션 자신의 assistantId가 결정.
+    st.setActiveAssistant(null);
     st.setMessages([]);
     st.setMessagesLoading(true);
     getArt().reset();
@@ -152,6 +154,8 @@ export function useChat() {
     st.setMessages([]);
     st.setPendingApproval(null);
     st.setPendingClarification(null);
+    // "일반 대화" 새 대화는 어시스턴트 카탈로그로 돌아간다 — 선택 해제.
+    st.setActiveAssistant(null);
     getArt().reset();
   }, []);
 
@@ -160,15 +164,20 @@ export function useChat() {
       const text = content.trim();
       const st = getState();
       if ((!text && files.length === 0) || st.sending) return;
-      // 승인·되묻기 대기 중엔 새 전송을 막는다 — 응답 카드로만 진행(ADR-0008·0025).
+      // 승인·되묻기 대기 중엔 새 전송을 막는다 — 응답 카드로만 진행.
       if (st.pendingApproval || st.pendingClarification) return;
       st.setSending(true);
 
       let sessionId = st.activeId;
       if (sessionId == null) {
         try {
-          // 새 대화가 프로젝트 소속이면 projectId를 실어 생성 — 지침·지식 자동 주입(ADR-0021).
-          const s = await chatApi.createSession(undefined, st.activeProjectId);
+          // 새 대화가 프로젝트 소속이면 projectId를, 어시스턴트 소속이면 assistantId를 실어 생성한다.
+          // 프로젝트=지침·지식 자동 주입, 어시스턴트=프롬프트·모델·도구 강제.
+          const s = await chatApi.createSession(
+            undefined,
+            st.activeProjectId,
+            st.activeAssistantId
+          );
           sessionId = s.id;
           getState().setActiveId(s.id);
           getState().upsertSessionFront(s);
@@ -184,7 +193,7 @@ export function useChat() {
       }
       const sid = sessionId;
 
-      // 첨부(ADR-0014): base64 변환 + 낙관적 메타. content는 min_length=1이라 파일만일 때 기본 문구.
+      // 첨부: base64 변환 + 낙관적 메타. content는 min_length=1이라 파일만일 때 기본 문구.
       let fileAttachments: FileAttachment[] | undefined;
       let optimistic: AttachmentMeta[] | undefined;
       if (files.length) {
@@ -236,13 +245,22 @@ export function useChat() {
     const sessionId = st.activeId;
     st.setSending(true);
     getState().dropLastAssistant();
-    getState().appendMessages({ id: Date.now(), role: 'assistant', content: '' });
+    getState().appendMessages({
+      id: Date.now(),
+      role: 'assistant',
+      content: '',
+    });
     await drive(sessionId, (cb, signal) =>
-      apiRegenerate(sessionId, cb, signal, getState().selectedModelId ?? undefined)
+      apiRegenerate(
+        sessionId,
+        cb,
+        signal,
+        getState().selectedModelId ?? undefined
+      )
     );
   }, [drive]);
 
-  /** 승인/거부 제출 → 그래프 재개(ADR-0008). approved=false면 전체 거부. */
+  /** 승인/거부 제출 → 그래프 재개. approved=false면 전체 거부. */
   const submitApproval = useCallback(
     async (approved: boolean) => {
       const pending = getState().pendingApproval;
@@ -256,16 +274,26 @@ export function useChat() {
       // 재개 content는 이어지는 assistant 턴 — 마지막이 assistant가 아니면 빈 버블 추가.
       const msgs = getState().messages;
       if (!msgs.length || msgs[msgs.length - 1].role !== 'assistant') {
-        getState().appendMessages({ id: Date.now(), role: 'assistant', content: '' });
+        getState().appendMessages({
+          id: Date.now(),
+          role: 'assistant',
+          content: '',
+        });
       }
       await drive(pending.sessionId, (cb, signal) =>
-        submitApprovals(pending.sessionId, pending.groupKey, decisions, cb, signal)
+        submitApprovals(
+          pending.sessionId,
+          pending.groupKey,
+          decisions,
+          cb,
+          signal
+        )
       );
     },
     [drive]
   );
 
-  /** 되묻기 응답 제출 → 그래프 재개(ADR-0025). answer는 자유입력(text) 또는 보기선택(value). */
+  /** 되묻기 응답 제출 → 그래프 재개. answer는 자유입력(text) 또는 보기선택(value). */
   const submitClarification = useCallback(
     async (answer: ClarifyAnswer) => {
       const pending = getState().pendingClarification;
@@ -275,7 +303,11 @@ export function useChat() {
       // 재개 content는 이어지는 assistant 턴 — 마지막이 assistant가 아니면 빈 버블 추가.
       const msgs = getState().messages;
       if (!msgs.length || msgs[msgs.length - 1].role !== 'assistant') {
-        getState().appendMessages({ id: Date.now(), role: 'assistant', content: '' });
+        getState().appendMessages({
+          id: Date.now(),
+          role: 'assistant',
+          content: '',
+        });
       }
       await drive(pending.sessionId, (cb, signal) =>
         submitClarify(pending.sessionId, pending.toolCallId, answer, cb, signal)

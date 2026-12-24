@@ -5,7 +5,7 @@
 - 결정자: sehoon
 - 관련: [ADR-0014](0014-attachments-multimodal.md)(첨부/멀티모달), [ADR-0011](0011-chat-streaming-contract.md)(chat 입력·SSE), [ADR-0005](0005-ai-engine-layer.md)(엔진 경계), [ADR-0012](0012-engine-rag.md)(후속 — 인제스트 추출기 공유)
 - 참조: [markitdown](https://github.com/microsoft/markitdown)(MS, 다포맷 → markdown), V2 `chatbot/services/file_storage_service.py`
-- 로드맵: [v2-chat-migration-roadmap](../v2-chat-migration-roadmap.md) Phase 4 (ADR-0014 후속)
+- 로드맵: [v2-chat-migration-roadmap](../archive/v2-chat-migration-roadmap.md) Phase 4 (ADR-0014 후속)
 
 ## Context (맥락)
 

@@ -1,22 +1,22 @@
-import Link from 'next/link'
-import { Menu } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
+import { Menu } from 'lucide-react';
+import Link from 'next/link';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@/components/ui/dropdown-menu';
 
 type TopNavProps = React.HTMLAttributes<HTMLElement> & {
   links: {
-    title: string
-    href: string
-    isActive: boolean
-    disabled?: boolean
-  }[]
-}
+    title: string;
+    href: string;
+    isActive: boolean;
+    disabled?: boolean;
+  }[];
+};
 
 export function TopNav({ className, links, ...props }: TopNavProps) {
   return (
@@ -32,7 +32,9 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
             {links.map(({ title, href, isActive, disabled }) => (
               <DropdownMenuItem key={`${title}-${href}`} asChild>
                 {disabled ? (
-                   <span className='text-muted-foreground opacity-50 cursor-not-allowed'>{title}</span>
+                  <span className='cursor-not-allowed text-muted-foreground opacity-50'>
+                    {title}
+                  </span>
                 ) : (
                   <Link
                     href={href}
@@ -54,12 +56,15 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
         )}
         {...props}
       >
-        {links.map(({ title, href, isActive, disabled }) => (
-           disabled ? (
-             <span key={`${title}-${href}`} className='text-sm font-medium text-muted-foreground opacity-50 cursor-not-allowed transition-colors'>
-               {title}
-             </span>
-           ) : (
+        {links.map(({ title, href, isActive, disabled }) =>
+          disabled ? (
+            <span
+              key={`${title}-${href}`}
+              className='cursor-not-allowed text-sm font-medium text-muted-foreground opacity-50 transition-colors'
+            >
+              {title}
+            </span>
+          ) : (
             <Link
               key={`${title}-${href}`}
               href={href}
@@ -70,9 +75,9 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
             >
               {title}
             </Link>
-           )
-        ))}
+          )
+        )}
       </nav>
     </>
-  )
+  );
 }

@@ -1,7 +1,7 @@
-'use client'
+'use client';
 
-import ApiKeys from '@/features/api-keys'
+import ApiKeys from '@/features/api-keys';
 
 export default function ApiKeysPage() {
-  return <ApiKeys />
+  return <ApiKeys />;
 }

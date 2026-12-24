@@ -1,5 +1,5 @@
-import api from './axios';
 import type { Camel, Schemas } from '@/types/contracts';
+import api from '@/api/axios';
 
 // 사용자용 chat 모델 목록(ADR-0010) — GET /llm-resources/chat-models (인증 사용자).
 export type ChatModel = Camel<Schemas['ChatModelResponse']>;

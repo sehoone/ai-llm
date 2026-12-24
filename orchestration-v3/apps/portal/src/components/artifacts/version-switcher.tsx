@@ -12,7 +12,11 @@ interface VersionSwitcherProps {
   onSelectVersion: (content: string, version: number) => void;
 }
 
-export function VersionSwitcher({ artifactId, currentVersion, onSelectVersion }: VersionSwitcherProps) {
+export function VersionSwitcher({
+  artifactId,
+  currentVersion,
+  onSelectVersion,
+}: VersionSwitcherProps) {
   const [versions, setVersions] = React.useState<ArtifactVersionItem[]>([]);
   const [selected, setSelected] = React.useState<number>(currentVersion);
 
@@ -47,10 +51,10 @@ export function VersionSwitcher({ artifactId, currentVersion, onSelectVersion }:
   }
 
   return (
-    <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-      <History className="size-3.5" />
+    <label className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+      <History className='size-3.5' />
       <select
-        className="rounded border border-border bg-background px-1.5 py-0.5 text-xs focus:outline-none"
+        className='rounded border border-border bg-background px-1.5 py-0.5 text-xs focus:outline-none'
         value={selected}
         onChange={(e) => handleChange(Number(e.target.value))}
       >

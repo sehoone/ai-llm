@@ -9,7 +9,7 @@ class LoginRequest(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    """사용자 셀프 가입(ADR-0020). role은 서버가 USER로 고정 — 승격은 관리자만."""
+    """사용자 셀프 가입. role은 서버가 USER로 고정 — 승격은 관리자만."""
 
     username: str = Field(min_length=3, max_length=50)
     email: str = Field(min_length=3, max_length=255)

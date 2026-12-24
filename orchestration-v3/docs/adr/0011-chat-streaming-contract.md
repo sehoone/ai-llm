@@ -5,7 +5,7 @@
 - 결정자: sehoon
 - 관련: [ADR-0008](0008-chat-human-approval.md)(HITL·SSE 재개), [ADR-0010](0010-engine-llm-provider.md)(engine/llm), [ADR-0005](0005-ai-engine-layer.md)(경계)
 - 참조: V2 `chatbot/api/chatbot_api.py`(`chat_stream`), `chatbot/schemas/chat_schema.py`(StreamResponse), `summary_service.py`
-- 로드맵: [v2-chat-migration-roadmap](../v2-chat-migration-roadmap.md) Phase 1
+- 로드맵: [v2-chat-migration-roadmap](../archive/v2-chat-migration-roadmap.md) Phase 1
 
 ## Context (맥락)
 

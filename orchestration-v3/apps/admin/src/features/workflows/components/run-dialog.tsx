@@ -1,11 +1,9 @@
-'use client'
+'use client';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { useState } from 'react';
+import { Play } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -13,45 +11,51 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Play } from 'lucide-react'
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 
 interface Variable {
-  name: string
-  type: string
-  required?: boolean
-  description?: string
+  name: string;
+  type: string;
+  required?: boolean;
+  description?: string;
 }
 
 interface RunDialogProps {
-  open: boolean
-  variables: Variable[]
-  onRun: (inputData: Record<string, any>) => void
-  onClose: () => void
+  open: boolean;
+  variables: Variable[];
+  onRun: (inputData: Record<string, any>) => void;
+  onClose: () => void;
 }
 
 export function RunDialog({ open, variables, onRun, onClose }: RunDialogProps) {
-  const [values, setValues] = useState<Record<string, string>>({})
+  const [values, setValues] = useState<Record<string, string>>({});
 
   const setValue = (name: string, val: string) =>
-    setValues((prev) => ({ ...prev, [name]: val }))
+    setValues((prev) => ({ ...prev, [name]: val }));
 
   const handleRun = () => {
-    const inputData: Record<string, any> = {}
+    const inputData: Record<string, any> = {};
     for (const v of variables) {
-      const raw = values[v.name] ?? ''
+      const raw = values[v.name] ?? '';
       if (v.type === 'number') {
-        inputData[v.name] = raw === '' ? undefined : Number(raw)
+        inputData[v.name] = raw === '' ? undefined : Number(raw);
       } else if (v.type === 'boolean') {
-        inputData[v.name] = raw === 'true' || raw === '1'
+        inputData[v.name] = raw === 'true' || raw === '1';
       } else if (v.type === 'object') {
-        try { inputData[v.name] = JSON.parse(raw) } catch { inputData[v.name] = raw }
+        try {
+          inputData[v.name] = JSON.parse(raw);
+        } catch {
+          inputData[v.name] = raw;
+        }
       } else {
-        inputData[v.name] = raw
+        inputData[v.name] = raw;
       }
     }
-    onRun(inputData)
-  }
+    onRun(inputData);
+  };
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -69,26 +73,36 @@ export function RunDialog({ open, variables, onRun, onClose }: RunDialogProps) {
           <div className='space-y-4 py-2'>
             {variables.map((v) => (
               <div key={v.name} className='space-y-1.5'>
-                <Label className='text-sm flex items-center gap-1'>
+                <Label className='flex items-center gap-1 text-sm'>
                   <span className='font-mono'>{v.name}</span>
-                  <span className='text-muted-foreground text-xs'>:{v.type}</span>
+                  <span className='text-xs text-muted-foreground'>
+                    :{v.type}
+                  </span>
                   {v.required && <span className='text-red-500'>*</span>}
                 </Label>
                 {v.description && (
-                  <p className='text-[11px] text-muted-foreground'>{v.description}</p>
+                  <p className='text-[11px] text-muted-foreground'>
+                    {v.description}
+                  </p>
                 )}
                 {v.type === 'object' ? (
                   <Textarea
                     value={values[v.name] ?? ''}
                     onChange={(e) => setValue(v.name, e.target.value)}
                     placeholder='{"key": "value"}'
-                    className='text-xs font-mono resize-none h-16'
+                    className='h-16 resize-none font-mono text-xs'
                   />
                 ) : (
                   <Input
                     value={values[v.name] ?? ''}
                     onChange={(e) => setValue(v.name, e.target.value)}
-                    placeholder={v.type === 'boolean' ? 'true / false' : v.type === 'number' ? '0' : '...'}
+                    placeholder={
+                      v.type === 'boolean'
+                        ? 'true / false'
+                        : v.type === 'number'
+                          ? '0'
+                          : '...'
+                    }
                     className='text-sm'
                   />
                 )}
@@ -98,13 +112,15 @@ export function RunDialog({ open, variables, onRun, onClose }: RunDialogProps) {
         )}
 
         <DialogFooter>
-          <Button variant='outline' onClick={onClose}>취소</Button>
+          <Button variant='outline' onClick={onClose}>
+            취소
+          </Button>
           <Button onClick={handleRun}>
-            <Play className='h-4 w-4 mr-2' />
+            <Play className='mr-2 h-4 w-4' />
             실행
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

@@ -11,6 +11,7 @@ import logging
 from fastapi import HTTPException
 from sqlmodel import Session
 
+from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.llm_resource.repository import LlmResourceRepository
 from src.domains.rag.model import Document, RagGroupConfig, RagKeyConfig
 from src.domains.rag.repository import RagRepository
@@ -22,7 +23,7 @@ from src.domains.rag.schema import (
     KeyUpdateRequest,
     SearchRequest,
 )
-from src.domains.user.model import User, UserRole
+from src.domains.user.model import User
 from src.engine.llm.config import LlmConfig
 from src.engine.rag import chunk_text, embed_query, embed_texts
 
@@ -156,9 +157,9 @@ class RagService:
         return doc, indexed
 
     def list_documents(self, user: User, rag_group: str | None, rag_key: str | None) -> list[Document]:
-        # 데이터 스코핑(ADR-0020): 일반 사용자는 본인 문서만, 관리자는 전체.
+        # 데이터 스코핑: 일반 사용자는 본인 문서만, 관리자는 전체.
         # 공유 문서(user_id NULL)는 관리자 영역 — 일반 사용자 관리 목록엔 노출하지 않는다.
-        scope = None if self._is_admin(user) else user.id
+        scope = None if user.role.is_admin else user.id
         return self.repo.list_documents(rag_group=rag_group, rag_key=rag_key, user_id=scope)
 
     def delete_document(self, user: User, doc_id: int) -> None:
@@ -166,8 +167,7 @@ class RagService:
         if doc is None:
             raise HTTPException(status_code=404, detail="Document not found")
         # 소유자 또는 관리자만 — 공유 문서(user_id NULL)는 관리자만 삭제 가능.
-        if doc.user_id != user.id and not self._is_admin(user):
-            raise HTTPException(status_code=403, detail="Not your document")
+        assert_owner_or_admin(doc.user_id, user, detail="Not your document")
         self.repo.delete_document(doc)
 
     # ── 검색 ──
@@ -177,7 +177,7 @@ class RagService:
         return self.repo.vector_search_group(rag_group=req.rag_group, query_vector=qv, limit=req.limit)
 
     def rag_context(self, user: User, rag_group: str, query: str, *, limit: int = 3) -> str:
-        """chat 사전 주입용 컨텍스트 (ADR-0012 §1). 검색된 상위 청크를 합친다.
+        """chat 사전 주입용 컨텍스트. 검색된 상위 청크를 합친다.
 
         임베딩 미설정·검색 실패는 **빈 문자열**로 흘려보낸다(RAG는 선택적 — chat을 막지 않음).
         """
@@ -191,22 +191,16 @@ class RagService:
         return "\n\n".join(r["content"] for r in results if r.get("content"))
 
     # ── 소유권 ──
-    @staticmethod
-    def _is_admin(user: User) -> bool:
-        return user.role in (UserRole.ADMIN, UserRole.SUPERADMIN)
-
     def _owned_group(self, group_id: str, user: User) -> RagGroupConfig:
         g = self.repo.get_group(group_id)
         if g is None:
             raise HTTPException(status_code=404, detail="RAG group not found")
-        if g.user_id != user.id and not self._is_admin(user):
-            raise HTTPException(status_code=403, detail="Not your RAG group")
+        assert_owner_or_admin(g.user_id, user, detail="Not your RAG group")
         return g
 
     def _owned_key(self, key_id: str, user: User) -> RagKeyConfig:
         k = self.repo.get_key(key_id)
         if k is None:
             raise HTTPException(status_code=404, detail="RAG key not found")
-        if k.user_id != user.id and not self._is_admin(user):
-            raise HTTPException(status_code=403, detail="Not your RAG key")
+        assert_owner_or_admin(k.user_id, user, detail="Not your RAG key")
         return k

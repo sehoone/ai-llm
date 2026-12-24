@@ -1,12 +1,18 @@
-import type { MinutesContent } from '@/api/meetings'
+import type { MinutesContent } from '@/api/meetings';
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className='space-y-2'>
       <h3 className='text-sm font-semibold text-muted-foreground'>{title}</h3>
       {children}
     </div>
-  )
+  );
 }
 
 export function MinutesPanel({ content }: { content: MinutesContent }) {
@@ -18,7 +24,7 @@ export function MinutesPanel({ content }: { content: MinutesContent }) {
     actionItems = [],
     summary,
     nextSteps = [],
-  } = content
+  } = content;
 
   return (
     <div className='h-[calc(100vh-16rem)] overflow-y-auto'>
@@ -27,7 +33,10 @@ export function MinutesPanel({ content }: { content: MinutesContent }) {
           <Section title='참석자'>
             <div className='flex flex-wrap gap-1.5'>
               {attendees.map((a, i) => (
-                <span key={i} className='rounded-full bg-muted px-2.5 py-0.5 text-sm'>
+                <span
+                  key={i}
+                  className='rounded-full bg-muted px-2.5 py-0.5 text-sm'
+                >
                   {a}
                 </span>
               ))}
@@ -98,7 +107,9 @@ export function MinutesPanel({ content }: { content: MinutesContent }) {
 
         {summary && (
           <Section title='요약'>
-            <p className='whitespace-pre-wrap text-sm leading-relaxed'>{summary}</p>
+            <p className='text-sm leading-relaxed whitespace-pre-wrap'>
+              {summary}
+            </p>
           </Section>
         )}
 
@@ -113,5 +124,5 @@ export function MinutesPanel({ content }: { content: MinutesContent }) {
         )}
       </div>
     </div>
-  )
+  );
 }

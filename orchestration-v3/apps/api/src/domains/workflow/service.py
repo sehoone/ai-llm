@@ -21,9 +21,10 @@ from fastapi import HTTPException
 from sqlmodel import Session
 
 from src.core.config import settings
+from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.llm_resource.model import LlmResource
 from src.domains.llm_resource.repository import LlmResourceRepository
-from src.domains.user.model import User, UserRole
+from src.domains.user.model import User
 from src.domains.workflow.model import (
     ExecutionStatus,
     NodeExecution,
@@ -57,8 +58,6 @@ from src.engine.workflow import (
 )
 
 logger = logging.getLogger(__name__)
-
-_ADMIN_ROLES = (UserRole.ADMIN, UserRole.SUPERADMIN)
 
 
 def _config_from_resource(r: LlmResource) -> LlmConfig:
@@ -94,8 +93,7 @@ class WorkflowService:
         w = self.repo.get(workflow_id)
         if w is None:
             raise HTTPException(status_code=404, detail="Workflow not found")
-        if w.user_id != user.id and user.role not in _ADMIN_ROLES:
-            raise HTTPException(status_code=403, detail="Workflow not found or access denied")
+        assert_owner_or_admin(w.user_id, user, detail="Workflow not found or access denied")
         return w
 
     # ── Workflow CRUD ──
@@ -145,7 +143,7 @@ class WorkflowService:
         """노드가 선택한 llm_resource_id → LlmConfig. 무효/미지정이면 기본 chat 리소스로 폴백.
 
         web llm 노드가 `llm_resource_id`(chat-models 드롭다운 선택)를 node.data에 담아 보낸다
-        (ADR-0019 §4 후속 — model 문자열 → llm_resource_id 재매핑). engine은 이 콜백만 호출한다.
+        (후속 — model 문자열 → llm_resource_id 재매핑). engine은 이 콜백만 호출한다.
         """
         repo = LlmResourceRepository(self.session)
 
@@ -292,8 +290,7 @@ class WorkflowService:
         e = self.repo.get_execution(execution_id)
         if e is None:
             raise HTTPException(status_code=404, detail="Execution not found")
-        if e.user_id != user.id and user.role not in _ADMIN_ROLES:
-            raise HTTPException(status_code=403, detail="Access denied")
+        assert_owner_or_admin(e.user_id, user, detail="Access denied")
         return e
 
     def list_executions(self, workflow_id: str, user: User) -> list[WorkflowExecution]:
@@ -426,7 +423,7 @@ class WorkflowService:
         w = self.repo.get(endpoint.workflow_id)
         if w is None:
             raise HTTPException(status_code=404, detail="Bound workflow not found")
-        # 미발행 워크플로우는 인증 필요(ADR-0019 보안). 발행 워크플로우는 공개.
+        # 미발행 워크플로우는 인증 필요. 발행 워크플로우는 공개.
         if not w.is_published and caller is None:
             raise HTTPException(status_code=401, detail="Authentication required (unpublished)")
         return await self.execute(w, input_data, w.user_id)

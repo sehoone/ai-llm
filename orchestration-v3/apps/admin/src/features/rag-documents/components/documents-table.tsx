@@ -1,3 +1,8 @@
+import { format } from 'date-fns';
+import { Loader2, Trash2, FileText, Calendar, Eye } from 'lucide-react';
+import { type DocumentResponse } from '@/api/rag';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -5,19 +10,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Loader2, Trash2, FileText, Calendar, Eye } from 'lucide-react'
-import { format } from 'date-fns'
-import { type DocumentResponse } from '@/api/rag'
+} from '@/components/ui/table';
 
 interface DocumentsTableProps {
-  documents: DocumentResponse[]
-  loading: boolean
-  deletingId: number | null
-  onDelete: (id: number) => void
-  onView: (doc: DocumentResponse) => void
+  documents: DocumentResponse[];
+  loading: boolean;
+  deletingId: number | null;
+  onDelete: (id: number) => void;
+  onView: (doc: DocumentResponse) => void;
 }
 
 export function DocumentsTable({
@@ -32,7 +32,7 @@ export function DocumentsTable({
       <div className='flex h-40 items-center justify-center'>
         <Loader2 className='h-8 w-8 animate-spin text-muted-foreground' />
       </div>
-    )
+    );
   }
 
   if (documents.length === 0) {
@@ -41,7 +41,7 @@ export function DocumentsTable({
         <FileText className='mb-2 h-10 w-10 opacity-20' />
         <p>No documents found</p>
       </div>
-    )
+    );
   }
 
   return (
@@ -109,5 +109,5 @@ export function DocumentsTable({
         </TableBody>
       </Table>
     </div>
-  )
+  );
 }

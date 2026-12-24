@@ -11,10 +11,11 @@ import zipfile
 from fastapi import HTTPException
 from sqlmodel import Session
 
+from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.skill.model import Skill
 from src.domains.skill.repository import SkillRepository
 from src.domains.skill.schema import SkillCreateRequest, SkillUpdateRequest
-from src.domains.user.model import User, UserRole
+from src.domains.user.model import User
 
 # 임포트 파일 크기 상한 — 지침 프리셋은 텍스트라 넉넉히 1MB면 충분(남용·OOM 방지).
 _MAX_IMPORT_BYTES = 1_000_000
@@ -22,7 +23,7 @@ _IMPORT_EXTS = (".skill.md", ".md", ".txt", ".zip")
 
 
 def _parse_skill_markdown(text: str, filename: str) -> tuple[str, str | None, str, str, str]:
-    """SKILL.md 파싱 (ADR-0024, claude.ai 참고) → (name, description, body, icon, color).
+    """SKILL.md 파싱 (claude.ai 참고) → (name, description, body, icon, color).
 
     맨 앞 `---` … `---` 블록을 YAML frontmatter로 해석(간단한 `key: value`만 — pyyaml 미의존).
     frontmatter가 없으면 파일명(확장자 제거)을 이름으로, 전체를 본문으로 쓴다.
@@ -85,8 +86,7 @@ class SkillService:
         s = self.repo.get(skill_id)
         if s is None:
             raise HTTPException(status_code=404, detail="Skill not found")
-        if s.user_id != user.id and user.role not in (UserRole.ADMIN, UserRole.SUPERADMIN):
-            raise HTTPException(status_code=403, detail="Not your skill")
+        assert_owner_or_admin(s.user_id, user, detail="Not your skill")
         return s
 
     def update(self, skill_id: str, user: User, req: SkillUpdateRequest) -> Skill:
@@ -100,10 +100,10 @@ class SkillService:
         self.repo.delete(s)
 
     def import_file(self, user: User, filename: str, raw: bytes) -> Skill:
-        """업로드 파일에서 스킬 1건 생성 (ADR-0024 — claude.ai식 SKILL.md 임포트, 경량).
+        """업로드 파일에서 스킬 1건 생성 (claude.ai식 SKILL.md 임포트, 경량).
 
         .md/.txt는 텍스트, .zip은 내부 SKILL.md를 추출해 frontmatter+본문을 파싱한다.
-        코드 실행/리소스는 범위 밖(ADR-0024) — 순수 지침 본문만 저장한다.
+        코드 실행/리소스는 범위 밖 — 순수 지침 본문만 저장한다.
         """
         if len(raw) > _MAX_IMPORT_BYTES:
             raise HTTPException(status_code=400, detail="파일이 너무 큽니다(최대 1MB).")
@@ -141,5 +141,5 @@ class SkillService:
     def bodies_for(self, skill_ids: list[str], user: User) -> list[str]:
         """활성 스킬 id → 지침 본문 목록(소유자 스코핑). chat system prompt 합성용."""
         rows = {s.id: s for s in self.repo.list_by_ids(skill_ids, user.id)}
-        # 요청 순서 유지(우선순위 — ADR-0024 §2).
+        # 요청 순서 유지(우선순위).
         return [rows[sid].body for sid in skill_ids if sid in rows and rows[sid].body.strip()]

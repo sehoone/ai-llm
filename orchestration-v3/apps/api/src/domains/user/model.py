@@ -6,11 +6,19 @@ from sqlmodel import Field, SQLModel
 
 
 class UserRole(StrEnum):
-    SUPERADMIN = "SUPERADMIN"
-    ADMIN = "ADMIN"
+    # 역할 3단계 (ADR-0035). SYSADMIN=시스템 관리자(저작·전체접근), MANAGER=중간 관리자,
+    # USER=일반 사용자. (구 SUPERADMIN·ADMIN→SYSADMIN, CASHIER→USER 마이그레이션)
+    SYSADMIN = "SYSADMIN"
     MANAGER = "MANAGER"
-    CASHIER = "CASHIER"
     USER = "USER"
+
+    @property
+    def is_admin(self) -> bool:
+        """관리 권한(소유권 바이패스·관리 UI)을 가진 역할인가 — 공통 술어.
+
+        역할 정책이 바뀌어도 이 한 곳만 고치면 전 도메인의 admin 체크가 따라온다.
+        """
+        return self == UserRole.SYSADMIN
 
 
 class User(SQLModel, table=True):

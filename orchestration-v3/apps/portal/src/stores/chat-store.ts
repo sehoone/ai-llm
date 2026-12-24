@@ -10,7 +10,7 @@ export interface PendingApproval extends ApprovalRequiredData {
   sessionId: number;
 }
 
-// 되묻기 대기(ADR-0025) — ask_user interrupt를 받으면 설정, 응답 제출 시 클리어.
+// 되묻기 대기 — ask_user interrupt를 받으면 설정, 응답 제출 시 클리어.
 export interface PendingClarification extends ClarificationRequiredData {
   sessionId: number;
 }
@@ -23,11 +23,15 @@ interface ChatStore {
   messagesLoading: boolean;
   sending: boolean;
   pendingApproval: PendingApproval | null;
-  pendingClarification: PendingClarification | null; // 되묻기 대기 — ADR-0025
+  pendingClarification: PendingClarification | null; // 되묻기 대기
   selectedModelId: number | null; // null = 기본 모델
   selectedRagGroup: string | null; // null = RAG 미사용
-  selectedSkillIds: string[]; // 활성 스킬(지침 프리셋) — ADR-0024
-  activeProjectId: string | null; // 새 대화가 소속될 프로젝트 — ADR-0021
+  selectedSkillIds: string[]; // 활성 스킬(지침 프리셋)
+  activeProjectId: string | null; // 새 대화가 소속될 프로젝트
+  // 새 "일반 대화"가 묶일 어시스턴트(한정 이용). 설정 시 프롬프트·모델·도구가 강제되고
+  // 컴포저가 잠긴다. activeProjectId와 상호 배타. 이름은 배지·헤더 표기용.
+  activeAssistantId: string | null;
+  activeAssistantName: string | null;
 
   setSessions: (s: ChatSession[]) => void;
   setActiveId: (id: number | null) => void;
@@ -40,6 +44,7 @@ interface ChatStore {
   setSelectedRagGroup: (group: string | null) => void;
   setSelectedSkillIds: (ids: string[]) => void;
   setActiveProjectId: (id: string | null) => void;
+  setActiveAssistant: (id: string | null, name?: string | null) => void;
 
   appendMessages: (...m: ChatMessage[]) => void;
   updateLastContent: (updater: (prev: string) => string) => void;
@@ -63,6 +68,8 @@ export const useChatStore = create<ChatStore>((set) => ({
   selectedRagGroup: null,
   selectedSkillIds: [],
   activeProjectId: null,
+  activeAssistantId: null,
+  activeAssistantName: null,
 
   setSessions: (sessions) => set({ sessions }),
   setActiveId: (activeId) => set({ activeId }),
@@ -70,11 +77,19 @@ export const useChatStore = create<ChatStore>((set) => ({
   setMessagesLoading: (messagesLoading) => set({ messagesLoading }),
   setSending: (sending) => set({ sending }),
   setPendingApproval: (pendingApproval) => set({ pendingApproval }),
-  setPendingClarification: (pendingClarification) => set({ pendingClarification }),
+  setPendingClarification: (pendingClarification) =>
+    set({ pendingClarification }),
   setSelectedModelId: (selectedModelId) => set({ selectedModelId }),
   setSelectedRagGroup: (selectedRagGroup) => set({ selectedRagGroup }),
   setSelectedSkillIds: (selectedSkillIds) => set({ selectedSkillIds }),
   setActiveProjectId: (activeProjectId) => set({ activeProjectId }),
+  // 어시스턴트 선택 시 프로젝트 컨텍스트는 해제한다(상호 배타).
+  setActiveAssistant: (activeAssistantId, activeAssistantName = null) =>
+    set({
+      activeAssistantId,
+      activeAssistantName,
+      ...(activeAssistantId ? { activeProjectId: null } : {}),
+    }),
 
   appendMessages: (...m) => set((s) => ({ messages: [...s.messages, ...m] })),
   updateLastContent: (updater) =>
@@ -85,7 +100,7 @@ export const useChatStore = create<ChatStore>((set) => ({
       next[next.length - 1] = { ...last, content: updater(last.content) };
       return { messages: next };
     }),
-  // 중단(ADR-0025 §5): 마지막 assistant 버블을 aborted로 표시(부분 응답 보존 + "중단됨" 배지).
+  // 중단: 마지막 assistant 버블을 aborted로 표시(부분 응답 보존 + "중단됨" 배지).
   // 내용이 비어 있으면(아무 토큰도 안 옴) 빈 버블을 제거한다.
   markLastAssistantAborted: () =>
     set((s) => {
@@ -107,9 +122,13 @@ export const useChatStore = create<ChatStore>((set) => ({
     }),
 
   upsertSessionFront: (sess) =>
-    set((s) => ({ sessions: [sess, ...s.sessions.filter((x) => x.id !== sess.id)] })),
+    set((s) => ({
+      sessions: [sess, ...s.sessions.filter((x) => x.id !== sess.id)],
+    })),
   patchSessionTitle: (id, title) =>
-    set((s) => ({ sessions: s.sessions.map((x) => (x.id === id ? { ...x, title } : x)) })),
+    set((s) => ({
+      sessions: s.sessions.map((x) => (x.id === id ? { ...x, title } : x)),
+    })),
   removeSession: (id) =>
     set((s) => ({
       sessions: s.sessions.filter((x) => x.id !== id),

@@ -1,11 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import { toast } from 'sonner';
 import { Plug, Puzzle, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
+import { pluginsApi, type Plugin, type PluginItem } from '@/api/plugins';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { pluginsApi, type Plugin, type PluginItem } from '@/api/plugins';
 import { ITEM_LABEL } from './ui';
 
 // 플러그인 상세 시트 (ADR-0030). 포함 기능(items) 로드 + 연결/해제를 자체 소유하고,
@@ -70,41 +70,48 @@ export function PluginDetailSheet({
 
   return (
     <Sheet open={plugin !== null} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="overflow-y-auto">
+      <SheetContent side='right' className='overflow-y-auto'>
         {plugin && (
-          <div className="flex h-full flex-col gap-4 p-6">
-            <div className="flex items-start gap-3">
+          <div className='flex h-full flex-col gap-4 p-6'>
+            <div className='flex items-start gap-3'>
               <span
-                className="flex size-12 shrink-0 items-center justify-center rounded-xl"
-                style={{ backgroundColor: `${plugin.color}1a`, color: plugin.color }}
+                className='flex size-12 shrink-0 items-center justify-center rounded-xl'
+                style={{
+                  backgroundColor: `${plugin.color}1a`,
+                  color: plugin.color,
+                }}
               >
-                <Puzzle className="size-6" />
+                <Puzzle className='size-6' />
               </span>
-              <div className="min-w-0 flex-1">
-                <SheetTitle className="truncate">{plugin.name}</SheetTitle>
-                <div className="text-xs text-muted-foreground">
+              <div className='min-w-0 flex-1'>
+                <SheetTitle className='truncate'>{plugin.name}</SheetTitle>
+                <div className='text-xs text-muted-foreground'>
                   {catName(plugin.categoryId)} · v{plugin.version}
                 </div>
               </div>
             </div>
-            <p className="text-sm text-muted-foreground">{plugin.description || '설명 없음'}</p>
+            <p className='text-sm text-muted-foreground'>
+              {plugin.description || '설명 없음'}
+            </p>
             <div>
-              <div className="mb-2 text-xs font-semibold text-muted-foreground">포함 기능</div>
+              <div className='mb-2 text-xs font-semibold text-muted-foreground'>
+                포함 기능
+              </div>
               {items.length === 0 ? (
-                <p className="text-xs text-muted-foreground">번들 구성 없음</p>
+                <p className='text-xs text-muted-foreground'>번들 구성 없음</p>
               ) : (
-                <ul className="space-y-1.5">
+                <ul className='space-y-1.5'>
                   {items.map((it) => (
-                    <li key={it.id} className="flex items-center gap-2 text-sm">
+                    <li key={it.id} className='flex items-center gap-2 text-sm'>
                       {it.itemType === 'skill' ? (
-                        <Sparkles className="size-4 text-muted-foreground" />
+                        <Sparkles className='size-4 text-muted-foreground' />
                       ) : (
-                        <Plug className="size-4 text-muted-foreground" />
+                        <Plug className='size-4 text-muted-foreground' />
                       )}
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                      <span className='rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground'>
                         {ITEM_LABEL[it.itemType] ?? it.itemType}
                       </span>
-                      <span className="truncate text-muted-foreground">
+                      <span className='truncate text-muted-foreground'>
                         {it.refId || (it.config?.tool as string) || '—'}
                       </span>
                     </li>
@@ -112,22 +119,26 @@ export function PluginDetailSheet({
                 </ul>
               )}
             </div>
-            <div className="mt-auto">
+            <div className='mt-auto'>
               {plugin.installed ? (
                 <Button
-                  variant="outline"
-                  className="w-full"
+                  variant='outline'
+                  className='w-full'
                   disabled={busy}
                   onClick={() => disconnect(plugin)}
                 >
                   연결 해제
                 </Button>
               ) : (
-                <Button className="w-full" disabled={busy} onClick={() => connect(plugin)}>
+                <Button
+                  className='w-full'
+                  disabled={busy}
+                  onClick={() => connect(plugin)}
+                >
                   연결
                 </Button>
               )}
-              <p className="mt-2 text-center text-[11px] text-muted-foreground">
+              <p className='mt-2 text-center text-[11px] text-muted-foreground'>
                 외부 도구는 챗에서 실행 전 승인(HITL)을 거칩니다.
               </p>
             </div>

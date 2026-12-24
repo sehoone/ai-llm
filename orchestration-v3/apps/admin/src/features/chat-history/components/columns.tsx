@@ -1,39 +1,47 @@
-'use client'
+'use client';
 
-import { type ColumnDef } from '@tanstack/react-table'
-import { type ChatHistoryResponse } from '@/types/chat-api'
-import { format } from 'date-fns'
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { DataTableColumnHeader } from '@/components/data-table'
-import { ArrowRight, Paperclip } from 'lucide-react'
+import { format } from 'date-fns';
+import { type ColumnDef } from '@tanstack/react-table';
+import { type ChatHistoryResponse } from '@/types/chat-api';
+import { ArrowRight, Paperclip } from 'lucide-react';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { DataTableColumnHeader } from '@/components/data-table';
 
 export const chatHistoryColumns: ColumnDef<ChatHistoryResponse>[] = [
   {
     accessorKey: 'createdAt',
-    header: ({ column }) => <DataTableColumnHeader column={column} title='Date' />,
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title='Date' />
+    ),
     cell: ({ row }) => {
-      const date = new Date(row.getValue('createdAt'))
-      return <div className='text-nowrap'>{format(date, 'yyyy-MM-dd HH:mm:ss')}</div>
+      const date = new Date(row.getValue('createdAt'));
+      return (
+        <div className='text-nowrap'>{format(date, 'yyyy-MM-dd HH:mm:ss')}</div>
+      );
     },
   },
   {
     accessorKey: 'userEmail',
-    header: ({ column }) => <DataTableColumnHeader column={column} title='User' />,
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title='User' />
+    ),
   },
   {
     accessorKey: 'sessionName',
     header: 'Session',
     enableSorting: false,
     cell: ({ row }) => {
-      const name = row.getValue('sessionName') as string
-      const id = row.original.sessionId
+      const name = row.getValue('sessionName') as string;
+      const id = row.original.sessionId;
       return (
         <div className='flex flex-col'>
           <span className='font-medium'>{name || 'No Name'}</span>
-          <span className='text-xs text-muted-foreground'>{id.substring(0, 8)}...</span>
+          <span className='text-xs text-muted-foreground'>
+            {id.substring(0, 8)}...
+          </span>
         </div>
-      )
+      );
     },
   },
   {
@@ -41,9 +49,9 @@ export const chatHistoryColumns: ColumnDef<ChatHistoryResponse>[] = [
     header: 'Question',
     enableSorting: false,
     cell: ({ row }) => {
-      const attachments = row.original.attachments ?? []
+      const attachments = row.original.attachments ?? [];
       return (
-        <div className='flex items-center gap-2 max-w-[300px]'>
+        <div className='flex max-w-[300px] items-center gap-2'>
           <span className='truncate' title={row.getValue('question')}>
             {row.getValue('question')}
           </span>
@@ -54,7 +62,7 @@ export const chatHistoryColumns: ColumnDef<ChatHistoryResponse>[] = [
             </span>
           )}
         </div>
-      )
+      );
     },
   },
   {
@@ -66,7 +74,7 @@ export const chatHistoryColumns: ColumnDef<ChatHistoryResponse>[] = [
         <div className='max-w-[400px] truncate' title={row.getValue('answer')}>
           {row.getValue('answer')}
         </div>
-      )
+      );
     },
   },
   {
@@ -79,7 +87,7 @@ export const chatHistoryColumns: ColumnDef<ChatHistoryResponse>[] = [
             <span className='sr-only'>View detail</span>
           </Link>
         </Button>
-      )
+      );
     },
   },
-]
+];

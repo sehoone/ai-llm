@@ -4,7 +4,7 @@
 - 날짜: 2026-11-21
 - 결정자: sehoon
 - 관련: [ADR-0008](0008-chat-human-approval.md)(HITL 승인·interrupt/재개), [ADR-0011](0011-chat-streaming-contract.md)(스트리밍 계약), [ADR-0005](0005-ai-engine-layer.md)(engine 경계), [ADR-0020](0020-user-portal-frontend.md)(thread-rev 재생성)
-- 로드맵: [portal-roadmap](../portal-roadmap.md) Phase 3(능력 확장)·Phase 1(스트리밍 제어) 연장
+- 로드맵: [portal-roadmap](../archive/portal-roadmap.md) Phase 3(능력 확장)·Phase 1(스트리밍 제어) 연장
 
 ## Context (맥락)
 

@@ -17,7 +17,9 @@ function reauthenticate() {
   redirecting = true;
   useAuthStore.getState().auth.reset();
   toast.error('인증이 만료되었습니다. 다시 로그인하세요.');
-  const redirect = encodeURIComponent(window.location.pathname + window.location.search);
+  const redirect = encodeURIComponent(
+    window.location.pathname + window.location.search
+  );
   window.location.href = `/login?redirect=${redirect}`;
 }
 
@@ -34,7 +36,11 @@ api.interceptors.request.use((config) => {
 // 응답: ApiResponse<T> 래퍼 unwrap → snake_case→camelCase 변환(Blob 등 비객체는 보존), 401 → 재로그인
 api.interceptors.response.use(
   (response) => {
-    if (response.data && typeof response.data.success === 'boolean' && 'data' in response.data) {
+    if (
+      response.data &&
+      typeof response.data.success === 'boolean' &&
+      'data' in response.data
+    ) {
       response.data = response.data.data;
     }
     response.data = keysToCamel(response.data);

@@ -1,17 +1,17 @@
-'use client'
+'use client';
 
-import { useEffect, useRef } from 'react'
-import { usePathname, useSearchParams } from 'next/navigation'
-import LoadingBar, { type LoadingBarRef } from 'react-top-loading-bar'
+import { useEffect, useRef } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import LoadingBar, { type LoadingBarRef } from 'react-top-loading-bar';
 
 export function NavigationProgress() {
-  const ref = useRef<LoadingBarRef>(null)
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
+  const ref = useRef<LoadingBarRef>(null);
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   useEffect(() => {
-    ref.current?.complete()
-  }, [pathname, searchParams])
+    ref.current?.complete();
+  }, [pathname, searchParams]);
 
   return (
     <LoadingBar
@@ -20,5 +20,5 @@ export function NavigationProgress() {
       shadow={true}
       height={2}
     />
-  )
+  );
 }

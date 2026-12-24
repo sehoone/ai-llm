@@ -37,58 +37,58 @@ function LoginForm() {
   return (
     <form
       onSubmit={onSubmit}
-      className="w-full max-w-sm space-y-6 rounded-xl border border-slate-200 bg-white p-8 shadow-sm"
+      className='w-full max-w-sm space-y-6 rounded-xl border border-slate-200 bg-white p-8 shadow-sm'
     >
-      <div className="space-y-1 text-center">
-        <h1 className="text-xl font-semibold">로그인</h1>
-        <p className="text-sm text-slate-500">계정 정보로 로그인하세요.</p>
+      <div className='space-y-1 text-center'>
+        <h1 className='text-xl font-semibold'>로그인</h1>
+        <p className='text-sm text-slate-500'>계정 정보로 로그인하세요.</p>
       </div>
 
-      <div className="space-y-2">
-        <label htmlFor="username" className="text-sm font-medium">
+      <div className='space-y-2'>
+        <label htmlFor='username' className='text-sm font-medium'>
           아이디
         </label>
         <input
-          id="username"
-          autoComplete="username"
+          id='username'
+          autoComplete='username'
           autoFocus
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           disabled={loading}
           required
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
+          className='w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500'
         />
       </div>
 
-      <div className="space-y-2">
-        <label htmlFor="password" className="text-sm font-medium">
+      <div className='space-y-2'>
+        <label htmlFor='password' className='text-sm font-medium'>
           비밀번호
         </label>
         <input
-          id="password"
-          type="password"
-          autoComplete="current-password"
+          id='password'
+          type='password'
+          autoComplete='current-password'
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           disabled={loading}
           required
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
+          className='w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500'
         />
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className='text-sm text-red-600'>{error}</p>}
 
       <button
-        type="submit"
+        type='submit'
         disabled={loading}
-        className="w-full rounded-md bg-slate-900 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+        className='w-full rounded-md bg-slate-900 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60'
       >
         {loading ? '로그인 중…' : '로그인'}
       </button>
 
-      <p className="text-center text-sm text-slate-500">
+      <p className='text-center text-sm text-slate-500'>
         계정이 없으신가요?{' '}
-        <a href="/register" className="font-medium text-slate-900 underline">
+        <a href='/register' className='font-medium text-slate-900 underline'>
           회원가입
         </a>
       </p>
@@ -98,7 +98,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-svh items-center justify-center p-4">
+    <div className='flex min-h-svh items-center justify-center p-4'>
       <Suspense fallback={null}>
         <LoginForm />
       </Suspense>

@@ -6,7 +6,7 @@
 - 백엔드·인증(ID/PW → JWT, ADR-0009)·`packages/contracts` 타입은 `admin`과 **공유**한다.
 - nginx 단일 진입점에서 `/` → portal, `/admin` → admin, `/api/*` → api 로 라우팅.
 - 로그인(`/login`) · **셀프 가입(`/register`, role=USER)** + 인증 게이트(`(authenticated)`) + 랜딩.
-- **챗(`/chat`) — "클로드급" 코어(Phase 1, [portal-roadmap](../../docs/portal-roadmap.md))**:
+- **챗(`/chat`) — "클로드급" 코어(Phase 1, [portal-roadmap](../../docs/archive/portal-roadmap.md))**:
   shadcn + 라이트/다크 테마 · **마크다운/코드 렌더링**(스트리밍 안전) · 스트리밍 **중단**·**복사**·**재생성** ·
   대화 **이름변경·삭제·검색** · 빈 상태+추천 프롬프트 · 모바일 드로어.
   - HITL 승인·첨부·아티팩트는 미지원(Phase 2~3). 가입 남용 방지는 1차 레이트리밋만.

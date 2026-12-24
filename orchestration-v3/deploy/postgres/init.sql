@@ -575,3 +575,80 @@ ALTER TABLE llmonl.rag_group_config ADD COLUMN IF NOT EXISTS plugin_id TEXT;
 CREATE INDEX IF NOT EXISTS idx_connector_plugin_id ON llmonl.connector (plugin_id);
 CREATE INDEX IF NOT EXISTS idx_skill_plugin_id ON llmonl.skill (plugin_id);
 CREATE INDEX IF NOT EXISTS idx_rag_group_plugin_id ON llmonl.rag_group_config (plugin_id);
+
+-- ─────────────────────────────────────────────────────────────
+-- access 도메인 (ADR-0034): 범용 리소스 grant + 사용자 그룹 (접근 제어 primitive).
+-- 리소스 횡단 — 특정 도메인에 묶이지 않는다(resource_type 문자열로 느슨 결합). FK 없음.
+-- ─────────────────────────────────────────────────────────────
+
+-- 공용 그룹(부서·팀). users.role(단일값)과 직교하는 다대다.
+CREATE TABLE IF NOT EXISTS llmonl.user_group (
+    id          TEXT      PRIMARY KEY,                  -- uuid
+    name        TEXT      NOT NULL,
+    description TEXT,
+    created_at  TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS llmonl.user_group_member (
+    id         TEXT      PRIMARY KEY,                   -- uuid
+    group_id   TEXT      NOT NULL,
+    user_id    BIGINT    NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    UNIQUE (group_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_user_group_member_group ON llmonl.user_group_member (group_id);
+CREATE INDEX IF NOT EXISTS idx_user_group_member_user ON llmonl.user_group_member (user_id);
+
+-- 범용 접근 부여 — (resource_type, resource_id) × (subject_type, subject_id). allow-only.
+-- grant가 하나도 없으면 비노출(안전 기본값).
+CREATE TABLE IF NOT EXISTS llmonl.resource_grant (
+    id            TEXT      PRIMARY KEY,                -- uuid
+    resource_type TEXT      NOT NULL,                   -- assistant | rag_group | plugin | …
+    resource_id   TEXT      NOT NULL,
+    subject_type  TEXT      NOT NULL,                   -- all | role | user | group
+    subject_id    TEXT,                                 -- role명 | user.id | group.id | NULL(all)
+    created_at    TIMESTAMP NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_resource_grant_resource ON llmonl.resource_grant (resource_type, resource_id);
+CREATE INDEX IF NOT EXISTS idx_resource_grant_subject ON llmonl.resource_grant (subject_type, subject_id);
+
+-- ─────────────────────────────────────────────────────────────
+-- assistant 도메인 (ADR-0033): admin 저작 독립 챗 서비스(한정 이용).
+-- 원시(skill·connector·tool_policy·llm_resource·rag)를 참조·합성만 한다(engine 무변경).
+-- 가시성은 resource_grant(resource_type='assistant')에 위임. category_id는 plugin_category 재사용.
+-- ─────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS llmonl.assistant (
+    id              TEXT      PRIMARY KEY,              -- uuid
+    category_id     TEXT,                               -- → plugin_category.id (nullable, FK 없음)
+    name            TEXT      NOT NULL,
+    description     TEXT,
+    icon            TEXT      NOT NULL DEFAULT 'bot',
+    color           TEXT      NOT NULL DEFAULT '#6366f1',
+    instructions    TEXT      NOT NULL DEFAULT '',      -- 시스템 프롬프트(강제)
+    llm_resource_id BIGINT,                             -- 강제 모델(nullable → chat 기본 폴백)
+    rag_group       TEXT,                               -- 강제 지식
+    status          TEXT      NOT NULL DEFAULT 'draft', -- draft | published | deprecated
+    sort_order      INT       NOT NULL DEFAULT 0,
+    author_id       BIGINT,                             -- 저작 관리자
+    created_at      TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_assistant_category_id ON llmonl.assistant (category_id);
+CREATE INDEX IF NOT EXISTS idx_assistant_status ON llmonl.assistant (status);
+
+-- 번들 구성 — 어시스턴트가 참조하는 원시(connector/skill/tool_policy). plugin_item과 동형.
+CREATE TABLE IF NOT EXISTS llmonl.assistant_item (
+    id           TEXT  PRIMARY KEY,                     -- uuid
+    assistant_id TEXT  NOT NULL,
+    item_type    TEXT  NOT NULL,                        -- connector | skill | tool_policy
+    ref_id       TEXT,                                  -- connector/skill id(tool_policy면 NULL)
+    config       JSONB NOT NULL DEFAULT '{}',
+    sort         INT   NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_assistant_item_assistant ON llmonl.assistant_item (assistant_id);
+
+-- 세션↔어시스턴트 바인딩 (ADR-0033 §5). NULL = 일반/프로젝트 대화. project_id와 상호 배타.
+ALTER TABLE llmonl.chat_session ADD COLUMN IF NOT EXISTS assistant_id TEXT;
+CREATE INDEX IF NOT EXISTS idx_chat_session_assistant_id ON llmonl.chat_session (assistant_id);

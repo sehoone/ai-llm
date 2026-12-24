@@ -1,11 +1,11 @@
-'use client'
+'use client';
 
-import { useEffect } from 'react'
-import { usePathname } from 'next/navigation'
-import { Mic, Pause, Play, Save, Square, Trash2 } from 'lucide-react'
-import { useRecorderStore } from '@/stores/recorder-store'
-import { Button } from '@/components/ui/button'
-import { formatTimestamp } from './lib'
+import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
+import { Mic, Pause, Play, Save, Square, Trash2 } from 'lucide-react';
+import { useRecorderStore } from '@/stores/recorder-store';
+import { Button } from '@/components/ui/button';
+import { formatTimestamp } from './lib';
 
 /**
  * Global floating recording bar. Mounted once in the authenticated app shell so
@@ -13,31 +13,41 @@ import { formatTimestamp } from './lib'
  * between menus. Also warns before unload and recovers an interrupted recording.
  */
 export function RecordingBar() {
-  const pathname = usePathname()
-  const { status, elapsedMs, pause, resume, stop, discard, setSaveOpen, recover } = useRecorderStore()
+  const pathname = usePathname();
+  const {
+    status,
+    elapsedMs,
+    pause,
+    resume,
+    stop,
+    discard,
+    setSaveOpen,
+    recover,
+  } = useRecorderStore();
 
   // Attempt one-time recovery of an interrupted recording on app load.
   useEffect(() => {
-    void recover()
-  }, [recover])
+    void recover();
+  }, [recover]);
 
   // Warn before leaving/reloading while there is unsaved audio.
   useEffect(() => {
-    const unsaved = status === 'recording' || status === 'paused' || status === 'stopped'
-    if (!unsaved) return
+    const unsaved =
+      status === 'recording' || status === 'paused' || status === 'stopped';
+    if (!unsaved) return;
     const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', handler)
-    return () => window.removeEventListener('beforeunload', handler)
-  }, [status])
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [status]);
 
-  if (status === 'idle') return null
+  if (status === 'idle') return null;
 
-  const onMeetingPage = pathname?.startsWith('/meeting-minutes')
-  const recording = status === 'recording'
-  const stopped = status === 'stopped'
+  const onMeetingPage = pathname?.startsWith('/meeting-minutes');
+  const recording = status === 'recording';
+  const stopped = status === 'stopped';
 
   return (
     <div className='fixed bottom-4 left-1/2 z-50 -translate-x-1/2'>
@@ -45,11 +55,19 @@ export function RecordingBar() {
         {stopped ? (
           <>
             <Mic className='h-4 w-4 text-emerald-500' />
-            <span className='text-sm font-medium'>녹음 완료 · {formatTimestamp(elapsedMs)}</span>
+            <span className='text-sm font-medium'>
+              녹음 완료 · {formatTimestamp(elapsedMs)}
+            </span>
             <Button size='sm' className='h-8' onClick={() => setSaveOpen(true)}>
               <Save className='mr-1.5 h-4 w-4' /> 저장하기
             </Button>
-            <Button size='sm' variant='ghost' className='h-8 w-8 p-0' onClick={discard} title='삭제'>
+            <Button
+              size='sm'
+              variant='ghost'
+              className='h-8 w-8 p-0'
+              onClick={discard}
+              title='삭제'
+            >
               <Trash2 className='h-4 w-4' />
             </Button>
           </>
@@ -62,21 +80,40 @@ export function RecordingBar() {
               {recording ? 'REC' : '일시정지'} · {formatTimestamp(elapsedMs)}
             </span>
             {recording ? (
-              <Button size='sm' variant='secondary' className='h-8' onClick={pause}>
+              <Button
+                size='sm'
+                variant='secondary'
+                className='h-8'
+                onClick={pause}
+              >
                 <Pause className='mr-1.5 h-4 w-4' /> 일시정지
               </Button>
             ) : (
-              <Button size='sm' variant='secondary' className='h-8' onClick={resume}>
+              <Button
+                size='sm'
+                variant='secondary'
+                className='h-8'
+                onClick={resume}
+              >
                 <Play className='mr-1.5 h-4 w-4' /> 재개
               </Button>
             )}
-            <Button size='sm' variant='destructive' className='h-8' onClick={stop}>
+            <Button
+              size='sm'
+              variant='destructive'
+              className='h-8'
+              onClick={stop}
+            >
               <Square className='mr-1.5 h-4 w-4' /> 정지
             </Button>
-            {!onMeetingPage && <span className='text-xs text-muted-foreground'>다른 메뉴 사용 중에도 녹음됩니다</span>}
+            {!onMeetingPage && (
+              <span className='text-xs text-muted-foreground'>
+                다른 메뉴 사용 중에도 녹음됩니다
+              </span>
+            )}
           </>
         )}
       </div>
     </div>
-  )
+  );
 }

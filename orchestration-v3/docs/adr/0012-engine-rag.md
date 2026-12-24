@@ -5,7 +5,7 @@
 - 결정자: sehoon
 - 관련: [ADR-0005](0005-ai-engine-layer.md)(경계), [ADR-0010](0010-engine-llm-provider.md)(LiteLLM·LlmConfig), [ADR-0011](0011-chat-streaming-contract.md)(chat 주입 지점), [ADR-0008](0008-chat-human-approval.md)(도구 티어)
 - 참조: V2 `rag/services/rag_service.py`, `common/services/embedding.py`, `rag/models/*`, `common/langgraph/graph.py`(`_inject_rag_context`)
-- 로드맵: [v2-chat-migration-roadmap](../v2-chat-migration-roadmap.md) Phase 2
+- 로드맵: [v2-chat-migration-roadmap](../archive/v2-chat-migration-roadmap.md) Phase 2
 
 ## Context (맥락)
 

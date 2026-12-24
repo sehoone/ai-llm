@@ -1,15 +1,21 @@
 'use client';
 
 import * as React from 'react';
-import { toast } from 'sonner';
 import { Download, FileText, Image as ImageIcon } from 'lucide-react';
-import { Markdown } from '@/components/markdown';
-import { MessageActions } from '@/components/chat/message-actions';
-import { TypingIndicator } from '@/components/chat/typing-indicator';
+import { toast } from 'sonner';
 import { chatApi, type AttachmentMeta, type ChatMessage } from '@/api/chat';
 import { formatSize, isImageType } from '@/lib/files';
+import { MessageActions } from '@/components/chat/message-actions';
+import { TypingIndicator } from '@/components/chat/typing-indicator';
+import { Markdown } from '@/components/markdown';
 
-function Attachments({ items, alignEnd }: { items: AttachmentMeta[]; alignEnd?: boolean }) {
+function Attachments({
+  items,
+  alignEnd,
+}: {
+  items: AttachmentMeta[];
+  alignEnd?: boolean;
+}) {
   async function download(a: AttachmentMeta) {
     if (a.id == null) return;
     try {
@@ -25,20 +31,24 @@ function Attachments({ items, alignEnd }: { items: AttachmentMeta[]; alignEnd?: 
         return (
           <button
             key={a.id ?? i}
-            type="button"
+            type='button'
             disabled={!clickable}
             onClick={() => download(a)}
             title={clickable ? '다운로드' : a.filename}
-            className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs transition enabled:hover:bg-accent disabled:cursor-default"
+            className='flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs transition enabled:hover:bg-accent disabled:cursor-default'
           >
             {isImageType(a.contentType) ? (
-              <ImageIcon className="size-4 shrink-0 text-muted-foreground" />
+              <ImageIcon className='size-4 shrink-0 text-muted-foreground' />
             ) : (
-              <FileText className="size-4 shrink-0 text-muted-foreground" />
+              <FileText className='size-4 shrink-0 text-muted-foreground' />
             )}
-            <span className="max-w-[160px] truncate">{a.filename}</span>
-            <span className="text-muted-foreground">{formatSize(a.fileSize)}</span>
-            {clickable && <Download className="size-3.5 shrink-0 text-muted-foreground" />}
+            <span className='max-w-[160px] truncate'>{a.filename}</span>
+            <span className='text-muted-foreground'>
+              {formatSize(a.fileSize)}
+            </span>
+            {clickable && (
+              <Download className='size-3.5 shrink-0 text-muted-foreground' />
+            )}
           </button>
         );
       })}
@@ -62,9 +72,11 @@ export const MessageBubble = React.memo(function MessageBubble({
 
   if (message.role === 'user') {
     return (
-      <div className="flex flex-col items-end gap-1.5">
-        {attachments && attachments.length > 0 && <Attachments items={attachments} alignEnd />}
-        <div className="max-w-[80%] rounded-2xl bg-primary px-4 py-2 text-sm whitespace-pre-wrap text-primary-foreground">
+      <div className='flex flex-col items-end gap-1.5'>
+        {attachments && attachments.length > 0 && (
+          <Attachments items={attachments} alignEnd />
+        )}
+        <div className='max-w-[80%] rounded-2xl bg-primary px-4 py-2 text-sm whitespace-pre-wrap text-primary-foreground'>
           {message.content}
         </div>
       </div>
@@ -72,22 +84,29 @@ export const MessageBubble = React.memo(function MessageBubble({
   }
 
   return (
-    <div className="group/msg flex justify-start">
-      <div className="w-full max-w-[80%]">
+    <div className='group/msg flex justify-start'>
+      <div className='w-full max-w-[80%]'>
         {message.content ? (
           <Markdown content={message.content} />
         ) : streaming ? (
           <TypingIndicator />
         ) : null}
         {message.status === 'aborted' && (
-          <div className="mt-1.5 text-xs text-muted-foreground">중단됨 — 재생성하여 이어갈 수 있습니다.</div>
+          <div className='mt-1.5 text-xs text-muted-foreground'>
+            중단됨 — 재생성하여 이어갈 수 있습니다.
+          </div>
         )}
         {attachments && attachments.length > 0 && (
-          <div className="mt-2">
+          <div className='mt-2'>
             <Attachments items={attachments} />
           </div>
         )}
-        {showActions && <MessageActions content={message.content} onRegenerate={onRegenerate} />}
+        {showActions && (
+          <MessageActions
+            content={message.content}
+            onRegenerate={onRegenerate}
+          />
+        )}
       </div>
     </div>
   );

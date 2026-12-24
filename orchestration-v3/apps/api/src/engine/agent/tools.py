@@ -26,7 +26,7 @@ ASK_USER_TOOL = ToolSpec(
     kind=ToolKind.INTERRUPT,
 )
 
-# 실모델 bind_tools용 OpenAI 함수 스키마 (ADR-0025 §4). registry ToolSpec은 bind 불가라 별도 정의.
+# 실모델 bind_tools용 OpenAI 함수 스키마. registry ToolSpec은 bind 불가라 별도 정의.
 ASK_USER_SCHEMA: dict[str, Any] = {
     "type": "function",
     "function": {
@@ -64,7 +64,7 @@ ASK_USER_SCHEMA: dict[str, Any] = {
 
 
 def interrupt_tool_schemas() -> list[dict[str, Any]]:
-    """실모델에 bind할 INTERRUPT 도구 스키마 목록 (ADR-0025). 현재 ask_user 1종."""
+    """실모델에 bind할 INTERRUPT 도구 스키마 목록. 현재 ask_user 1종."""
     return [ASK_USER_SCHEMA]
 
 
@@ -89,10 +89,10 @@ def _charge(amount: int) -> str:
 
 
 def default_registry() -> ToolRegistry:
-    """데모 기본 레지스트리. 티어별 대표 도구 + 되묻기(ask_user, ADR-0025)."""
+    """데모 기본 레지스트리. 티어별 대표 도구 + 되묻기(ask_user)."""
     return ToolRegistry(
         [
-            ASK_USER_TOOL,  # 되묻기 — 실모델에 bind되는 내장 능력 (ADR-0025)
+            ASK_USER_TOOL,  # 되묻기 — 실모델에 bind되는 내장 능력
             ToolSpec(
                 name="search_docs",
                 description="문서를 검색한다(읽기 전용).",

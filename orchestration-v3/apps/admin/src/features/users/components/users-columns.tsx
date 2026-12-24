@@ -1,12 +1,12 @@
-import { type ColumnDef } from '@tanstack/react-table'
-import { cn } from '@/lib/utils'
-import { Badge } from '@/components/ui/badge'
-import { Checkbox } from '@/components/ui/checkbox'
-import { DataTableColumnHeader } from '@/components/data-table'
-import { LongText } from '@/components/long-text'
-import { callTypes, roles } from '../data/data'
-import { type User } from '../data/schema'
-import { DataTableRowActions } from './data-table-row-actions'
+import { type ColumnDef } from '@tanstack/react-table';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { DataTableColumnHeader } from '@/components/data-table';
+import { LongText } from '@/components/long-text';
+import { callTypes, roles } from '../data/data';
+import { type User } from '../data/schema';
+import { DataTableRowActions } from './data-table-row-actions';
 
 export const usersColumns: ColumnDef<User>[] = [
   {
@@ -67,18 +67,18 @@ export const usersColumns: ColumnDef<User>[] = [
       <DataTableColumnHeader column={column} title='Status' />
     ),
     cell: ({ row }) => {
-      const { status } = row.original
-      const badgeColor = callTypes.get(status)
+      const { status } = row.original;
+      const badgeColor = callTypes.get(status);
       return (
         <div className='flex space-x-2'>
           <Badge variant='outline' className={cn('capitalize', badgeColor)}>
             {row.getValue('status')}
           </Badge>
         </div>
-      )
+      );
     },
     filterFn: (row, id, value) => {
-      return value.includes(row.getValue(id))
+      return value.includes(row.getValue(id));
     },
     enableHiding: false,
     enableSorting: false,
@@ -89,8 +89,8 @@ export const usersColumns: ColumnDef<User>[] = [
       <DataTableColumnHeader column={column} title='Role' />
     ),
     cell: ({ row }) => {
-      const { role } = row.original
-      const userType = roles.find(({ value }) => value === role)
+      const { role } = row.original;
+      const userType = roles.find(({ value }) => value === role);
 
       return (
         <div className='flex items-center gap-x-2'>
@@ -99,10 +99,10 @@ export const usersColumns: ColumnDef<User>[] = [
           )}
           <span className='text-sm capitalize'>{role.toLowerCase()}</span>
         </div>
-      )
+      );
     },
     filterFn: (row, id, value) => {
-      return value.includes(row.getValue(id))
+      return value.includes(row.getValue(id));
     },
     enableSorting: false,
     enableHiding: false,
@@ -111,4 +111,4 @@ export const usersColumns: ColumnDef<User>[] = [
     id: 'actions',
     cell: DataTableRowActions,
   },
-]
+];

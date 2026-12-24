@@ -1,12 +1,12 @@
-import { Palette, Wrench, UserCog } from 'lucide-react'
-import { Separator } from '@/components/ui/separator'
-import { ConfigDrawer } from '@/components/config-drawer'
-import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
-import { SidebarNav } from './components/sidebar-nav'
+import { Palette, Wrench, UserCog } from 'lucide-react';
+import { Separator } from '@/components/ui/separator';
+import { ConfigDrawer } from '@/components/config-drawer';
+import { Header } from '@/components/layout/header';
+import { Main } from '@/components/layout/main';
+import { ProfileDropdown } from '@/components/profile-dropdown';
+import { Search } from '@/components/search';
+import { ThemeSwitch } from '@/components/theme-switch';
+import { SidebarNav } from './components/sidebar-nav';
 
 const sidebarNavItems = [
   {
@@ -24,7 +24,7 @@ const sidebarNavItems = [
     href: '/settings/appearance',
     icon: <Palette size={18} />,
   },
-]
+];
 
 export function Settings({ children }: { children: React.ReactNode }) {
   return (
@@ -53,11 +53,9 @@ export function Settings({ children }: { children: React.ReactNode }) {
           <aside className='top-0 lg:sticky lg:w-1/5'>
             <SidebarNav items={sidebarNavItems} />
           </aside>
-          <div className='flex w-full overflow-y-hidden p-1'>
-            {children}
-          </div>
+          <div className='flex w-full overflow-y-hidden p-1'>{children}</div>
         </div>
       </Main>
     </>
-  )
+  );
 }

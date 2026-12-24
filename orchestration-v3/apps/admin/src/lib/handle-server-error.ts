@@ -1,11 +1,11 @@
-import { AxiosError } from 'axios'
-import { toast } from 'sonner'
-import { logger } from './logger'
+import { AxiosError } from 'axios';
+import { toast } from 'sonner';
+import { logger } from './logger';
 
 export function handleServerError(error: unknown) {
-  logger.debug(error)
+  logger.debug(error);
 
-  let errMsg = 'Something went wrong!'
+  let errMsg = 'Something went wrong!';
 
   if (
     error &&
@@ -13,14 +13,15 @@ export function handleServerError(error: unknown) {
     'status' in error &&
     Number(error.status) === 204
   ) {
-    errMsg = 'Content not found.'
+    errMsg = 'Content not found.';
   }
 
   if (error instanceof AxiosError) {
-    const data = error.response?.data
-    const detail = data?.detail
-    errMsg = (typeof detail === 'string' ? detail : null) ?? data?.title ?? errMsg
+    const data = error.response?.data;
+    const detail = data?.detail;
+    errMsg =
+      (typeof detail === 'string' ? detail : null) ?? data?.title ?? errMsg;
   }
 
-  toast.error(errMsg)
+  toast.error(errMsg);
 }

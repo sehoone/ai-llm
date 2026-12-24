@@ -1,6 +1,6 @@
 """ChatLiteLLM 기반 모델 어댑터 (ADR-0010 §1·§4).
 
-`LlmChatModel`은 그래프의 `ChatModel` 프로토콜(ADR-0008)을 만족하는 **동기 invoke** 어댑터로,
+`LlmChatModel`은 그래프의 `ChatModel` 프로토콜을 만족하는 **동기 invoke** 어댑터로,
 시스템 프롬프트가 없으면 선주입한다. `build_chat_model`은 주입된 `LlmConfig`만으로 모델을 조립한다
 (순수 — DB 미의존).
 """
@@ -38,7 +38,7 @@ class LlmChatModel:
         msgs = list(messages)
         if self._system_prompt and not any(isinstance(m, SystemMessage) for m in msgs):
             msgs = [SystemMessage(content=self._system_prompt), *msgs]
-        # config 포워딩 → LangGraph stream_mode="messages" 토큰 콜백 전파 (ADR-0011 §2).
+        # config 포워딩 → LangGraph stream_mode="messages" 토큰 콜백 전파.
         result = self._runnable.invoke(msgs, config=config) if config is not None else self._runnable.invoke(msgs)
         if isinstance(result, AIMessage):
             return result
@@ -46,7 +46,7 @@ class LlmChatModel:
         return AIMessage(content=getattr(result, "content", str(result)))
 
     async def ainvoke(self, messages: list[BaseMessage], config: Any = None) -> AIMessage:
-        """`invoke`의 async 버전 (ADR-0026). 그래프 노드가 **취소 가능한** 모델 호출로 사용한다.
+        """`invoke`의 async 버전. 그래프 노드가 **취소 가능한** 모델 호출로 사용한다.
 
         클라이언트 연결 종료 시 태스크 취소가 이 await를 통해 내부 LLM 호출(astream/httpx)까지
         전파돼 토큰 생성·과금이 즉시 멈춘다. system prompt 선주입·config 포워딩은 `invoke`와 동일.
@@ -92,7 +92,7 @@ def build_chat_model(
 
     `tools`가 있으면 bind_tools(Phase 2+ 실도구용 — Phase 0 chat 기본 경로는 비움).
     """
-    # streaming=True → .invoke()도 토큰 콜백을 발생시켜 messages 모드가 조각을 포착 (ADR-0011 §2).
+    # streaming=True → .invoke()도 토큰 콜백을 발생시켜 messages 모드가 조각을 포착.
     params: dict[str, Any] = {"model": config.model_id, "streaming": True}
     if config.api_key:
         params["api_key"] = config.api_key

@@ -22,7 +22,7 @@ _VALID_ROLES = {r.value for r in UserRole}
 
 
 def register(session: Session, username: str, email: str, password: str) -> User:
-    """사용자 셀프 가입(ADR-0020) — role=USER로 생성 후 반환.
+    """사용자 셀프 가입 — role=USER로 생성 후 반환.
 
     role은 요청에서 받지 않고 서버가 USER로 고정한다(권한 상승 방지 — 승격은 관리자 전용).
     username/email 중복은 409. (이메일 인증·레이트리밋 등 남용 방지는 후속 과제.)
@@ -61,7 +61,7 @@ _DUMMY_HASH = hash_password("x")
 
 
 def ensure_seed_admin(session: Session) -> None:
-    """최초 로그인용 seed SUPERADMIN을 보장. 비밀번호 미설정 시 건너뜀."""
+    """최초 로그인용 seed SYSADMIN을 보장. 비밀번호 미설정 시 건너뜀."""
     if not settings.seed_admin_password:
         return
     repo = UserRepository(session)
@@ -71,7 +71,7 @@ def ensure_seed_admin(session: Session) -> None:
         username=settings.seed_admin_username,
         email=settings.seed_admin_email,
         hashed_password=hash_password(settings.seed_admin_password),
-        role=UserRole.SUPERADMIN,
+        role=UserRole.SYSADMIN,
     )
     repo.save(user)
     logger.info("seed 관리자 생성: %s", settings.seed_admin_username)

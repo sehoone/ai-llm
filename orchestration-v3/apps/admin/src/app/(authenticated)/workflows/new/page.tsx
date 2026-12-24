@@ -1,5 +1,5 @@
-import { WorkflowEditor } from '@/features/workflows/editor'
+import { WorkflowEditor } from '@/features/workflows/editor';
 
 export default function NewWorkflowPage() {
-  return <WorkflowEditor />
+  return <WorkflowEditor />;
 }

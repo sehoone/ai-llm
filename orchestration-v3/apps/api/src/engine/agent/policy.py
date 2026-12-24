@@ -49,7 +49,7 @@ class PolicyResult:
 
 
 class ApprovalPolicy:
-    """도구 레지스트리 + 컨텍스트로 승인 결정을 내린다 (ADR-0008 §1)."""
+    """도구 레지스트리 + 컨텍스트로 승인 결정을 내린다."""
 
     def __init__(self, registry: ToolRegistry) -> None:
         self._registry = registry
@@ -57,7 +57,7 @@ class ApprovalPolicy:
     def evaluate(self, call: ToolCall, ctx: PolicyContext) -> PolicyResult:
         spec = self._registry.get(call.name)
 
-        # 미등록 도구 = 기본 거부 (ADR-0008 §1).
+        # 미등록 도구 = 기본 거부.
         if spec is None:
             return PolicyResult(Decision.BLOCK, RiskTier.BLOCK, False, f"미등록 도구: {call.name}")
 

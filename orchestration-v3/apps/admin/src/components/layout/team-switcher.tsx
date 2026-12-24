@@ -1,5 +1,5 @@
-import * as React from 'react'
-import Link from 'next/link'
+import * as React from 'react';
+import Link from 'next/link';
 // import { ChevronsUpDown, Plus } from 'lucide-react'
 // import {
 //   DropdownMenu,
@@ -14,18 +14,18 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from '@/components/ui/sidebar'
+} from '@/components/ui/sidebar';
 
 type TeamSwitcherProps = {
   teams: {
-    name: string
-    logo: React.ElementType
-    plan: string
-  }[]
-}
+    name: string;
+    logo: React.ElementType;
+    plan: string;
+  }[];
+};
 
 export function TeamSwitcher({ teams }: TeamSwitcherProps) {
-  const [activeTeam] = React.useState(teams[0])
+  const [activeTeam] = React.useState(teams[0]);
 
   return (
     <SidebarMenu>
@@ -95,5 +95,5 @@ export function TeamSwitcher({ teams }: TeamSwitcherProps) {
         </DropdownMenu> */}
       </SidebarMenuItem>
     </SidebarMenu>
-  )
+  );
 }

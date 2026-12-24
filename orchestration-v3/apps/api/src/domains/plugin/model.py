@@ -1,7 +1,7 @@
 """plugin 도메인 테이블 (ADR-0030). schema: llmonl.
 
 플러그인은 능력 원시(connector·skill·rag·tool_policy)를 **참조·합성하는 설치형 번들**이다 —
-원시를 재구현하지 않는다(ADR-0030 §1). 따라서 AI 연산은 없고(ADR-0005 경계) 도메인은
+원시를 재구현하지 않는다. 따라서 AI 연산은 없고(ADR-0005 경계) 도메인은
 패키징·배포·거버넌스만 소유한다. FK 없음(connector/skill/project 관례) — 연쇄 정리는
 repository가 수행한다.
 
@@ -51,7 +51,7 @@ class Plugin(SQLModel, table=True):
     color: str = Field(default="#6366f1")
     version: str = Field(default="0.1.0")
     status: str = Field(default="draft", index=True)  # draft | published | deprecated
-    visibility: str = Field(default="all")  # all | role:<name> (역할별 가시성 — ADR-0030 §5)
+    visibility: str = Field(default="all")  # all | role:<name> (역할별 가시성)
     sort_order: int = Field(default=0)
     author_id: int | None = Field(default=None)
     created_at: NaiveDatetime = Field(default_factory=datetime.utcnow)

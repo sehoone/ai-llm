@@ -1,7 +1,6 @@
 """chat 도메인 라우터 (ADR-0008).
 
 - 메시지 전송·승인 재개는 SSE(text/event-stream) 스트림.
-- 승인(HITL) 메커니즘은 ADR-0008 참고.
 """
 
 from __future__ import annotations
@@ -37,11 +36,11 @@ _SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 
 
 def _sse_response(stream: AsyncIterator[str]) -> StreamingResponse:
-    """async 제너레이터를 SSE 응답으로 감싼다 (ADR-0026).
+    """async 제너레이터를 SSE 응답으로 감싼다.
 
     서비스 스트림이 async 제너레이터라, 클라이언트 연결 종료 시 Starlette가 이 응답 태스크를
     취소한다. 취소는 `astream` await를 통해 모델까지 전파돼 생성이 멈추고, 서비스의
-    취소 핸들러가 부분 응답을 영속한다 — 별도 disconnect 폴링이 불필요하다(ADR-0025 §5 한계 해소).
+    취소 핸들러가 부분 응답을 영속한다 — 별도 disconnect 폴링이 불필요하다.
     """
     return StreamingResponse(stream, media_type="text/event-stream", headers=_SSE_HEADERS)
 
@@ -52,7 +51,9 @@ def create_session(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[SessionResponse]:
-    s = ChatService(session).create_session(user, req.title, project_id=req.project_id)
+    s = ChatService(session).create_session(
+        user, req.title, project_id=req.project_id, assistant_id=req.assistant_id
+    )
     return ApiResponse.ok(SessionResponse.from_model(s))
 
 
@@ -107,7 +108,7 @@ async def send_message(
 ) -> StreamingResponse:
     """메시지 전송. CONFIRM 도구를 만나면 `event: approval_required`를 내고 스트림을 닫는다."""
     svc = ChatService(session)
-    svc.validate_files(req.files)  # 스트림 시작 전 검증 → 깔끔한 400 (ADR-0016 §5)
+    svc.validate_files(req.files)  # 스트림 시작 전 검증 → 깔끔한 400
     stream = svc.stream_message(
         session_id, user, req.content, req.llm_resource_id, req.rag_group, req.files, req.skill_ids
     )
@@ -121,7 +122,7 @@ async def regenerate_message(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
-    """마지막 답변을 새로 생성(SSE) — 직전 assistant 턴 교체 (ADR-0020)."""
+    """마지막 답변을 새로 생성(SSE) — 직전 assistant 턴 교체."""
     stream = ChatService(session).regenerate(session_id, user, req.llm_resource_id)
     return _sse_response(stream)
 
@@ -131,7 +132,7 @@ def delete_memory(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[None]:
-    """현재 사용자의 모든 장기 메모리 삭제 (ADR-0015)."""
+    """현재 사용자의 모든 장기 메모리 삭제."""
     ChatService(session).delete_memory(user)
     return ApiResponse.ok(None)
 
@@ -166,7 +167,7 @@ def download_attachment(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
-    """첨부 다운로드 — 소유자 또는 관리자 (ADR-0014 §4). MinIO 객체를 프록시 스트림(ADR-0017 §4)."""
+    """첨부 다운로드 — 소유자 또는 관리자. MinIO 객체를 프록시 스트림."""
     stream, filename, content_type = ChatService(session).download_attachment(user, attachment_id)
     disposition = f"attachment; filename*=UTF-8''{quote(filename)}"
     return StreamingResponse(
@@ -181,7 +182,7 @@ async def submit_approvals(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
-    """승인/거부 결정을 제출하고 그래프 실행을 이어서 스트림한다(ADR-0008 §4)."""
+    """승인/거부 결정을 제출하고 그래프 실행을 이어서 스트림한다."""
     stream = ChatService(session).resume(session_id, user, req.group_key, req.decisions)
     return _sse_response(stream)
 
@@ -193,7 +194,7 @@ async def submit_clarification(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
-    """되묻기(ask_user) 응답을 제출하고 그래프 실행을 이어서 스트림한다(ADR-0025 §4)."""
+    """되묻기(ask_user) 응답을 제출하고 그래프 실행을 이어서 스트림한다."""
     stream = ChatService(session).resume_clarify(
         session_id, user, req.tool_call_id, req.answer.text, req.answer.value
     )

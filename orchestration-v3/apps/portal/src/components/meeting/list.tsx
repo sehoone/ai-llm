@@ -1,44 +1,48 @@
-'use client'
+'use client';
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { useQuery } from '@tanstack/react-query'
-import { Mic, Plus, Trash2 } from 'lucide-react'
-import { meetingApi } from '@/api/meetings'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { usePageHeader } from '@/hooks/use-page-header'
-import { StatusBadge } from './status-badge'
-import { NewMeetingDialog } from './new-meeting-dialog'
-import { formatDuration, isProcessing } from './lib'
-import { logger } from '@/lib/logger'
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { Mic, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { meetingApi } from '@/api/meetings';
+import { logger } from '@/lib/logger';
+import { usePageHeader } from '@/hooks/use-page-header';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { formatDuration, isProcessing } from './lib';
+import { NewMeetingDialog } from './new-meeting-dialog';
+import { StatusBadge } from './status-badge';
 
 export function MeetingList() {
-  const router = useRouter()
-  const [dialogOpen, setDialogOpen] = useState(false)
+  const router = useRouter();
+  const [dialogOpen, setDialogOpen] = useState(false);
 
-  const { data: meetings = [], isLoading, refetch } = useQuery({
+  const {
+    data: meetings = [],
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ['meetings'],
     queryFn: meetingApi.list,
     refetchInterval: (query) => {
-      const items = query.state.data
-      return items && items.some((m) => isProcessing(m.status)) ? 3000 : false
+      const items = query.state.data;
+      return items && items.some((m) => isProcessing(m.status)) ? 3000 : false;
     },
-  })
+  });
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation()
-    if (!confirm('이 회의록을 삭제하시겠습니까?')) return
+    e.stopPropagation();
+    if (!confirm('이 회의록을 삭제하시겠습니까?')) return;
     try {
-      await meetingApi.remove(id)
-      toast.success('삭제되었습니다.')
-      refetch()
+      await meetingApi.remove(id);
+      toast.success('삭제되었습니다.');
+      refetch();
     } catch (error) {
-      logger.error(error)
-      toast.error('삭제에 실패했습니다.')
+      logger.error(error);
+      toast.error('삭제에 실패했습니다.');
     }
-  }
+  };
 
   usePageHeader(
     {
@@ -54,11 +58,13 @@ export function MeetingList() {
       ),
     },
     []
-  )
+  );
 
   return (
     <div className='mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 md:p-8'>
-      <p className='text-sm text-muted-foreground'>녹음 또는 파일로 회의록을 자동 생성합니다.</p>
+      <p className='text-sm text-muted-foreground'>
+        녹음 또는 파일로 회의록을 자동 생성합니다.
+      </p>
 
       <div className='overflow-hidden rounded-lg border'>
         {/* header row */}
@@ -93,7 +99,9 @@ export function MeetingList() {
               <span className='w-28 shrink-0'>
                 <StatusBadge status={m.status} />
               </span>
-              <span className='w-16 shrink-0'>{formatDuration(m.audioDurationSec)}</span>
+              <span className='w-16 shrink-0'>
+                {formatDuration(m.audioDurationSec)}
+              </span>
               <span className='hidden w-40 shrink-0 text-muted-foreground sm:block'>
                 {new Date(m.createdAt).toLocaleString('ko-KR')}
               </span>
@@ -112,7 +120,11 @@ export function MeetingList() {
         )}
       </div>
 
-      <NewMeetingDialog open={dialogOpen} onOpenChange={setDialogOpen} onCreated={refetch} />
+      <NewMeetingDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        onCreated={refetch}
+      />
     </div>
-  )
+  );
 }

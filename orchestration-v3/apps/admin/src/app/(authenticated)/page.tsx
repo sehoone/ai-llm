@@ -1,7 +1,7 @@
-'use client'
+'use client';
 
-import { Dashboard } from '@/features/dashboard'
+import { Dashboard } from '@/features/dashboard';
 
 export default function Page() {
-  return <Dashboard />
+  return <Dashboard />;
 }

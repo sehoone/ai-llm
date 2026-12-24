@@ -15,7 +15,14 @@ export const ACCEPTED_TYPES = [
   'application/vnd.openxmlformats-officedocument.presentationml.presentation', // pptx
 ];
 
-export const ACCEPT_ATTR = [...ACCEPTED_TYPES, '.md', '.csv', '.docx', '.xlsx', '.pptx'].join(',');
+export const ACCEPT_ATTR = [
+  ...ACCEPTED_TYPES,
+  '.md',
+  '.csv',
+  '.docx',
+  '.xlsx',
+  '.pptx',
+].join(',');
 
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
@@ -30,7 +37,7 @@ export function validateFile(f: File): string | null {
   return null;
 }
 
-/** File → base64(접두어 제거). 전송용(ADR-0014 FileAttachment.data). */
+/** File → base64(접두어 제거). 전송용(FileAttachment.data). */
 export function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

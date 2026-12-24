@@ -26,9 +26,15 @@ class ChatRepository:
 
     # ── 세션 ──
     def create_session(
-        self, user_id: int, title: str, project_id: str | None = None
+        self,
+        user_id: int,
+        title: str,
+        project_id: str | None = None,
+        assistant_id: str | None = None,
     ) -> ChatSession:
-        s = ChatSession(user_id=user_id, title=title, project_id=project_id)
+        s = ChatSession(
+            user_id=user_id, title=title, project_id=project_id, assistant_id=assistant_id
+        )
         self.session.add(s)
         self.session.commit()
         self.session.refresh(s)
@@ -140,7 +146,7 @@ class ChatRepository:
         )
 
     def delete_messages(self, messages: list[ChatMessage]) -> None:
-        """메시지 묶음 삭제 (재생성 시 직전 답변 턴 제거 — ADR-0020)."""
+        """메시지 묶음 삭제 (재생성 시 직전 답변 턴 제거)."""
         for m in messages:
             self.session.delete(m)
         self.session.commit()
@@ -294,7 +300,7 @@ class ChatRepository:
     def expire_pending_approvals(self, now: datetime) -> int:
         """만료시각이 지난 PENDING 승인을 EXPIRED로 마킹 (ADR-0029 §B / ADR-0008 fail-safe).
 
-        재개 시에도 만료 검증을 하지만(ADR-0008 §5), 재개되지 않고 방치된 PENDING을 주기 스윕으로 정리한다.
+        재개 시에도 만료 검증을 하지만, 재개되지 않고 방치된 PENDING을 주기 스윕으로 정리한다.
         반환: 만료 처리한 행 수.
         """
         rows = list(

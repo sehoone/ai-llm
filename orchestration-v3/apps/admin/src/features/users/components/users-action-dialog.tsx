@@ -1,9 +1,9 @@
-'use client'
+'use client';
 
-import { z } from 'zod'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { Button } from '@/components/ui/button'
+import { z } from 'zod';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -11,7 +11,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@/components/ui/dialog';
 import {
   Form,
   FormControl,
@@ -19,13 +19,13 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import { PasswordInput } from '@/components/password-input'
-import { SelectDropdown } from '@/components/select-dropdown'
-import { roles } from '../data/data'
-import { type User } from '../data/schema'
-import { useUsers } from './users-provider'
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/password-input';
+import { SelectDropdown } from '@/components/select-dropdown';
+import { roles } from '../data/data';
+import { type User } from '../data/schema';
+import { useUsers } from './users-provider';
 
 const formSchema = z
   .object({
@@ -40,8 +40,8 @@ const formSchema = z
   })
   .refine(
     (data) => {
-      if (data.isEdit && !data.password) return true
-      return data.password.length > 0
+      if (data.isEdit && !data.password) return true;
+      return data.password.length > 0;
     },
     {
       message: 'Password is required.',
@@ -50,8 +50,8 @@ const formSchema = z
   )
   .refine(
     ({ isEdit, password }) => {
-      if (isEdit && !password) return true
-      return password.length >= 8
+      if (isEdit && !password) return true;
+      return password.length >= 8;
     },
     {
       message: 'Password must be at least 8 characters long.',
@@ -60,8 +60,8 @@ const formSchema = z
   )
   .refine(
     ({ isEdit, password }) => {
-      if (isEdit && !password) return true
-      return /[a-z]/.test(password)
+      if (isEdit && !password) return true;
+      return /[a-z]/.test(password);
     },
     {
       message: 'Password must contain at least one lowercase letter.',
@@ -70,8 +70,8 @@ const formSchema = z
   )
   .refine(
     ({ isEdit, password }) => {
-      if (isEdit && !password) return true
-      return /\d/.test(password)
+      if (isEdit && !password) return true;
+      return /\d/.test(password);
     },
     {
       message: 'Password must contain at least one number.',
@@ -80,28 +80,28 @@ const formSchema = z
   )
   .refine(
     ({ isEdit, password, confirmPassword }) => {
-      if (isEdit && !password) return true
-      return password === confirmPassword
+      if (isEdit && !password) return true;
+      return password === confirmPassword;
     },
     {
       message: "Passwords don't match.",
       path: ['confirmPassword'],
     }
-  )
-type UserForm = z.infer<typeof formSchema>
+  );
+type UserForm = z.infer<typeof formSchema>;
 
 type UserActionDialogProps = {
-  currentRow?: User
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}
+  currentRow?: User;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
 
 export function UsersActionDialog({
   currentRow,
   open,
   onOpenChange,
 }: UserActionDialogProps) {
-  const isEdit = !!currentRow
+  const isEdit = !!currentRow;
   const form = useForm<UserForm>({
     resolver: zodResolver(formSchema),
     defaultValues: isEdit
@@ -119,45 +119,46 @@ export function UsersActionDialog({
           confirmPassword: '',
           isEdit,
         },
-  })
+  });
 
-  const { addUser, updateUser } = useUsers()
+  const { addUser, updateUser } = useUsers();
 
   const onSubmit = async (values: UserForm) => {
     // form.reset() // Don't reset immediately?
-    
+
     try {
       if (isEdit) {
         await updateUser({
           ...currentRow,
           ...values,
           role: values.role as User['role'],
-        })
+        });
       } else {
         await addUser({
           ...values,
           role: values.role as User['role'],
           status: 'active',
-        })
+        });
       }
-      form.reset()
-      onOpenChange(false)
+      form.reset();
+      onOpenChange(false);
     } catch (e: unknown) {
-      const detail = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      const detail = (e as { response?: { data?: { detail?: string } } })
+        ?.response?.data?.detail;
       if (detail === 'Email already registered') {
-        form.setError('email', { message: 'Email already registered.' })
+        form.setError('email', { message: 'Email already registered.' });
       }
     }
-  }
+  };
 
-  const isPasswordTouched = !!form.formState.dirtyFields.password
+  const isPasswordTouched = !!form.formState.dirtyFields.password;
 
   return (
     <Dialog
       open={open}
       onOpenChange={(state) => {
-        form.reset()
-        onOpenChange(state)
+        form.reset();
+        onOpenChange(state);
       }}
     >
       <DialogContent className='sm:max-w-lg'>
@@ -174,7 +175,7 @@ export function UsersActionDialog({
               id='user-form'
               onSubmit={form.handleSubmit(onSubmit)}
               className='space-y-4 px-0.5'
-              autoComplete="off"
+              autoComplete='off'
             >
               <FormField
                 control={form.control}
@@ -188,7 +189,7 @@ export function UsersActionDialog({
                       <Input
                         placeholder='sehoon'
                         className='col-span-4'
-                        autoComplete="off"
+                        autoComplete='off'
                         {...field}
                       />
                     </FormControl>
@@ -206,7 +207,7 @@ export function UsersActionDialog({
                       <Input
                         placeholder='sehoon@gmail.com'
                         className='col-span-4'
-                        autoComplete="off"
+                        autoComplete='off'
                         {...field}
                       />
                     </FormControl>
@@ -246,7 +247,7 @@ export function UsersActionDialog({
                       <PasswordInput
                         placeholder='e.g., qwer@ssw0rd'
                         className='col-span-4'
-                        autoComplete="new-password"
+                        autoComplete='new-password'
                         {...field}
                       />
                     </FormControl>
@@ -267,7 +268,7 @@ export function UsersActionDialog({
                         disabled={!isPasswordTouched}
                         placeholder='e.g., qwer@ssw0rd'
                         className='col-span-4'
-                        autoComplete="new-password"
+                        autoComplete='new-password'
                         {...field}
                       />
                     </FormControl>
@@ -285,5 +286,5 @@ export function UsersActionDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

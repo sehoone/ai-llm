@@ -2,12 +2,22 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import {
+  Database,
+  KeyRound,
+  Monitor,
+  Moon,
+  Palette,
+  Plug,
+  Sparkles,
+  Sun,
+  User,
+} from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
-import { Database, KeyRound, Monitor, Moon, Palette, Plug, Sparkles, Sun, User } from 'lucide-react';
+import { chatApi } from '@/api/chat';
+import { usersApi, type Me } from '@/api/users';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,13 +28,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { usersApi, type Me } from '@/api/users';
-import { chatApi } from '@/api/chat';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="space-y-1.5">
-      <label className="text-xs text-muted-foreground">{label}</label>
+    <div className='space-y-1.5'>
+      <label className='text-xs text-muted-foreground'>{label}</label>
       {children}
     </div>
   );
@@ -85,7 +101,8 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
     setSavingProfile(true);
     try {
       const body: { username?: string; email?: string } = {};
-      if (me && username.trim() !== me.username) body.username = username.trim();
+      if (me && username.trim() !== me.username)
+        body.username = username.trim();
       if (me && email.trim() !== me.email) body.email = email.trim();
       if (Object.keys(body).length === 0) {
         toast.message('변경 사항이 없습니다.');
@@ -134,9 +151,9 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className='flex min-h-0 flex-1'>
       {/* 왼쪽 탭 사이드바 */}
-      <nav className="w-56 shrink-0 space-y-1 border-e border-border bg-muted/30 p-3">
+      <nav className='w-56 shrink-0 space-y-1 border-e border-border bg-muted/30 p-3'>
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -148,28 +165,33 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
                 : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
             )}
           >
-            <Icon className="size-4" /> {label}
+            <Icon className='size-4' /> {label}
           </button>
         ))}
       </nav>
 
       {/* 오른쪽 내용 */}
-      <div className="min-w-0 flex-1 overflow-y-auto p-6">
+      <div className='min-w-0 flex-1 overflow-y-auto p-6'>
         {tab === 'profile' && (
-          <div className="max-w-xl space-y-4">
-            <h2 className="text-base font-semibold">프로필</h2>
-            <Field label="아이디">
-              <Input value={username} onChange={(e) => setUsername(e.target.value)} />
-            </Field>
-            <Field label="이메일">
+          <div className='max-w-xl space-y-4'>
+            <h2 className='text-base font-semibold'>프로필</h2>
+            <Field label='아이디'>
               <Input
-                type="email"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+              />
+            </Field>
+            <Field label='이메일'>
+              <Input
+                type='email'
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </Field>
-            {me && <p className="text-xs text-muted-foreground">역할: {me.role}</p>}
-            <div className="flex justify-end">
+            {me && (
+              <p className='text-xs text-muted-foreground'>역할: {me.role}</p>
+            )}
+            <div className='flex justify-end'>
               <Button onClick={saveProfile} disabled={savingProfile || !me}>
                 저장
               </Button>
@@ -178,31 +200,34 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
         )}
 
         {tab === 'security' && (
-          <div className="max-w-xl space-y-4">
-            <h2 className="text-base font-semibold">비밀번호 변경</h2>
+          <div className='max-w-xl space-y-4'>
+            <h2 className='text-base font-semibold'>비밀번호 변경</h2>
             <Input
-              type="password"
-              placeholder="현재 비밀번호"
-              autoComplete="current-password"
+              type='password'
+              placeholder='현재 비밀번호'
+              autoComplete='current-password'
               value={curPw}
               onChange={(e) => setCurPw(e.target.value)}
             />
             <Input
-              type="password"
-              placeholder="새 비밀번호 (8자 이상)"
-              autoComplete="new-password"
+              type='password'
+              placeholder='새 비밀번호 (8자 이상)'
+              autoComplete='new-password'
               value={newPw}
               onChange={(e) => setNewPw(e.target.value)}
             />
             <Input
-              type="password"
-              placeholder="새 비밀번호 확인"
-              autoComplete="new-password"
+              type='password'
+              placeholder='새 비밀번호 확인'
+              autoComplete='new-password'
               value={confirmPw}
               onChange={(e) => setConfirmPw(e.target.value)}
             />
-            <div className="flex justify-end">
-              <Button onClick={changePassword} disabled={savingPw || !curPw || !newPw}>
+            <div className='flex justify-end'>
+              <Button
+                onClick={changePassword}
+                disabled={savingPw || !curPw || !newPw}
+              >
                 변경
               </Button>
             </div>
@@ -210,31 +235,31 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
         )}
 
         {tab === 'integrations' && (
-          <div className="max-w-xl space-y-4">
-            <h2 className="text-base font-semibold">스킬·커넥터</h2>
-            <div className="flex flex-col gap-2">
+          <div className='max-w-xl space-y-4'>
+            <h2 className='text-base font-semibold'>스킬·커넥터</h2>
+            <div className='flex flex-col gap-2'>
               <Link
-                href="/skills"
+                href='/skills'
                 onClick={onNavigate}
-                className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-accent"
+                className='flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-accent'
               >
-                <Sparkles className="size-4" /> 스킬 관리 — 재사용 지침 프리셋
+                <Sparkles className='size-4' /> 스킬 관리 — 재사용 지침 프리셋
               </Link>
               <Link
-                href="/connectors"
+                href='/connectors'
                 onClick={onNavigate}
-                className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-accent"
+                className='flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-accent'
               >
-                <Plug className="size-4" /> 커넥터 관리 — 사내 MCP 서버
+                <Plug className='size-4' /> 커넥터 관리 — 사내 MCP 서버
               </Link>
             </div>
           </div>
         )}
 
         {tab === 'appearance' && (
-          <div className="max-w-xl space-y-4">
-            <h2 className="text-base font-semibold">테마</h2>
-            <div className="flex gap-2">
+          <div className='max-w-xl space-y-4'>
+            <h2 className='text-base font-semibold'>테마</h2>
+            <div className='flex gap-2'>
               {THEMES.map((t) => {
                 const Icon = t.icon;
                 const active = mounted && theme === t.value;
@@ -242,10 +267,10 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
                   <Button
                     key={t.value}
                     variant={active ? 'default' : 'outline'}
-                    size="sm"
+                    size='sm'
                     onClick={() => setTheme(t.value)}
                   >
-                    <Icon className="size-4" /> {t.label}
+                    <Icon className='size-4' /> {t.label}
                   </Button>
                 );
               })}
@@ -254,13 +279,13 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
         )}
 
         {tab === 'data' && (
-          <div className="max-w-xl space-y-4">
-            <h2 className="text-base font-semibold">장기 메모리</h2>
-            <p className="text-sm text-muted-foreground">
+          <div className='max-w-xl space-y-4'>
+            <h2 className='text-base font-semibold'>장기 메모리</h2>
+            <p className='text-sm text-muted-foreground'>
               대화에서 학습된 장기 메모리를 모두 삭제합니다. 되돌릴 수 없습니다.
             </p>
-            <div className="flex justify-end">
-              <Button variant="outline" onClick={() => setMemoryConfirm(true)}>
+            <div className='flex justify-end'>
+              <Button variant='outline' onClick={() => setMemoryConfirm(true)}>
                 삭제
               </Button>
             </div>

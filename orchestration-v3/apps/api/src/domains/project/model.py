@@ -37,7 +37,7 @@ class Project(SQLModel, table=True):
 
 
 class ProjectSkill(SQLModel, table=True):
-    """프로젝트 기본 활성 스킬 (ADR-0024 §4). 프로젝트 대화에 자동 적용된다.
+    """프로젝트 기본 활성 스킬. 프로젝트 대화에 자동 적용된다.
 
     FK 없음(도메인 관례) — 연쇄 정리는 repository가 수행. `sort_order`로 합성 순서(우선순위) 보존.
     """

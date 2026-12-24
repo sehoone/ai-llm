@@ -6,10 +6,12 @@ import {
   Zap,
   Command,
   Users,
+  UsersRound,
   Key,
   Puzzle,
-} from 'lucide-react'
-import { type SidebarData } from '../types'
+  Bot,
+} from 'lucide-react';
+import { type SidebarData } from '../types';
 
 export const sidebarData: SidebarData = {
   user: {
@@ -41,7 +43,7 @@ export const sidebarData: SidebarData = {
               url: '/chat-history',
               icon: ListTodo, // Using ListTodo as a placeholder icon
             },
-          ]
+          ],
         },
         {
           title: 'DataSource',
@@ -50,13 +52,18 @@ export const sidebarData: SidebarData = {
               title: 'RAG Documents',
               url: '/rag-documents',
               icon: FileText,
-            }
-          ]
+            },
+          ],
         },
         {
           title: 'Workflows',
           url: '/workflows',
           icon: Zap,
+        },
+        {
+          title: 'Assistants',
+          url: '/assistants',
+          icon: Bot,
         },
         {
           title: 'Plugins',
@@ -67,7 +74,12 @@ export const sidebarData: SidebarData = {
           title: 'User Management',
           url: '/users',
           icon: Users,
-        }
+        },
+        {
+          title: 'User Groups',
+          url: '/groups',
+          icon: UsersRound,
+        },
       ],
     },
     {
@@ -86,4 +98,4 @@ export const sidebarData: SidebarData = {
       ],
     },
   ],
-}
+};

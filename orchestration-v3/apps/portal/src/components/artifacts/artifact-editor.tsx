@@ -1,12 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { toast } from 'sonner';
 import { X } from 'lucide-react';
+import { toast } from 'sonner';
+import { artifactApi, type ArtifactDetail } from '@/api/artifacts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { artifactApi, type ArtifactDetail } from '@/api/artifacts';
 
 const TYPES: { value: string; label: string }[] = [
   { value: 'text/html', label: 'HTML' },
@@ -51,29 +51,29 @@ export function ArtifactEditor({
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-md border border-border bg-card">
-      <div className="flex flex-none items-center gap-2 border-b border-border bg-background px-3 py-2">
-        <span className="text-sm font-medium">새 아티팩트</span>
+    <div className='flex h-full flex-col overflow-hidden rounded-md border border-border bg-card'>
+      <div className='flex flex-none items-center gap-2 border-b border-border bg-background px-3 py-2'>
+        <span className='text-sm font-medium'>새 아티팩트</span>
         <button
-          type="button"
+          type='button'
           onClick={onCancel}
-          title="닫기"
-          className="ms-auto rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          title='닫기'
+          className='ms-auto rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
         >
-          <X className="size-4" />
+          <X className='size-4' />
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-        <div className="flex gap-2">
+      <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4'>
+        <div className='flex gap-2'>
           <Input
-            placeholder="제목"
+            placeholder='제목'
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="flex-1"
+            className='flex-1'
           />
           <select
-            className="rounded-md border border-border bg-background px-2 text-sm"
+            className='rounded-md border border-border bg-background px-2 text-sm'
             value={type}
             onChange={(e) => setType(e.target.value)}
           >
@@ -85,13 +85,13 @@ export function ArtifactEditor({
           </select>
         </div>
         <Textarea
-          placeholder="내용 (HTML·React·SVG·Mermaid·Markdown·코드)"
+          placeholder='내용 (HTML·React·SVG·Mermaid·Markdown·코드)'
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          className="min-h-0 flex-1 font-mono text-sm"
+          className='min-h-0 flex-1 font-mono text-sm'
         />
-        <div className="flex flex-none justify-end gap-2">
-          <Button variant="outline" onClick={onCancel} disabled={saving}>
+        <div className='flex flex-none justify-end gap-2'>
+          <Button variant='outline' onClick={onCancel} disabled={saving}>
             취소
           </Button>
           <Button onClick={create} disabled={saving}>

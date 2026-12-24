@@ -5,7 +5,7 @@
 - 결정자: sehoon
 - 관련: [ADR-0010](0010-engine-llm-provider.md)(LLM·키), [ADR-0012](0012-engine-rag.md)(pgvector), [ADR-0011](0011-chat-streaming-contract.md)(system prompt 주입), [ADR-0005](0005-ai-engine-layer.md)(경계), [ADR-0028](0028-langgraph-postgres-checkpointer.md)(앱 테이블 생성 금지 — collection DDL은 init.sql)
 - 참조: V2 `common/langgraph/_memory.py`(MemoryMixin), `chatbot/api/chatbot_api.py`(`DELETE /memory`)
-- 로드맵: [v2-chat-migration-roadmap](../v2-chat-migration-roadmap.md) Phase 5
+- 로드맵: [v2-chat-migration-roadmap](../archive/v2-chat-migration-roadmap.md) Phase 5
 
 ## Context (맥락)
 

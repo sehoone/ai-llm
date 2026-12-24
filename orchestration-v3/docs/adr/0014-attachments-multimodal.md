@@ -5,7 +5,7 @@
 - 결정자: sehoon
 - 관련: [ADR-0011](0011-chat-streaming-contract.md)(chat 입력), [ADR-0010](0010-engine-llm-provider.md)(모델), [ADR-0005](0005-ai-engine-layer.md)(경계)
 - 참조: V2 `chatbot/services/file_storage_service.py`·`models/attachment_model.py`, `common/services/graph.py`(멀티모달 구성), `chatbot/schemas/chat_schema.py`
-- 로드맵: [v2-chat-migration-roadmap](../v2-chat-migration-roadmap.md) Phase 4
+- 로드맵: [v2-chat-migration-roadmap](../archive/v2-chat-migration-roadmap.md) Phase 4
 
 ## Context (맥락)
 
