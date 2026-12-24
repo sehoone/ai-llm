@@ -49,7 +49,7 @@ orchestration-v3 작업 시 가이드. 현행 아키텍처 1장 요약은 [`docs
 | [0033](docs/adr/0033-assistants.md) | 어시스턴트 — admin 저작 독립 챗 서비스(`domains/assistant`) |
 | [0034](docs/adr/0034-resource-grants-and-user-groups.md) | 접근 제어 — 범용 리소스 grant + 사용자 그룹(`domains/access`) |
 | [0035](docs/adr/0035-role-model-and-assistant-access-scope.md) | 역할 3단계 재편 + 어시스턴트 전체접근(wildcard grant) |
-| [0036](docs/adr/0036-chat-code-interpreter.md) | 챗 호스티드 code interpreter — Azure Responses API 분기 + per-assistant 내장도구(이식 대기, spike 선행) |
+| [0036](docs/adr/0036-chat-code-interpreter.md) | 챗 호스티드 code interpreter — Azure Responses API 분기 + per-assistant 내장도구(구현 완료 1·2단계: code_execution SSE + portal UI) |
 
 ## 구조
 

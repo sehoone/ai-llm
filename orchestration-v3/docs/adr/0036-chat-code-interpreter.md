@@ -1,6 +1,6 @@
 # ADR-0036: 챗 호스티드 code interpreter (Azure Responses API)
 
-- 상태: Accepted
+- 상태: Accepted · 구현 완료(1·2단계, 2026-12-24)
 - 날짜: 2026-12-24
 - 결정자: sehoone
 - 관련: [ADR-0010](0010-engine-llm-provider.md)(engine/llm provider 추상화 — 본 ADR이 azure Responses 경로로 확장) · [ADR-0008](0008-chat-human-approval.md)(HITL 승인 — 본 ADR이 호스티드 서버사이드 도구를 HITL 범위 밖으로 규정) · [ADR-0011](0011-chat-streaming-contract.md)(스트리밍 계약 — Responses 이벤트 매핑) · [ADR-0033](0033-assistants.md)(어시스턴트 번들 — 활성화 범위 소비처) · [ADR-0007](0007-llm-observability-langfuse.md)(관측 — 통제 수단) · [ADR-0005](0005-ai-engine-layer.md)(engine 경계)
@@ -65,8 +65,8 @@ azure 좌표(endpoint·key·api_version·deployment)는 전부 `llm_resource` �
 
 `AzureChatOpenAI.astream`은 Responses 이벤트를 LangChain `AIMessageChunk`로 정규화한다. 기존 `_chunk_text`(`chat/service.py`)가 **최종 답변 텍스트를 그대로** 뽑으므로 토큰 SSE 계약은 유지된다.
 
-- **1단계(본 ADR)**: 실행 코드·중간 결과는 숨기고 최종 텍스트만 스트리밍(최소 변경).
-- **2단계(후속·옵션)**: `response.code_interpreter_call.*` 이벤트를 새 SSE `code_execution`으로 흘려 "실행 중 코드" UI를 표시(아티팩트 파서와 유사 패턴).
+- **1단계(구현 완료)**: 실행 코드·중간 결과는 숨기고 최종 텍스트만 스트리밍(최소 변경).
+- **2단계(구현 완료)**: `code_interpreter_call` 블록을 새 SSE `code_execution`(`{id, code, status}`)으로 흘려 "실행 중 코드" UI를 표시. api는 `domains/chat/service.py`의 `_chunk_code_calls`로 블록을 뽑아 messages 분기에서 id dedup 방출(라이브 전용, 영속 안 함 — 실행 결과는 후속 text 블록으로 흐르므로 코드만 노출). UI는 portal `CodeExecutionPanel`(접이식). admin은 대화형 챗 미보유(ADR-0020)라 표시 지점 없음.
 
 ### 5. 의존성·설정 (ADR-0018)
 
@@ -100,9 +100,13 @@ azure 좌표(endpoint·key·api_version·deployment)는 전부 `llm_resource` �
 - **과금**: 코드 실행·컨테이너는 추가 과금. per-assistant 격리로 범위 한정하되 모니터링 필요.
 - 1단계는 실행 코드·중간결과를 UI에 노출하지 않음(최종 텍스트만) — 투명성은 2단계(후속)에 의존.
 
+**완료된 검증 (2026-12-24)**
+- **0단계 spike**: azure Responses+code_interpreter 실동작·스트리밍 PASS — langchain#31653 **미재현**(`langchain-openai` 1.8.11 + api_version `2025-03-01-preview`). 설계 A(Azure 호스티드) 확정, 폴백 불필요. 검증 후 spike 삭제.
+- **통합 전제 2건 확정**: ① azure `llm_resource.api_version`은 Responses 지원 버전(≥`2025-03-01-preview`) 필수 — 미만은 400(볼륨 유지 DB라 환경별 수동 UPDATE). ② `api_base`가 전체 URL이어도 `responses.py _azure_endpoint()`가 base로 정규화.
+- **2단계 HTTP E2E PASS**: 실 stg api(nginx→api→graph→Azure 샌드박스)로 어시스턴트 챗 시 `event: code_execution` 프레임 방출 확인(실행 코드 전문 + text 스트리밍 공존).
+
 **후속 작업 / 미결**
-- **0단계 spike**(`apps/api/spike_code_interpreter.py`): azure Responses+code_interpreter 실동작·스트리밍·langchain#31653 검증. **본 ADR 본구현의 선행 조건** — 실패 시 폴백 ADR로 개정.
-- 2단계: `response.code_interpreter_call.*` → SSE `code_execution` 매핑(실행 코드/결과 UI).
 - code interpreter 호출의 과금·사용량 대시보드(ADR dashboard 연계).
 - 호스티드 도구 일반화: web search·file search 등 다른 Responses 호스티드 도구로 `builtin_tool` 확장.
 - 폴백 경로(LiteLLM 프록시+e2b)의 별도 ADR화(azure 호스티드가 막힐 경우).
+- (선택) 실행 코드 DB 영속 — 현재 라이브 SSE만이라 새로고침하면 패널이 사라짐.
