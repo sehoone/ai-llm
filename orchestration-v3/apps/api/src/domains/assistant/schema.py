@@ -13,7 +13,9 @@ from src.domains.assistant.model import Assistant, AssistantItem
 
 
 class AssistantItemInput(BaseModel):
-    item_type: str = Field(pattern="^(connector|skill|tool_policy)$")
+    # builtin_tool: Responses 호스티드 내장도구(code_interpreter 등 — ADR-0036). ref_id 없음,
+    # config={"tool": "code_interpreter"}. azure provider 모델에서만 실제 활성(비-azure는 무시).
+    item_type: str = Field(pattern="^(connector|skill|tool_policy|builtin_tool)$")
     ref_id: str | None = None
     config: dict = Field(default_factory=dict)
     sort: int = 0

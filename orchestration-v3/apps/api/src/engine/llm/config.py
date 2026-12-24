@@ -23,6 +23,9 @@ class LlmConfig:
     api_version: str | None = None  # azure
     temperature: float | None = 0.7
     max_tokens: int | None = None
+    # Responses API 호스티드 내장도구(code_interpreter 등 — ADR-0036). azure provider에서만 유효.
+    # tuple → frozen 해시 가능(도메인이 어시스턴트 번들에서 값 주입, _model_cache 키에 자연 반영).
+    builtin_tools: tuple[str, ...] = ()
 
     @property
     def model_id(self) -> str:

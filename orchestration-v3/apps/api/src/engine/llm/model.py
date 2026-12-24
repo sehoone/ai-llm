@@ -91,7 +91,14 @@ def build_chat_model(
     """`LlmConfig`로 ChatLiteLLM을 조립해 `LlmChatModel`로 감싼다.
 
     `tools`가 있으면 bind_tools(Phase 2+ 실도구용 — Phase 0 chat 기본 경로는 비움).
+
+    azure provider + 내장도구(`builtin_tools`) 요청이면 Chat Completions 대신 Azure Responses API
+    경로로 분기한다(ADR-0036 — 호스티드 code_interpreter). 그 외 경로는 전부 ChatLiteLLM 불변.
     """
+    if config.provider == "azure" and config.builtin_tools:
+        from src.engine.llm.responses import build_responses_model
+
+        return build_responses_model(config, tools=tools, system_prompt=system_prompt)
     # streaming=True → .invoke()도 토큰 콜백을 발생시켜 messages 모드가 조각을 포착.
     params: dict[str, Any] = {"model": config.model_id, "streaming": True}
     if config.api_key:

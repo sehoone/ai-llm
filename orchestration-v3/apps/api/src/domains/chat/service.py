@@ -426,7 +426,7 @@ class ChatService:
         if files:
             yield _sse("status", {"phase": "uploading"})
         await run_in_threadpool(self._persist_attachments, session, user_msg.id, files)
-        llm_config = self._resolve_llm_config(llm_resource_id)
+        llm_config = self._resolve_llm_config(llm_resource_id, assistant)
         # 커넥터·플러그인 도구 레지스트리 조립. 실모델일 때만(MCP 로드는 스레드로).
         # 어시스턴트 세션이면 어시스턴트 도구로 치환(한정 이용).
         registry = await self._registry_for_run(user, llm_config, assistant)
@@ -502,7 +502,7 @@ class ChatService:
             system_text = self._compose_system_prompt(None, user, None, assistant)
             if system_text:
                 graph_messages.insert(0, SystemMessage(content=system_text))
-        llm_config = self._resolve_llm_config(llm_resource_id)
+        llm_config = self._resolve_llm_config(llm_resource_id, assistant)
         registry = await self._registry_for_run(user, llm_config, assistant)
         yield _sse("status", {"phase": "thinking"})
         async for frame in self._run(
@@ -622,10 +622,13 @@ class ChatService:
             return content
         return f"{content}\n\nContext from knowledge base:\n{context}"
 
-    def _resolve_llm_config(self, llm_resource_id: int | None) -> LlmConfig | None:
+    def _resolve_llm_config(
+        self, llm_resource_id: int | None, assistant: Assistant | None = None
+    ) -> LlmConfig | None:
         """요청 llm_resource_id → LlmConfig. 미지정/무효면 기본(최고 priority 활성 chat 리소스).
 
         LLM 선택은 전적으로 DB에서 온다(env 미참조). 활성 chat 리소스가 없으면 None → Fake 폴백.
+        어시스턴트 세션이면 번들의 내장도구(code_interpreter 등 — ADR-0036)를 config에 주입한다.
         """
         repo = LlmResourceRepository(self.session)
         resource = None
@@ -635,7 +638,26 @@ class ChatService:
                 resource = r
         if resource is None:
             resource = repo.default_chat_model()
-        return _config_from_resource(resource) if resource is not None else None
+        if resource is None:
+            return None
+        cfg = _config_from_resource(resource)
+        if assistant is not None:
+            builtin = self._assistant_builtin_tools(assistant)
+            if builtin:
+                cfg = replace(cfg, builtin_tools=builtin)
+        return cfg
+
+    def _assistant_builtin_tools(self, assistant: Assistant) -> tuple[str, ...]:
+        """어시스턴트 번들의 builtin_tool 아이템 → 내장도구 이름 튜플 (ADR-0036).
+
+        azure provider 모델에서만 build_chat_model이 Responses 경로로 활성화한다(비-azure면 무시).
+        """
+        names = [
+            str(it.config["tool"])
+            for it in AssistantService(self.session).items_of(assistant.id)
+            if it.item_type == "builtin_tool" and (it.config or {}).get("tool")
+        ]
+        return tuple(names)
 
     def _resolve_memory_configs(self) -> tuple[LlmConfig | None, LlmConfig | None]:
         """메모리용 (추출 LLM, 임베더) 설정을 DB 리소스에서 해석 — env 미참조.
@@ -749,7 +771,9 @@ class ChatService:
         # 기본(Fake)로 폴백해 재개 답변이 가짜가 된다. 원 요청의 모델 선택은 미영속이라 기본 chat 리소스를 쓴다.
         # 레지스트리도 재조립 — 승인된 커넥터·플러그인 도구가 tools 노드에서 실제 핸들러로 실행되게 한다.
         assistant = self._resolve_assistant(session)
-        llm_config = self._resolve_llm_config(assistant.llm_resource_id if assistant else None)
+        llm_config = self._resolve_llm_config(
+            assistant.llm_resource_id if assistant else None, assistant
+        )
         registry = await self._registry_for_run(user, llm_config, assistant)
         async for frame in self._run(
             session, user, Command(resume=decision_map), llm_config=llm_config, registry=registry
@@ -772,7 +796,9 @@ class ChatService:
         # 재개 답변도 실모델로 생성 — llm_config 미주입 시 Fake 폴백(위 resume와 동일 이유).
         # 레지스트리 재조립 — 되묻기 후 모델이 재계획하며 커넥터·플러그인 도구를 다시 호출할 수 있다.
         assistant = self._resolve_assistant(session)
-        llm_config = self._resolve_llm_config(assistant.llm_resource_id if assistant else None)
+        llm_config = self._resolve_llm_config(
+            assistant.llm_resource_id if assistant else None, assistant
+        )
         registry = await self._registry_for_run(user, llm_config, assistant)
         async for frame in self._run(
             session, user, Command(resume=resume_value), llm_config=llm_config, registry=registry

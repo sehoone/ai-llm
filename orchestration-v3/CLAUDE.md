@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 orchestration-v3 작업 시 가이드. 현행 아키텍처 1장 요약은 [`docs/architecture.md`](docs/architecture.md). 설계 근거는 `docs/adr/` — 결정 전 반드시 참고. 구조가 표준과 어떻게 정렬되는지·참조 소스는 [`docs/structure-and-references.md`](docs/structure-and-references.md).
 
-> **현재 상태: 이식 진행 중** — 구조·계약·경계는 확정. 구현됨: 플랫폼 도메인(user·api_key·llm_resource)·인증·chat(HITL + 실 LLM + 첨부 + 장기메모리)·project·skill·connector·rag·artifact·meeting(음성 회의록)·workflow(노드 그래프 + 스케줄러)·관측(Langfuse), 엔진 `llm`·`prompts`·`graph`·`agent`·`rag`·`memory`·`artifact`·`extraction`·`transcription`·`observability`·`workflow`. 골격만(이식 대기): 도메인 `agent`. 정확한 범위는 아래 "구현 현황" 참고.
+> **현재 상태: 이식 진행 중** — 구조·계약·경계는 확정. 구현됨: 플랫폼 도메인(user·api_key·llm_resource)·인증·접근제어(access — 리소스 grant·사용자 그룹·역할)·chat(HITL + 되묻기 + 실 LLM + 첨부 + 장기메모리 + Postgres 체크포인터)·project·assistant·skill·connector·plugin·rag·artifact·meeting(음성 회의록)·workflow(노드 그래프 + 스케줄러)·dashboard(운영 KPI)·관측(Langfuse), 엔진 `llm`·`prompts`·`graph`·`agent`·`rag`·`memory`·`artifact`·`extraction`·`transcription`·`observability`·`workflow`. 골격만(이식 대기): 도메인 `agent`. 정확한 범위는 아래 "구현 현황" 참고.
 
 ## 핵심 설계 (ADR-0003)
 
@@ -38,6 +38,18 @@ orchestration-v3 작업 시 가이드. 현행 아키텍처 1장 요약은 [`docs
 | [0022](docs/adr/0022-connectors-mcp.md) | 커넥터 — 챗 도구를 사내 MCP 서버로 확장(`domains/connector` + engine MCP 로더) |
 | [0023](docs/adr/0023-admin-portal-split.md) | 관리자/사용자 포털 분리 (admin web ↔ user portal — 상위 아키텍처 결정) |
 | [0024](docs/adr/0024-skills-instruction-presets.md) | 스킬 — 재사용 지침 프리셋(`domains/skill` + system prompt 합성) |
+| [0025](docs/adr/0025-chat-clarification-and-interrupt.md) | 챗 되묻기·사람 개입 — clarification interrupt로 부족 입력 되묻기 |
+| [0026](docs/adr/0026-chat-async-streaming.md) | chat 비동기 스트리밍 전환 — 취소 가능한 중단(async 그래프) |
+| [0027](docs/adr/0027-async-db-session.md) | 비동기 DB 세션 — `AsyncSession` / psycopg async |
+| [0028](docs/adr/0028-langgraph-postgres-checkpointer.md) | LangGraph **Postgres 체크포인터** — 중단·HITL 세션 내구화(`AsyncPostgresSaver`, opt-in `CHAT_CHECKPOINTER=postgres`) |
+| [0029](docs/adr/0029-chat-checkpointer-operations.md) | chat 체크포인터·승인 운영 — 정리 스윕·기동 경쟁(advisory lock)·관측 |
+| [0030](docs/adr/0030-plugins.md) | 플러그인 — 설치형 능력 번들 + 마켓플레이스(`domains/plugin` + 거버넌스) |
+| [0031](docs/adr/0031-structured-logging-and-request-context.md) | 구조화 로깅 + 요청 상관관계(`request_id` contextvar, `core/logging`·`core/middleware`) |
+| [0032](docs/adr/0032-production-readiness.md) | 상용 배포 준비(Proposed) — 전역 예외 핸들러·job queue·헬스 프로브·수평확장 |
+| [0033](docs/adr/0033-assistants.md) | 어시스턴트 — admin 저작 독립 챗 서비스(`domains/assistant`) |
+| [0034](docs/adr/0034-resource-grants-and-user-groups.md) | 접근 제어 — 범용 리소스 grant + 사용자 그룹(`domains/access`) |
+| [0035](docs/adr/0035-role-model-and-assistant-access-scope.md) | 역할 3단계 재편 + 어시스턴트 전체접근(wildcard grant) |
+| [0036](docs/adr/0036-chat-code-interpreter.md) | 챗 호스티드 code interpreter — Azure Responses API 분기 + per-assistant 내장도구(이식 대기, spike 선행) |
 
 ## 구조
 
@@ -45,10 +57,11 @@ orchestration-v3 작업 시 가이드. 현행 아키텍처 1장 요약은 [`docs
 
 ```
 apps/api/src/
-├─ domains/<d>/   # api·service·repository·schema 계층 (수직 슬라이스 / HTTP 경계)
-│                 # auth user api_key llm_resource chat project skill connector rag artifact meeting workflow agent(골격)
+├─ domains/<d>/   # api·service·repository·schema·model 계층 (수직 슬라이스 / HTTP 경계; model=SQLModel ORM)
+│                 # auth user api_key llm_resource access chat project assistant skill connector plugin rag artifact meeting workflow dashboard agent(골격)
 ├─ engine/        # AI 실행 능력 (ADR-0005) — llm prompts rag agent graph memory artifact extraction observability transcription workflow
-├─ core/          # config·security(비밀번호 해싱·JWT 발급/검증; OIDC/JWKS 보존)·db(세션)·response(ApiResponse 래퍼)·storage(MinIO 첨부)
+├─ core/          # config·security(비밀번호 해싱·JWT 발급/검증; OIDC/JWKS 보존)·db(세션)·response(ApiResponse 래퍼)·errors(전역 예외→ApiResponse, ADR-0032)·middleware(request_id, ADR-0031)·logging·jobqueue(ADR-0032)·storage(MinIO 첨부)
+├─ worker.py      # job queue 핸들러 디스패처 (장기 작업 분리, ADR-0032)
 └─ main.py        # 도메인 라우터 등록 지점
 apps/admin/src/         # 관리자 UI. shadcn-admin: api·app·features·components·stores·… (ADR-0006, FSD 아님). basePath=/admin (ADR-0020)
 apps/portal/src/        # 사용자 UI (ADR-0020). 린 구성(shadcn 미복제): app·api·stores·lib. nginx 루트 `/`
@@ -57,21 +70,25 @@ packages/contracts/     # api OpenAPI → admin·portal TS (생성물, 커밋 �
 
 ### 구현 현황 (디렉터리 ≠ 구현됨)
 
-- **api 구현·등록 완료**: `domains/user`·`api_key`·`llm_resource`·`chat`·`project`·`skill`·`connector`·`rag`·`artifact`·`meeting`·`workflow`가 `main.py`에 라우터 등록됨(`/api/v1/*`). artifact는 공개 링크용 `public_router`(`/api/v1/public/artifacts`, 미인증)도, workflow는 트리거용 라우터(`workflow_trigger_router`)도 등록.
+- **api 구현·등록 완료**: `domains/user`·`api_key`·`llm_resource`·`access`·`chat`·`project`·`assistant`·`skill`·`connector`·`plugin`·`rag`·`artifact`·`meeting`·`workflow`·`dashboard`가 `main.py`에 라우터 등록됨(`/api/v1/*`). artifact는 공개 링크용 `artifact_public_router`(`/api/v1/public/artifacts`, 미인증)도, workflow는 트리거용 라우터(`workflow_trigger_router`)도 등록. (`gpts` 도메인은 project와 중복으로 제거됨.)
 - **인증(api) — 자체 ID/PW (ADR-0009)**: `POST /api/v1/auth/login`이 username+password를 검증하고 **HS256 JWT**를 발급(`core/security.create_access_token`, subject=로컬 user id). 비밀번호는 bcrypt(`users.hashed_password`). `dependencies.py get_current_user`가 두 경로를 처리 — ① `sk-` API 키, ② 자체 JWT(`decode_access_token` 후 user id로 조회). 계정 생성은 관리자 전용(`POST /api/v1/users`) + 기동 시 seed SUPERADMIN(`SEED_ADMIN_*`). 비밀번호 변경 `POST /api/v1/auth/password`. 권한은 `require_admin`·`require_superadmin`. **OIDC(JWKS 검증 `verify_token`·`provision_user`)는 보존된 비활성 코드** — IdP 복귀용.
-- **chat(ADR-0008·0010·0011·0014·0015)**: HITL 승인 골격 + 실 LLM. `engine/agent`(정책·레지스트리)·`engine/graph`(interrupt 게이트). 모델 노드는 `_resolve_model` 리졸버(`domains/chat/service.py`)가 per-request `LlmConfig`로 실모델(`engine/llm.build_chat_model` — ChatLiteLLM)을 조립; `FakeToolCallingModel`(`fake_model.py`)은 리졸브 실패 시 기본 폴백. 스트리밍은 SSE + `stream_mode="messages"`(ADR-0011). 첨부(ADR-0014)는 `engine/extraction`(markitdown) 추출 + `core/storage`(MinIO) 저장. 장기 메모리(ADR-0015)는 `engine/memory`(mem0+pgvector, opt-in `MEMORY_ENABLED`). 체크포인터는 InMemory(`checkpointer.py`, `CHAT_CHECKPOINTER=postgres`는 후속).
+- **chat(ADR-0008·0010·0011·0014·0015)**: HITL 승인 골격 + 실 LLM. `engine/agent`(정책·레지스트리)·`engine/graph`(interrupt 게이트). 모델 노드는 `_resolve_model` 리졸버(`domains/chat/service.py`)가 per-request `LlmConfig`로 실모델(`engine/llm.build_chat_model` — ChatLiteLLM)을 조립; `FakeToolCallingModel`(`fake_model.py`)은 리졸브 실패 시 기본 폴백. 스트리밍은 SSE + `stream_mode="messages"`(ADR-0011). 첨부(ADR-0014)는 `engine/extraction`(markitdown) 추출 + `core/storage`(MinIO) 저장. 장기 메모리(ADR-0015)는 `engine/memory`(mem0+pgvector, opt-in `MEMORY_ENABLED`). 되묻기(ADR-0025) + 취소 가능한 async 스트리밍(ADR-0026). 체크포인터는 `engine/graph/checkpointer.build_checkpointer`가 조립 — 기본 InMemory, `CHAT_CHECKPOINTER=postgres`면 `AsyncPostgresSaver`로 세션 내구화(ADR-0028). 운영(정리 스윕·기동 경쟁)은 `domains/chat/maintenance.py`(ADR-0029).
 - **rag(ADR-0012)**: `domains/rag`(그룹·키·문서 CRUD + 검색)가 `engine/rag`(chunk·embed, pgvector) 위임. 수직 슬라이스 구현됨.
 - **artifact(ADR-0013)**: `domains/artifact`(스트리밍 산출물·버전관리·공개 링크) + `engine/artifact`(parser). publish 시 토큰 발급, 공개 라우터로 미인증 조회.
 - **관측(ADR-0007)**: `engine/observability` 구현(`context`·`langfuse`·`runconfig`). `main.py` lifespan 종료 시 `observability_shutdown()`로 Langfuse 트레이스 flush(비활성이면 no-op). 엔진 경계 준수 — 도메인이 컨텍스트 값을 주입.
 - **meeting(V2 포팅)**: `domains/meeting`(음성 회의록 — 업로드·전사·요약·화자매핑·발행) + `engine/transcription`(`stt.py` STT, `minutes.py` 요약). 녹음은 전용 MinIO 버킷(`MEETING_AUDIO_BUCKET`)에 격리 저장. `main.py` lifespan 기동 시 `fail_stuck_meetings()`로 중단된 작업 정리. 라우터 `/api/v1/meetings`.
 - **project(ADR-0021)**: `domains/project`(대화·지침·지식 작업공간 — 수직 슬라이스). chat을 재사용하며 프로젝트 스코프 지침·지식을 주입. 라우터 `/api/v1/projects`.
+- **assistant(ADR-0033)**: `domains/assistant`(admin이 저작하는 독립 챗 서비스 — 모델·지침·지식·도구 프리셋 묶음). chat 엔진 재사용. 라우터 `/api/v1/assistants`.
+- **access(ADR-0034·0035)**: `domains/access`(범용 리소스 grant + 사용자 그룹 + 3단계 역할). 어시스턴트 등 리소스 접근 스코프를 관리(wildcard grant로 전체접근). 라우터 `/api/v1/groups`.
+- **plugin(ADR-0030)**: `domains/plugin`(설치형 능력 번들 + 카테고리 마켓플레이스 + 거버넌스). 챗 도구 wiring은 connector와 함께. 라우터 `/api/v1/plugins`.
+- **dashboard**: `domains/dashboard`(운영 KPI — DB 집계 기반 사용량 추이·분포). 라우터 `/api/v1/dashboard`. (repository·service·schema·api만 — ORM 모델 없음, 집계 쿼리 전용.)
 - **skill(ADR-0024)**: `domains/skill`(재사용 지침 프리셋 CRUD). 선택한 스킬을 system prompt에 합성. 라우터 `/api/v1/skills`.
 - **connector(ADR-0022)**: `domains/connector`(사내 MCP 서버 등록·관리로 챗 도구 확장). engine MCP 로더 위임. 라우터 `/api/v1/connectors`.
 - **workflow(ADR-0019)**: `domains/workflow`(노드 그래프 정의·실행 + `scheduler.py` 스케줄 트리거) + `engine/workflow`(실행 엔진). 라우터 `/api/v1/workflows` + 트리거 라우터(`/api/v1`).
 - **api 빈 골격**: `domains/agent`는 `__init__.py`뿐(이식 대기).
-- **테스트**: `tests/test_health.py`, `tests/engine/test_approval_policy.py`(HITL 정책), `tests/engine/test_artifact_parser.py`(artifact 파서). deploy 도구는 `tools/tests/test_deploy.py`.
-- **admin**: shadcn-admin 구조 이식 완료. 로그인은 `/login`의 **ID/PW 폼**(`app/login/page.tsx` → `auth/login`), 토큰은 `stores/auth-store.ts`(쿠키). `(authenticated)` 레이아웃이 `access_token` 쿠키 없으면 `/login`. `api/axios.ts`는 Bearer 첨부 + 401 시 `/login` 이동. **OIDC 흐름(`lib/oidc.ts`·`/auth/callback`·`api/auth.ts`)은 보존·미사용**. `src/api/*.ts`는 아직 V2 엔드포인트 기준(아래 규칙 참고).
-- 새 도메인 이식 시: 수직 슬라이스(`api`·`service`·`repository`·`schema`) 채우고 `main.py`에 라우터 등록, AI 연산은 `engine/`에 위임.
+- **테스트**: `tests/test_health.py`·`tests/test_auth_token.py`·`tests/test_error_handlers.py`(전역 핸들러 ADR-0032), 엔진은 `tests/engine/`(`test_approval_policy` HITL 정책·`test_clarification` 되묻기·`test_artifact_parser`·`test_llm_stream`·`test_workflow_*`). deploy 도구는 `tools/tests/test_deploy.py`.
+- **admin**: shadcn-admin 구조 이식 완료. 로그인은 `/login`의 **ID/PW 폼**(`app/login/page.tsx` → `auth/login`), 토큰은 `stores/auth-store.ts`(쿠키). `(authenticated)` 레이아웃이 `access_token` 쿠키 없으면 `/login`. `api/axios.ts`는 Bearer 첨부 + 401 시 `/login` 이동. **OIDC 흐름(`lib/oidc.ts`·`/auth/callback`·`api/auth.ts`)은 보존·미사용**. `src/api/*.ts`는 `/api/v1/*`·`ApiResponse` 계약 + gen-types DTO로 재매핑 완료(아래 "web api 레이어" 규칙 참고).
+- 새 도메인 이식 시: 수직 슬라이스(`api`·`service`·`repository`·`schema`·`model`) 채우고 `main.py`에 라우터 등록, AI 연산은 `engine/`에 위임. (`model.py`=SQLModel ORM 테이블, `schema.py`=요청/응답 Pydantic DTO.)
 
 ### 계약·경계 (여러 파일에 걸친 암묵 규칙)
 
@@ -101,7 +118,7 @@ task deploy-down ENV=local   # 스택 종료 (prd는 CONFIRM_PRD=prd 필요)
 cd apps/api && uv sync --group dev && uv run poe dev     # :8000
 uv run poe lint            # ruff check + lint-imports(레이어 경계)
 uv run poe format
-uv run poe test            # pytest (tests/ — health + HITL 정책)
+uv run poe test            # pytest (tests/ — health·auth·전역 핸들러 + engine/ 엔진 단위)
 uv run pytest tests/path/test_x.py::test_y   # 단일 테스트
 
 # admin (Next.js, pnpm) — 로컬은 env 불필요. NEXT_PUBLIC_API_URL 비면 `/api` 상대경로
@@ -137,7 +154,7 @@ docker compose -p orchestration-v3-local --env-file ./environments/local/compose
 - **로깅(ADR-0031)**: 모듈마다 `logging.getLogger(__name__)`. 메시지는 snake_case 이벤트 키(`meeting_processing_start`), 가변값은 `extra={}`(JSON 필드화) 또는 `%s` lazy 포맷 — **f-string 금지**. 예외는 `logger.exception(...)`, 비밀값 로깅 금지(`db.py _masked_url` 패턴). 설정은 `core/logging.py` 소유, `request_id`는 미들웨어가 자동 주입(contextvar).
 - 계약 변경 시 `task gen-types`로 admin 타입 재생성(단방향).
 - 인증(ADR-0009): 백엔드가 ID/PW 검증·JWT 발급을 소유. `JWT_SECRET_KEY`·`SEED_ADMIN_PASSWORD`는 운영에서 반드시 교체. 자작 범위는 로그인·비밀번호 변경으로 최소화(bcrypt·표준 JWT). OIDC 코드는 보존(비활성) — 복귀 시 재활성.
-- **admin `src/api/*.ts`는 아직 V2 엔드포인트 기준**(이식 직후). 백엔드 도메인 이식과 함께 `/api/v1/*`·`ApiResponse` 계약으로 재매핑 필요 (ADR-0006 후속).
+- **web api 레이어는 `/api/v1/*`·`ApiResponse` 계약 + gen-types DTO로 정렬됨**(admin·portal 공통). 계약 변경 시 `task gen-types`로 양쪽 재생성 (위 "web api 레이어" 규칙 참고).
 - **외부 시스템 연동 MCP 서버 추가 시**: `templates/mcp-server/`(복제형 스타터)를 `apps/<name>-mcp/`로 복사해 시작. v3 컨벤션 네이티브(uv·ruff·import-linter, `llmonl` 스키마, 인증은 JWKS 검증만 — ADR-0003). 절차·구조는 `templates/mcp-server/README.md` 참고.
 
 ## 팀 협업 (Claude Code)
