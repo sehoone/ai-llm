@@ -1,4 +1,4 @@
-# V3 루트 태스크 러너 (go-task). moon 대신 얇은 조율자 — ADR-0003.
+# V4 루트 태스크 러너 (go-task). moon 대신 얇은 조율자 — ADR-0003.
 version: '3'
 
 tasks:

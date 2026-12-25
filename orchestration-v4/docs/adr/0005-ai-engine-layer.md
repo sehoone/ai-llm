@@ -15,7 +15,7 @@ ADR-0004는 "AI 실행 엔진을 HTTP 도메인에서 분리"하는 패턴을 �
 - **wassim249 / vstorm-co 템플릿** — `core/langgraph`+`core/prompts`, 전용 `agents/`·`rag/` 모듈.
 - 공통점: **프롬프트·그래프·툴·모델런타임·ingestion은 요청/응답 도메인 슬라이스 안에 두지 않는다.**
 
-현재 V3는 `apps/api/src/domains/{chat,rag,agent,workflow,meeting}`을 `user`·`api_key`와 **동급
+현재 V4는 `apps/api/src/domains/{chat,rag,agent,workflow,meeting}`을 `user`·`api_key`와 **동급
 수직 슬라이스(api·service·repository·schema)로 평탄화**했다. 두 가지 문제:
 
 1. **4분할에 안 맞는 관심사** — 프롬프트 템플릿·LangGraph 그래프·tool 정의·청킹/임베딩은

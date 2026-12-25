@@ -1,6 +1,6 @@
 # orchestration-v4
 
-LLM 오케스트레이션 플랫폼 v4(v3 계승). **단일 Python 백엔드(FastAPI) + Next.js 프론트엔드** 구성.
+LLM 오케스트레이션 플랫폼 v4. **단일 Python 백엔드(FastAPI) + Next.js 프론트엔드** 구성.
 설계 결정은 [`docs/adr/`](docs/adr/) 참고 — 특히 [ADR-0003](docs/adr/0003-single-python-backend.md).
 
 ## 구조

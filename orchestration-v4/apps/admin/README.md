@@ -35,5 +35,5 @@ pnpm gen:types           # 백엔드 OpenAPI → src/types/api-schema.d.ts (보�
 ```
 
 > ⚠️ 포팅 직후 상태. 검증 필요: 의존성 설치·빌드, IdP 실제 값 주입, 그리고 API 경로를
-> V3 백엔드(`/api/v1/*`, `ApiResponse` 래퍼) 계약에 맞게 `src/api/*.ts` 재매핑
+> V4 백엔드(`/api/v1/*`, `ApiResponse` 래퍼) 계약에 맞게 `src/api/*.ts` 재매핑
 > (백엔드 도메인 이식과 함께 진행).

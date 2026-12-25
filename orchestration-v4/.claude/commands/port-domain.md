@@ -1,14 +1,14 @@
 ---
-description: V2 도메인을 v3 수직 슬라이스로 이식 (ADR-0004·0005 준수)
+description: V2 도메인을 v4 수직 슬라이스로 이식 (ADR-0004·0005 준수)
 argument-hint: <domain-name> (예: agent, workflow)
 ---
 
-`$ARGUMENTS` 도메인을 orchestration-v3로 이식한다. 이식 대기 도메인은 주로 `agent`·`workflow`.
+`$ARGUMENTS` 도메인을 orchestration-v4로 이식한다. 이식 대기 도메인은 주로 `agent`·`workflow`.
 시작 전 관련 ADR을 반드시 확인하고(아래), 불명확하면 사용자에게 범위를 물어본다.
 
 ## 1. 사전 확인
 - 관련 ADR 읽기: 도메인 경계·계약은 `docs/adr/`. `agent`는 ADR-0005(엔진 레이어), `workflow`는 워크플로 엔진 ADR(`docs/adr/0019-workflow-engine.md`) 확인.
-- V2 원본 위치 확인: `../orchestration-v2/`의 해당 도메인 코드. 계약·동작을 파악하되 **구조는 v3 컨벤션으로 재작성**(그대로 복붙 금지).
+- V2 원본 위치 확인: `../orchestration-v2/`의 해당 도메인 코드. 계약·동작을 파악하되 **구조는 v4 컨벤션으로 재작성**(그대로 복붙 금지).
 - 이미 골격이 있는지 확인: `apps/api/src/domains/$ARGUMENTS/`(현재 `__init__.py`만 있을 수 있음).
 
 ## 2. 수직 슬라이스 구현 (`apps/api/src/domains/$ARGUMENTS/`)

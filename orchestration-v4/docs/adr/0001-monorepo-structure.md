@@ -13,7 +13,7 @@
 
 ## Context (맥락)
 
-orchestration-v3은 orchestration-v2를 계승하되 **그린필드 전면 재아키텍처**로 시작한다.
+orchestration-v4은 orchestration-v2를 계승하되 **그린필드 전면 재아키텍처**로 시작한다.
 현재 인력은 1인이지만 목표는 **사내 시스템에 적용하는 상용 서비스**이며, 곧 팀 확장과
 프로덕션 SLA·보안·감사 요구를 전제한다.
 
@@ -33,7 +33,7 @@ V2는 한 git repo 안에 3개 서비스(`orchestrator-server`, `platform-server
 ### 1. 디렉토리 구조: `apps/` + `packages/` 분리
 
 ```
-orchestration-v3/
+orchestration-v4/
 ├─ .moon/                    # 워크스페이스·툴체인·공통 태스크
 ├─ .github/workflows/        # ci.yml(moon ci), release.yml
 ├─ apps/                     # 배포 단위(deployable)

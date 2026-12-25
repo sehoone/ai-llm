@@ -9,12 +9,12 @@
 
 ## Context (맥락)
 
-V3 챗 그래프(ADR-0008)의 모델 노드는 아직 `FakeToolCallingModel` 주입 seam이다 — 실제 LLM
+V4 챗 그래프(ADR-0008)의 모델 노드는 아직 `FakeToolCallingModel` 주입 seam이다 — 실제 LLM
 호출이 없다. V2 chat 기능 이식(로드맵)의 **모든 실기능(실 답변·제목생성·RAG·deep thinking)이
 실 LLM 호출을 선행 조건**으로 한다. 따라서 Phase 0에서 `engine/llm`을 심는다.
 
 V2 `LLMService`(589 LOC)는 강력하지만 **`src.common.services.database`·`src.llm_resources.models`를
-직접 import**한다 — DB·도메인 결합. V3는 ADR-0005로 `engine`이 `domains`·FastAPI·DB 세션을 모르게
+직접 import**한다 — DB·도메인 결합. V4는 ADR-0005로 `engine`이 `domains`·FastAPI·DB 세션을 모르게
 한다(`import-linter`로 강제). 그대로 옮길 수 없다.
 
 제약:

@@ -109,7 +109,7 @@ Remove-Item Env:\SMOKE_BASE_URL, Env:\SMOKE_USERNAME, Env:\SMOKE_PASSWORD
 
 ## 5. 기존 배포와 데이터
 
-이전 프로젝트 `orchestration-v3`의 볼륨은 새 프로젝트에서 자동으로 사용되지 않는다.
+이전 세대 프로젝트의 볼륨은 새 프로젝트에서 자동으로 사용되지 않는다.
 기존 DB와 업로드, Grafana 및 Langfuse의 PostgreSQL·ClickHouse·MinIO 데이터가
 필요하면 먼저 백업과 복구를 검증한 후 대상 환경으로 이전한다. 기존 볼륨을 지우거나
 새 볼륨에 덮어쓰기 전에 반드시 대상을 확인한다.

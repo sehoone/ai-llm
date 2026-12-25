@@ -11,10 +11,10 @@ import api from '@/api/axios';
 const BASE = 'v1/chat';
 
 /** 백엔드 ChatHistoryItem(sessionId:int) → web ChatHistoryResponse(sessionId:string). */
-interface V3HistoryItem extends Omit<ChatHistoryResponse, 'sessionId'> {
+interface V4HistoryItem extends Omit<ChatHistoryResponse, 'sessionId'> {
   sessionId: number;
 }
-function toHistoryItem(h: V3HistoryItem): ChatHistoryResponse {
+function toHistoryItem(h: V4HistoryItem): ChatHistoryResponse {
   return { ...h, sessionId: String(h.sessionId) };
 }
 
@@ -26,7 +26,7 @@ export const chatApi = {
     offset = 0,
     search = ''
   ): Promise<ChatHistoryListResponse> => {
-    const res = await api.get<{ items: V3HistoryItem[]; total: number }>(
+    const res = await api.get<{ items: V4HistoryItem[]; total: number }>(
       `${BASE}/history/all`,
       {
         params: { limit, offset, search: search || undefined },
@@ -38,7 +38,7 @@ export const chatApi = {
   getChatHistoryDetail: async (
     messageId: number
   ): Promise<ChatHistoryResponse> => {
-    const res = await api.get<V3HistoryItem>(`${BASE}/history/${messageId}`);
+    const res = await api.get<V4HistoryItem>(`${BASE}/history/${messageId}`);
     return toHistoryItem(res.data);
   },
 

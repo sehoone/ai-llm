@@ -7,7 +7,7 @@
 
 ## Context (맥락)
 
-v3 deploy에는 이미 **Prometheus/Grafana/cAdvisor**가 있지만, 이들은 인프라·HTTP 레벨
+v4 deploy에는 이미 **Prometheus/Grafana/cAdvisor**가 있지만, 이들은 인프라·HTTP 레벨
 지표(컨테이너 CPU/메모리, 요청 수·레이턴시)만 다룬다. **LLM 실행 레벨**(트레이스별 토큰/비용,
 프롬프트·컴플리션 IO, generation 레이턴시, tool-call 체인, 세션·사용자 단위 추적, 품질 score)은
 보이지 않는다. 이 축을 전용 도구로 채운다.
@@ -17,7 +17,7 @@ ADR-0003), LangChain `CallbackHandler`를 표준 LLM 호출과 LangGraph 실행�
 트레이스 컨텍스트(`user_id`·`session_id`)는 `RunnableConfig.metadata`의
 `langfuse_session_id`/`langfuse_user_id` 키로 전달했다.
 
-v3의 제약:
+v4의 제약:
 
 - **엔진 격리(ADR-0005)** — LLM/그래프/에이전트 실행은 `engine/`에서 일어나고, engine은 `domains`·
   FastAPI를 import하면 안 된다(`import-linter` 강제). 그런데 트레이스에 붙일 컨텍스트는 HTTP 경계
@@ -28,7 +28,7 @@ v3의 제약:
 
 ### 1. LLM 관측 도구로 Langfuse(self-host) 채택
 
-V2 스택을 v3 deploy(격리 프로젝트 `orchestration-v3`)로 이식한다: `langfuse-web`·`langfuse-worker`
+V2 스택을 v4 deploy(격리 프로젝트 `orchestration-v4`)로 이식한다: `langfuse-web`·`langfuse-worker`
 + 의존성 `clickhouse`·`redis`·`minio`. Langfuse 전용 Postgres는 **기존 `db`(pgvector) 컨테이너의
 별도 `langfuse` 데이터베이스**를 쓴다(앱 데이터 `mydb`와 분리). Prometheus/Grafana와 **보완 관계**
 (인프라 지표 vs LLM 트레이스)이며 대체하지 않는다.

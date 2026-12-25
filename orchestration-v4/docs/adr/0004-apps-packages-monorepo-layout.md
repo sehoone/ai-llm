@@ -31,7 +31,7 @@ ADR-0003의 핵심 결정(단일 Python 백엔드, IdP 인증 위임, drift 제�
 | `contracts/` | `packages/contracts/` | 공유 생성물 (OpenAPI→TS) |
 
 ```
-orchestration-v3/
+orchestration-v4/
 ├─ apps/
 │  ├─ api/        # FastAPI (uv) — domains/{chat,rag,agent,workflow,meeting,
 │  │             #   user,api_key,llm_resource,auth} + core/

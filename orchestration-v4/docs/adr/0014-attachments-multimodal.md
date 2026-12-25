@@ -11,7 +11,7 @@
 
 사용자가 chat에 이미지·텍스트 파일을 첨부하면, 이미지는 **비전**으로 모델이 보고, 텍스트는 내용이
 프롬프트에 포함되어야 한다. web은 이미 첨부 UI(ChatInput 업로드·`chat-area` 렌더·download 버튼,
-`FileAttachment`/`AttachmentMeta` 타입)를 갖췄다. V3 chat은 Phase 1에서 파일 처리를 떼어냈고 백엔드
+`FileAttachment`/`AttachmentMeta` 타입)를 갖췄다. V4 chat은 Phase 1에서 파일 처리를 떼어냈고 백엔드
 첨부가 없다.
 
 V2 방식: user 메시지에 파일이 있으면 LangChain 메시지 `content`를 **블록 리스트**로 구성 — 텍스트

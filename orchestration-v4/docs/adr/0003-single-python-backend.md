@@ -7,7 +7,7 @@
 
 ## Context (맥락)
 
-V3 상용 설계를 진행하며 ADR-0002가 채택한 **폴리글랏(Python+Java+TS)** 의 비용을 재평가했다.
+V4 상용 설계를 진행하며 ADR-0002가 채택한 **폴리글랏(Python+Java+TS)** 의 비용을 재평가했다.
 핵심 우려는 **"계약 중복과 drift"** 였다:
 
 - JWT payload·API DTO 같은 서비스 간 계약이 Java·Python·TS에 **각각 복제**된다(언어가 달라 코드 공유 불가).
@@ -62,7 +62,7 @@ Python 선택 시 남는 두 걸림돌과 해소:
 > `apps/api`·`apps/web`·`packages/contracts`로 개정됨. 아래는 결정 당시 기록으로 보존.
 
 ```
-orchestration-v3/
+orchestration-v4/
 ├─ backend/                 # FastAPI (uv) — domains/{chat,rag,agent,workflow,meeting,
 │  │                        #   user,api_key,llm_resource,auth} + core/
 ├─ frontend/                # Next.js (FSD: app/features/entities/shared)
@@ -97,4 +97,4 @@ orchestration-v3/
 - ADR-0001을 Superseded 처리(완료), moon→Taskfile 전환 반영.
 - OIDC 토큰 검증 설계(JWKS 캐싱, role 클레임 매핑, 토큰 만료·갱신 흐름).
 - platform 도메인(auth·user·api-key·llm-resource) Python 포팅 계획 수립.
-- V3 골격 스캐폴딩(backend/·frontend/·deploy/·Taskfile.yml).
+- V4 골격 스캐폴딩(backend/·frontend/·deploy/·Taskfile.yml).

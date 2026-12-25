@@ -22,7 +22,7 @@ V2는 `mem0ai`(+pgvector)로 사용자별 메모리를 저장하고, 매 턴 마
 
 ### 1. engine/memory = mem0 래퍼 (opt-in)
 
-- `engine/memory`: 동기 `mem0.Memory`(V3는 sync) 래퍼. `search(user_id, query)->str`,
+- `engine/memory`: 동기 `mem0.Memory`(V4는 sync) 래퍼. `search(user_id, query)->str`,
   `add(user_id, messages)`, `delete_all(user_id)`. 모든 메서드는 실패를 삼켜 **chat을 막지 않는다**.
 - 설정은 `core.config`(env): `MEMORY_ENABLED`(기본 false), 메모리용 LLM·embedder 모델, 컬렉션명,
   최대 보관 수. OpenAI 키는 `LLM_API_KEY` 재사용(ADR-0010).

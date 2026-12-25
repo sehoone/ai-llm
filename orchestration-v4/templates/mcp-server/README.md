@@ -1,8 +1,8 @@
 # mcp-server (템플릿)
 
-orchestration-v3에서 **외부 시스템 연동용 MCP 서버**를 추가할 때 복사해 쓰는 스타터 템플릿.
+orchestration-v4에서 **외부 시스템 연동용 MCP 서버**를 추가할 때 복사해 쓰는 스타터 템플릿.
 
-- **v3 컨벤션 네이티브**: uv + ruff + import-linter, 단일 `.env`, `llmonl` 스키마, **도메인 수직 슬라이스**(`apps/api`와 동일 멘탈 모델).
+- **v4 컨벤션 네이티브**: uv + ruff + import-linter, 단일 `.env`, `llmonl` 스키마, **도메인 수직 슬라이스**(`apps/api`와 동일 멘탈 모델).
 - **인증은 IdP 위임(ADR-0003)**: 자체 토큰 발급 없음 — IdP 발급 토큰을 **JWKS로 검증만**.
 - **도메인 하나가 여러 외부 시스템을 조합**: 샘플 도메인이 REST + DB를 함께 사용.
 - **데모 모드**: API 키 없이 클론 즉시 실행·테스트.
@@ -92,4 +92,4 @@ scripts/schema.sql DB 도메인 DDL (llmonl)
 deploy/            Dockerfile · docker-compose(mcp+postgres) · .env.example
 ```
 
-> 참고: 이 템플릿의 코어는 `mcp/fastmcp-base`(워크스페이스 레퍼런스 구현)에서 v3 컨벤션에 맞춰 이식했다. Resource/Prompt, 관측 스택 등 추가 패턴은 거기를 참고.
+> 참고: 이 템플릿의 코어는 `mcp/fastmcp-base`(워크스페이스 레퍼런스 구현)에서 v4 컨벤션에 맞춰 이식했다. Resource/Prompt, 관측 스택 등 추가 패턴은 거기를 참고.

@@ -17,7 +17,7 @@
 
 핵심 통찰: 어시스턴트를 **사용자 층이 아니라 admin 거버넌스 층**에 두면 project와 겹치지 않는다. 이 제품에는 이미 어시스턴트가 번들할 **능력 원시(primitive)가 전부 구현**돼 있고, chat은 이 원시들을 **컨텍스트 주입만으로 조립하는 경로**를 이미 갖고 있다:
 
-| 어시스턴트 구성 요소 | orchestration-v3 기존 자산 |
+| 어시스턴트 구성 요소 | orchestration-v4 기존 자산 |
 |---|---|
 | 프롬프트(지침) | `skill` 도메인 — system prompt 합성 (ADR-0024) / 또는 인라인 `instructions` |
 | 모델 | `llm_resource` + `engine/llm` per-request 리졸브 (ADR-0010·0011) |
