@@ -1,0 +1,12 @@
+[project]
+name = "code-interpreter-sample"
+version = "0.1.0"
+description = "Azure OpenAI Code Interpreter (Responses API) 동작 확인용 단독 테스트"
+requires-python = ">=3.10"
+dependencies = [
+    "openai>=1.60.0",
+]
+
+[tool.uv]
+# 이 디렉터리는 상위 모노레포와 독립된 단독 테스트용 프로젝트다.
+package = false

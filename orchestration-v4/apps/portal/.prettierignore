@@ -1,0 +1,14 @@
+# Ignore everything
+/*
+
+# Except these files & folders
+!/src
+!package.json
+!tsconfig.json
+!next.config.*
+!.prettierrc
+!eslint.config.js
+!postcss.config.*
+
+# Generated contracts types (gen-types 생성물 — 커밋 안 함)
+/src/types/api-schema.d.ts

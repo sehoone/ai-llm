@@ -1,0 +1,72 @@
+# V3 루트 태스크 러너 (go-task). moon 대신 얇은 조율자 — ADR-0003.
+version: '3'
+
+tasks:
+  dev:
+    desc: api + admin(관리자) + portal(사용자) 개발 서버 동시 기동
+    deps: [dev-api, dev-admin, dev-portal]
+
+  dev-api:
+    dir: apps/api
+    cmds: [uv run poe dev]
+
+  dev-admin:
+    dir: apps/admin
+    cmds: [pnpm dev]
+
+  dev-portal:
+    dir: apps/portal
+    cmds: [pnpm dev]
+
+  lint:
+    cmds:
+      - task: lint-api
+      - task: lint-admin
+      - task: lint-portal
+
+  lint-api:
+    dir: apps/api
+    cmds: [uv run poe lint]
+
+  lint-admin:
+    dir: apps/admin
+    cmds: [pnpm lint]
+
+  lint-portal:
+    dir: apps/portal
+    cmds: [pnpm lint]
+
+  test:
+    desc: api 테스트 (admin 추가 시 확장)
+    dir: apps/api
+    cmds: [uv run poe test]
+
+  gen-types:
+    desc: api OpenAPI → admin·portal TS 타입 (단방향 계약 — ADR-0003)
+    cmds:
+      - uv run --project apps/api python tools/export_openapi.py
+      - task: gen-types-admin
+      - task: gen-types-portal
+
+  gen-types-admin:
+    dir: apps/admin
+    cmds: [pnpm gen:types]
+
+  gen-types-portal:
+    dir: apps/portal
+    cmds: [pnpm gen:types]
+
+  deploy:
+    desc: "환경별 전체 스택 빌드+기동 (ENV=local|dev|stg|prd 필수)"
+    cmds:
+      - uv run --project apps/api python tools/deploy.py up "{{.ENV}}"
+
+  deploy-test:
+    desc: "환경별 배포 후 로그인 스모크 테스트 (ENV 및 SMOKE_* 필수)"
+    cmds:
+      - uv run --project apps/api python tools/deploy.py test "{{.ENV}}"
+
+  deploy-down:
+    desc: "환경별 스택 종료 (볼륨 유지, prd는 CONFIRM_PRD=prd 필요)"
+    cmds:
+      - uv run --project apps/api python tools/deploy.py down "{{.ENV}}"

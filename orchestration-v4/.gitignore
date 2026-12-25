@@ -1,0 +1,28 @@
+# --- Python (apps/api) ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.env
+.env.*
+!.env.example
+/deploy/environments/*/compose.env
+/deploy/environments/*/api.env
+
+# --- Node (apps/admin) ---
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# --- Generated contracts ---
+packages/contracts/openapi.json
+apps/admin/src/types/api-schema.d.ts
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+*.log
