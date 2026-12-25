@@ -1,6 +1,6 @@
 # 런북: DB 백업·복구 (ADR-0032 Phase 3)
 
-orchestration-v3의 PostgreSQL은 **단일 컨테이너(SPOF)** + 명명 볼륨(`orchestration-v3-<env>_postgres-data`)이다.
+orchestration-v4의 PostgreSQL은 **단일 컨테이너(SPOF)** + 명명 볼륨(`orchestration-v4-<env>_postgres-data`)이다.
 관리형 DB로 외부화하기 전까지 **디스크/볼륨 손실에 대비한 논리 백업**이 유일한 복구 수단이다. 스키마는 수동
 DDL(`init.sql` 단일 소스)로 관리하지만, **데이터 복구는 이 논리 덤프**로 한다.
 
@@ -15,14 +15,14 @@ python tools/backup_db.py prd --out /mnt/backups
 ```
 
 - 산출물: `backups/<env>-<db>-<YYYYMMDD-HHMMSS>.dump` (pg_dump custom-format).
-- 내부적으로 `docker exec orchestration-v3-<env>-db-1 pg_dump -U postgres -Fc -d <db>`를 호스트 파일로 리다이렉트.
+- 내부적으로 `docker exec orchestration-v4-<env>-db-1 pg_dump -U postgres -Fc -d <db>`를 호스트 파일로 리다이렉트.
 - **운영 권장**: cron/스케줄러로 주기 실행(예: 매일) + **원격 사본**(S3/MinIO 등)으로 이전 — 호스트 디스크가
   볼륨과 함께 손실되면 로컬 백업도 함께 잃는다. 보존 기간(예: 7/30일) 로테이션.
 
 ### 수동 백업(스크립트 없이)
 ```bash
-docker exec orchestration-v3-stg-db-1 pg_dump -U postgres -Fc -d mydb > stg-mydb.dump
-docker exec orchestration-v3-stg-db-1 pg_dump -U postgres -Fc -d langfuse > stg-langfuse.dump
+docker exec orchestration-v4-stg-db-1 pg_dump -U postgres -Fc -d mydb > stg-mydb.dump
+docker exec orchestration-v4-stg-db-1 pg_dump -U postgres -Fc -d langfuse > stg-langfuse.dump
 ```
 
 ## 복구
@@ -32,8 +32,8 @@ docker exec orchestration-v3-stg-db-1 pg_dump -U postgres -Fc -d langfuse > stg-
 ### A. 기존 DB에 복구(테이블 초기화 후 적재)
 ```bash
 # .dump 파일을 컨테이너로 복사 후 pg_restore (--clean: 기존 객체 DROP 후 재생성)
-docker cp backups/stg-mydb-20261128-030000.dump orchestration-v3-stg-db-1:/tmp/mydb.dump
-docker exec orchestration-v3-stg-db-1 \
+docker cp backups/stg-mydb-20261128-030000.dump orchestration-v4-stg-db-1:/tmp/mydb.dump
+docker exec orchestration-v4-stg-db-1 \
   pg_restore -U postgres -d mydb --clean --if-exists --no-owner /tmp/mydb.dump
 ```
 
@@ -42,12 +42,12 @@ docker exec orchestration-v3-stg-db-1 \
 # 1) 스택을 새 볼륨으로 기동 → init.sql이 스키마를 먼저 만든다(볼륨 최초 init 시 1회).
 task deploy ENV=stg            # 또는 docker compose ... up -d db
 # 2) langfuse DB가 없으면 생성(최초 init이 아니면 수동).
-docker exec orchestration-v3-stg-db-1 psql -U postgres -c "CREATE DATABASE langfuse;"
+docker exec orchestration-v4-stg-db-1 psql -U postgres -c "CREATE DATABASE langfuse;"
 # 3) 복구
-docker cp backups/stg-mydb-....dump orchestration-v3-stg-db-1:/tmp/mydb.dump
-docker exec orchestration-v3-stg-db-1 pg_restore -U postgres -d mydb --clean --if-exists --no-owner /tmp/mydb.dump
-docker cp backups/stg-langfuse-....dump orchestration-v3-stg-db-1:/tmp/lf.dump
-docker exec orchestration-v3-stg-db-1 pg_restore -U postgres -d langfuse --clean --if-exists --no-owner /tmp/lf.dump
+docker cp backups/stg-mydb-....dump orchestration-v4-stg-db-1:/tmp/mydb.dump
+docker exec orchestration-v4-stg-db-1 pg_restore -U postgres -d mydb --clean --if-exists --no-owner /tmp/mydb.dump
+docker cp backups/stg-langfuse-....dump orchestration-v4-stg-db-1:/tmp/lf.dump
+docker exec orchestration-v4-stg-db-1 pg_restore -U postgres -d langfuse --clean --if-exists --no-owner /tmp/lf.dump
 ```
 
 ### 복구 후 점검

@@ -1,6 +1,6 @@
 # 개발 스택 (Development Stack)
 
-> orchestration-v3가 **무엇으로 만들어져 있는지**(언어·프레임워크·라이브러리·인프라·툴체인)를 1장으로 요약한다. "어떻게 구성·동작하는지(토폴로지·레이어·도메인)"는 [`architecture.md`](architecture.md), "왜 그렇게 했는지"는 [`adr/`](adr/).
+> orchestration-v4가 **무엇으로 만들어져 있는지**(언어·프레임워크·라이브러리·인프라·툴체인)를 1장으로 요약한다. "어떻게 구성·동작하는지(토폴로지·레이어·도메인)"는 [`architecture.md`](architecture.md), "왜 그렇게 했는지"는 [`adr/`](adr/).
 >
 > - 이 문서는 **living doc** — 의존성이 바뀌면 갱신한다. 버전은 `apps/*/pyproject.toml`·`package.json`·`deploy/docker-compose.yml` 기준(명시 범위의 하한).
 > - 최종 갱신: 2026-11-25

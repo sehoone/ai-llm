@@ -1,7 +1,7 @@
 [project]
-name = "orchestration-v3-api"
+name = "orchestration-v4-api"
 version = "0.1.0"
-description = "V3 단일 Python 백엔드 (FastAPI) — LLM + 플랫폼 도메인"
+description = "V4 단일 Python 백엔드 (FastAPI) — LLM + 플랫폼 도메인"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.115",

@@ -9,7 +9,7 @@
 
 web은 shadcn-admin 이식 시 **워크플로우 빌더 UI 전체**(`features/workflows/*` — React Flow 캔버스,
 노드 팔레트 9종, 실행 패널, 스케줄/엔드포인트/웹훅 설정)와 API 클라이언트(`src/api/workflows.ts`)를
-그대로 들여왔다. 클라이언트는 이미 **v3 계약**(`/api/v1/workflows/*`, `ApiResponse` unwrap)을 호출한다.
+그대로 들여왔다. 클라이언트는 이미 **v4 계약**(`/api/v1/workflows/*`, `ApiResponse` unwrap)을 호출한다.
 그러나 백엔드 `domains/workflow`는 `__init__.py`뿐이라 `/workflows` 화면 진입 시 첫 호출(`GET
 /api/v1/workflows`)이 **404로 실패**한다 — 이것이 보고된 오류다.
 
@@ -24,7 +24,7 @@ V2(`orchestrator-server/src/workflow`, ~3,000 LOC)에 완성된 구현이 있다
 - **트리거 3경로** — 동기 실행, SSE 스트림 실행, cron 스케줄(APScheduler), 웹훅 토큰, 동적 API 엔드포인트.
 
 문제는 V2 엔진이 **DB 모델을 직접 import하고 실행 중 행을 commit**하며, RAG 노드가 `rag_service`(도메인)를
-직접 호출한다는 점이다. 이는 v3의 단방향 경계(`domains → engine → core`, engine은 domains·FastAPI import
+직접 호출한다는 점이다. 이는 v4의 단방향 경계(`domains → engine → core`, engine은 domains·FastAPI import
 금지 — ADR-0005)를 정면으로 위반한다. 단순 복사가 불가능하므로 재배치 설계가 필요하다.
 
 ## Decision (결정)
@@ -111,7 +111,7 @@ axios 인터셉터 자동 unwrap, 스트리밍은 raw SSE — ai_overview `/sear
 - **엔진 전체를 `domains/workflow`에 두기** — engine 격리 부담은 없으나 ADR-0005의 "AI 실행 능력은
   engine" 원칙과 충돌하고, 재사용(향후 agent 도메인이 동일 노드 실행)이 막힌다. 기각.
 - **V2 코드 그대로 복사(engine이 DB·domains 참조)** — 가장 빠르나 `import-linter`가 CI에서 막고,
-  경계 drift가 누적된다. v3의 존재 이유(계약·경계 확정)에 반해 기각.
+  경계 drift가 누적된다. v4의 존재 이유(계약·경계 확정)에 반해 기각.
 - **RAG 노드를 engine에서 `domains/rag` 직접 호출** — 경계 위반. 포트 주입으로 대체.
 - **스케줄러를 engine에** — APScheduler·cron은 AI 연산이 아니라 인프라 트리거다. 도메인(또는 core)에 둔다.
 

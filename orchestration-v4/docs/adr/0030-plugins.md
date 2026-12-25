@@ -11,7 +11,7 @@ claude.ai의 **플러그인(`claude.ai/plugins`)** 은 능력을 하나로 묶�
 
 이 아키텍처에는 플러그인이 번들할 **능력 원시(primitive)가 이미 전부 구현**돼 있다:
 
-| claude.ai 플러그인 구성 | orchestration-v3 기존 자산 |
+| claude.ai 플러그인 구성 | orchestration-v4 기존 자산 |
 |---|---|
 | 커넥터(MCP 도구) | `connector` 도메인 + engine MCP 로더 (ADR-0022) |
 | skills(지침) | `skill` 도메인 — system prompt 합성 (ADR-0024) |

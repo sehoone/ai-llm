@@ -1,7 +1,7 @@
-"""DB 엔진·세션 팩토리. schema: llmonl (V3 공통).
+"""DB 엔진·세션 팩토리. schema: llmonl (V4 공통).
 
 apps/api와 동일하게 psycopg 드라이버를 쓰되, MCP 도구가 async이므로 async 엔진을 사용한다.
-search_path를 llmonl로 고정해 다른 V3 서비스와 같은 스키마를 공유한다.
+search_path를 llmonl로 고정해 다른 V4 서비스와 같은 스키마를 공유한다.
 """
 
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine

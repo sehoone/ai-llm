@@ -16,9 +16,9 @@ LLM이 코드·문서·다이어그램·웹페이지 등 **자립적 산출물**
 
 전제:
 - **web은 이미 완비**: `artifactService`(list·get·versions·publish·data·public), `artifact-store`,
-  `artifact-panel`, 라이브러리 화면, 스트림 이벤트 타입. V3에서 끊긴 건 **chat 스트림 배선과 백엔드**.
-- ADR-0011이 `artifact_start|delta|end` 이벤트를 이미 예약. V3 chat SSE는 event-프레이밍이라 그대로 추가.
-- 데이터모델 차이: V2 `session_id`=uuid(str), V3 `chat_session.id`=BIGINT. V3는 BIGINT로 적응
+  `artifact-panel`, 라이브러리 화면, 스트림 이벤트 타입. V4에서 끊긴 건 **chat 스트림 배선과 백엔드**.
+- ADR-0011이 `artifact_start|delta|end` 이벤트를 이미 예약. V4 chat SSE는 event-프레이밍이라 그대로 추가.
+- 데이터모델 차이: V2 `session_id`=uuid(str), V4 `chat_session.id`=BIGINT. V4는 BIGINT로 적응
   (API 응답은 web 호환 위해 문자열화 — chat 세션과 동일 패턴).
 
 ## Decision (결정)
@@ -83,7 +83,7 @@ Phase 0에서 트림한 **아티팩트 지시**(태그 사용법·타입·인터
 | 파서를 domain에 | 순수 텍스트 변환(AI 스트림 능력) → engine. 영속만 domain. |
 | 별도 tool-call로 아티팩트 생성 | 토큰 스트리밍 UX 상실(완성 후 일괄). 인라인 태그가 점진 렌더에 유리(V2 검증). |
 | 아티팩트 본문을 메시지에 저장 | 메시지 비대. 칩+버전테이블 분리가 경량·버전관리 자연스러움. |
-| session_id를 문자열로 저장(V2 그대로) | V3 chat_session.id=BIGINT와 불일치. BIGINT 저장 + 응답 문자열화가 일관. |
+| session_id를 문자열로 저장(V2 그대로) | V4 chat_session.id=BIGINT와 불일치. BIGINT 저장 + 응답 문자열화가 일관. |
 | web 아티팩트 UI 새로 작성 | 이미 완비 — 계약만 연결하면 됨. |
 
 ## Consequences (결과)

@@ -3,7 +3,7 @@ import api from '@/api/axios';
 import { keysToCamel, keysToSnake } from '@/lib/case';
 import { postStream } from '@/lib/sse';
 
-// v3 chat 도메인 (ADR-0008·0011). JSON 엔드포인트는 axios(언랩·Bearer·401), 스트리밍은 fetch.
+// v4 chat 도메인 (ADR-0008·0011). JSON 엔드포인트는 axios(언랩·Bearer·401), 스트리밍은 fetch.
 // 포털 v1은 단순 Q/A 중심 — HITL 승인·첨부·아티팩트는 미지원(관리자 화면에서 처리).
 // REST DTO는 생성 스키마 파생. SSE 이벤트 payload는 OpenAPI에 없어 아래에서 수기 정의.
 const BASE = 'v1/chat';

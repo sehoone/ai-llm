@@ -13,7 +13,7 @@ const notoSansKR = Noto_Sans_KR({
 
 export const metadata: Metadata = {
   title: 'AI 포털',
-  description: '사용자 포털 (orchestration-v3)',
+  description: '사용자 포털 (orchestration-v4)',
 };
 
 export default function RootLayout({

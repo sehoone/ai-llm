@@ -1,5 +1,5 @@
 name: CI
-# ⚠️ GitHub는 리포 루트(ai-llm-1/)의 .github/workflows만 실행한다. 이 파일은 orchestration-v3/ 하위라
+# ⚠️ GitHub는 리포 루트(ai-llm-1/)의 .github/workflows만 실행한다. 이 파일은 orchestration-v4/ 하위라
 #    현재 dormant — 동작시키려면 루트로 옮겨야 한다(CLAUDE.md "GitHub Actions 위치" 참고).
 on:
   pull_request:

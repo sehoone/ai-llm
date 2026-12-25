@@ -13,7 +13,7 @@ Phase 0(ADR-0010)으로 실 LLM이 붙었지만 챗 응답이 **메시지 단위
 세션 제목이 항상 "New chat"이다. V2는 토큰 스트리밍·첫 대화 제목 자동생성·아티팩트 이벤트를
 단일 SSE에 실어 보냈다(`data: {content,done,type,...}` — 모든 프레임이 `data:`만).
 
-V3는 ADR-0008에서 이미 **event-프레이밍 SSE**(`event: <name>\ndata: {…}`)와 HITL 승인
+V4는 ADR-0008에서 이미 **event-프레이밍 SSE**(`event: <name>\ndata: {…}`)와 HITL 승인
 (`approval_required` → 중단 → `approvals` POST로 재개)를 채택했다. V2의 토큰·제목을 이 틀에
 **통합**하되 HITL과 공존해야 한다. web은 이미 `createEventSSEHandler`로 이벤트명 기반 파싱.
 

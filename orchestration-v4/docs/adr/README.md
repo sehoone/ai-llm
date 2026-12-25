@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADR)
 
-orchestration-v3의 주요 아키텍처 결정을 기록합니다. 각 ADR은 결정 당시의 맥락·대안·결과를 담으며,
+orchestration-v4의 주요 아키텍처 결정을 기록합니다. 각 ADR은 결정 당시의 맥락·대안·결과를 담으며,
 결정이 바뀌면 새 ADR로 기존 것을 `Superseded` 처리합니다(기존 파일은 보존).
 
 ## 형식

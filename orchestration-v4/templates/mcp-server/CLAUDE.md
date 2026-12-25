@@ -2,11 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-orchestration-v3에서 **외부 시스템 연동용 MCP 서버**를 추가할 때 복사하는 템플릿. 복제 절차는 `README.md` 참고. 새 서버는 `apps/<name>-mcp/`에 둔다(ADR-0004).
+orchestration-v4에서 **외부 시스템 연동용 MCP 서버**를 추가할 때 복사하는 템플릿. 복제 절차는 `README.md` 참고. 새 서버는 `apps/<name>-mcp/`에 둔다(ADR-0004).
 
 > ⚠️ uv·ruff는 Claude 셸 PATH에 없을 수 있음 — lint/test/실행은 사용자가 직접.
 
-## 핵심 원칙 (v3 컨벤션)
+## 핵심 원칙 (v4 컨벤션)
 
 - **조직 축 = 도메인**: `apps/api`의 `domains/<d>/`와 같은 수직 슬라이스. 단, MCP 서버는 HTTP REST 경계도 `engine/`도 없으므로 **domains-lite**(tools·service·client·repository·models).
 - **인증 자작 금지(ADR-0003)**: 자체 토큰 발급 없음. IdP 발급 토큰을 JWKS(RS256)로 **검증만**(`core/security.py`).

@@ -64,8 +64,8 @@ chat이 사내 지식베이스를 근거로 답하려면 검색 증강(RAG)이 �
 |------|-----------|
 | RAG-as-AUTO-tool | 도구 바인딩·모델 도구호출 선행 필요(현재 미바인딩). 사전 주입이 즉시 동작·결정적. |
 | 벡터 검색을 engine에 | engine이 DB를 알게 됨 — ADR-0005 위반. 검색은 pgvector SQL = domain. |
-| V2 `rag_service`(895) 1:1 이식 | `database`·전역 싱글턴 결합. V3는 세션 주입·레이어 분리로 린하게 재작성. |
-| SQLModel create_all로 테이블 생성 | V3는 init.sql 기반(ADR 관행). pgvector `vector` 타입은 raw DDL이 명확. |
+| V2 `rag_service`(895) 1:1 이식 | `database`·전역 싱글턴 결합. V4는 세션 주입·레이어 분리로 린하게 재작성. |
+| SQLModel create_all로 테이블 생성 | V4는 init.sql 기반(ADR 관행). pgvector `vector` 타입은 raw DDL이 명확. |
 | 임베딩 차원 동적 | 컬럼 타입 고정이 단순·성능적. 모델 전환은 재색인 포함 후속. |
 
 ## Consequences (결과)

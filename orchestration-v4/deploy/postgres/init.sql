@@ -1,5 +1,5 @@
 -- PostgreSQL 초기화 (볼륨이 비어있을 때 최초 1회 실행)
--- llmonl 스키마: V3 단일 backend가 소유 (ADR-0003)
+-- llmonl 스키마: V4 단일 backend가 소유 (ADR-0003)
 
 CREATE SCHEMA IF NOT EXISTS llmonl;
 

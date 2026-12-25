@@ -8,15 +8,15 @@
 - 관련 ADR: [0005](adr/0005-ai-engine-layer.md)(engine 레이어), [0007](adr/0007-llm-observability-langfuse.md)(관측), [0008](adr/0008-chat-human-approval.md)(HITL)
 - 참조 소스: `orchestration-v2/orchestrator-server/src/{chatbot,rag,common}`
 
-> **목적**: V2 orchestrator의 chat 관련 기능을 V3로 가져오기 위한 단계별 계획. "그대로 복사"가
-> 아니라 **V2를 참조해 V3 아키텍처(ADR-0005 engine/domain 분리, ADR-0008 HITL)에 맞게 재작성**한다.
+> **목적**: V2 orchestrator의 chat 관련 기능을 V4로 가져오기 위한 단계별 계획. "그대로 복사"가
+> 아니라 **V2를 참조해 V4 아키텍처(ADR-0005 engine/domain 분리, ADR-0008 HITL)에 맞게 재작성**한다.
 > 각 단계는 선행 의존성과 신규 ADR 초안을 명시한다. **이 문서 합의 후 단계별로 구현**한다.
 
 ---
 
 ## 1. 현황 vs 목표
 
-### V3 현재 (이식 완료)
+### V4 현재 (이식 완료)
 - `domains/chat`: 세션 CRUD(생성·목록·이름변경·삭제)·메시지 조회·HITL 승인 스트림. 메시지는
   **role/content/tool_calls 개별 행**(`chat_message`)으로 저장.
 - `engine/graph`: HITL 승인 게이트 그래프(`chat_graph.py`) — 모델 노드는 **주입 seam**.
@@ -45,24 +45,24 @@
 
 이식 전 반드시 합의해야 할 긴장점:
 
-### (A) V2 `LangGraphAgent`(모놀리식) → V3 engine 분해
+### (A) V2 `LangGraphAgent`(모놀리식) → V4 engine 분해
 V2는 LLM·RAG·메모리·그래프·툴이 `LangGraphAgent` 한 클래스에 뭉쳐 있고 `chatbot` API가 직접 들고
-쓴다. V3는 ADR-0005에 따라 `engine/{llm,rag,memory,graph,agent}`로 **분리**하고 `domains`는
+쓴다. V4는 ADR-0005에 따라 `engine/{llm,rag,memory,graph,agent}`로 **분리**하고 `domains`는
 HTTP·영속만. engine은 `domains`·FastAPI를 import 금지(`import-linter`로 강제). → **그대로 못 옮긴다.
 기능별로 engine 모듈에 재배치**하고, 컨텍스트(역할·모델·rag_group)는 도메인이 **값으로 주입**.
 
 ### (B) 데이터 모델: Q&A 쌍 → 개별 메시지
-V2 `chat_message`는 `(question, answer)` 한 행 = 한 왕복. V3는 role/content 개별 행(HITL·tool
-메시지 수용). → **V3 모델 유지.** V2 이력/관리자 조회는 V3 스키마 위에서 재구성(쌍 복원은 user+다음
-assistant 묶기). 세션 id는 V2 문자열(uuid) → **V3 int 유지.**
+V2 `chat_message`는 `(question, answer)` 한 행 = 한 왕복. V4는 role/content 개별 행(HITL·tool
+메시지 수용). → **V4 모델 유지.** V2 이력/관리자 조회는 V4 스키마 위에서 재구성(쌍 복원은 user+다음
+assistant 묶기). 세션 id는 V2 문자열(uuid) → **V4 int 유지.**
 
 ### (C) 스트리밍 계약 통합
-V2 SSE: `data: {content,done,type,...}`(모든 프레임 `data:`만). V3 SSE: `event: <name>\ndata:{…}`
-(message·approval_required·done·error). 토큰·아티팩트·제목 이벤트를 **V3 event-프레이밍으로 통합**
+V2 SSE: `data: {content,done,type,...}`(모든 프레임 `data:`만). V4 SSE: `event: <name>\ndata:{…}`
+(message·approval_required·done·error). 토큰·아티팩트·제목 이벤트를 **V4 event-프레이밍으로 통합**
 해야 한다(→ 신규 ADR, §4 Phase 1). web은 이미 `createEventSSEHandler`로 event 기반 파싱.
 
 ### (D) RAG 주입 방식: 검색 "도구"(AUTO 티어) vs 사전 컨텍스트 주입
-V2는 `rag_group`을 받아 사전 검색 후 프롬프트에 주입. V3 HITL 구조에선 **RAG 검색을 AUTO 티어 도구**
+V2는 `rag_group`을 받아 사전 검색 후 프롬프트에 주입. V4 HITL 구조에선 **RAG 검색을 AUTO 티어 도구**
 로 노출하는 편이 ADR-0008과 정렬(읽기·안전 → 승인 불필요, 관측·재사용 용이). 사전 주입 방식과
 트레이드오프를 Phase 2 ADR에서 확정.
 
@@ -170,7 +170,7 @@ Phase 1 완료 시점에 **"실제로 답하는 챗"**이 됨(현재 데모 승�
 - DDL: `chat_attachment`(init.sql+라이브), compose api에 `api-uploads` 볼륨.
 - `domains/chat`: `MessageRequest.files`(base64), 첨부 영속, **멀티모달 그래프 입력**(이미지=`image_url`
   data URI, 텍스트=추출), 메시지 응답에 `attachments`, `GET /chat/attachments/{id}` 다운로드(인가).
-- web: `handleSendMessage` 파일 base64 복원 + `streamMessage(…, files)`, `downloadAttachment` v3 경로.
+- web: `handleSendMessage` 파일 base64 복원 + `streamMessage(…, files)`, `downloadAttachment` v4 경로.
 - 검증: 텍스트 추출(BANANA-42) + 비전(생성 PNG→"Blue") + 메타 조회 + 다운로드 확인.
 
 ### Phase 5 — 장기 메모리(mem0) — ✅ 구현·검증됨 (2026-11-07) → [ADR-0015](adr/0015-long-term-memory.md)
@@ -187,7 +187,7 @@ Phase 1 완료 시점에 **"실제로 답하는 챗"**이 됨(현재 데모 승�
 
 ### Phase 6 — 관리자 대화이력
 **목표**: 관리자 전체 대화 조회·검색·상세(V2 `/history/all`·`/history/{id}`).
-- V2는 Q&A 쌍 기반 → V3는 `chat_message` 위에서 세션·유저 조인으로 재구성(§2(B)).
+- V2는 Q&A 쌍 기반 → V4는 `chat_message` 위에서 세션·유저 조인으로 재구성(§2(B)).
 - `domains/chat`: admin 엔드포인트(`require_admin`), 페이지네이션·검색.
 - web: `chat-history` 화면 `/api/v1/*` 재매핑(현재 `v1/chatbot/*` V2-pending 스텁).
 

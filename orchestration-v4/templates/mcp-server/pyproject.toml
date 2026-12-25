@@ -1,7 +1,7 @@
 [project]
 name = "mcp-server-template"
 version = "0.1.0"
-description = "orchestration-v3 MCP 서버 템플릿 — 외부 시스템 연동 (복제형 스타터)"
+description = "orchestration-v4 MCP 서버 템플릿 — 외부 시스템 연동 (복제형 스타터)"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -11,7 +11,7 @@ dependencies = [
     "pydantic-settings>=2.6",
     "pyjwt[crypto]>=2.9",          # 사내 IdP OIDC 토큰 검증 (JWKS) — ADR-0003
     "sqlalchemy[asyncio]>=2.0.43",
-    "psycopg[binary]>=3.2",        # V3 공통 드라이버 (async 지원)
+    "psycopg[binary]>=3.2",        # V4 공통 드라이버 (async 지원)
 ]
 
 [dependency-groups]

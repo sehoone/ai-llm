@@ -1,7 +1,7 @@
 """RAG 노드 — 지식베이스 시맨틱 검색 (ADR-0019 §2, ADR-0012).
 
 engine은 `domains/rag`를 직접 import하지 않는다 — **ctx에 주입된 `rag_search` 포트**만 호출한다.
-v3 rag는 그룹 기반이므로 `rag_group`(없으면 `rag_key` 폴백)으로 검색한다.
+v4 rag는 그룹 기반이므로 `rag_group`(없으면 `rag_key` 폴백)으로 검색한다.
 
 config: {"rag_group": "...", "query": "{{input.question}}", "limit": 5}
 출력: {"results": [{content, similarity, ...}], "text": "<합친 청크 텍스트>"}
