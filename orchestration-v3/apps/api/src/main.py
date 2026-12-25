@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -41,6 +42,8 @@ from src.engine.observability import shutdown as observability_shutdown
 # 없으면 도메인·엔진 logger 출력이 사라진다(루트 핸들러 부재). uvicorn 로거와 공존.
 configure_logging()
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -56,19 +59,30 @@ async def lifespan(app: FastAPI):
     workflow_scheduler.start()
     # chat 유지보수 스윕 — 만료 승인 정리. 비활성/미설치면 no-op.
     chat_maintenance_scheduler.start()
+    # code interpreter 백엔드 가시화 + 전제 검증 (ADR-0036·0037 §8). enum이라 무효값은 이미 거부됨.
+    logger.info(
+        "sandbox_backend_selected",
+        extra={
+            "backend": settings.sandbox_backend.value,
+            "hosted_fallback": settings.sandbox_hosted_fallback,
+        },
+    )
+    if settings.sandbox_runner_may_be_used and not settings.sandbox_url:
+        # runner가 쓰일 수 있는데(local 또는 폴백) 좌표가 없으면 실행 시점 실패 — 기동 시 경고.
+        logger.warning("sandbox_runner_may_be_used_but_no_url")
     # 작업 큐 워커 — in-process면 asyncio 태스크로 기동(bare-metal·단일 인스턴스).
-    # docker는 전용 worker 컨테이너를 쓰므로 off. 큐는 재시작 시 작업을 잃지 않는다.
-    worker_stop = asyncio.Event()
-    worker_task: asyncio.Task | None = None
-    if settings.worker_in_process:
-        from src.worker import worker_loop
+    # docker는 전용 job-worker 컨테이너를 쓰므로 off. 큐는 재시작 시 작업을 잃지 않는다.
+    job_worker_stop = asyncio.Event()
+    job_worker_task: asyncio.Task | None = None
+    if settings.job_worker_in_process:
+        from src.job_worker import run_loop
 
-        worker_task = asyncio.create_task(worker_loop(worker_stop))
+        job_worker_task = asyncio.create_task(run_loop(job_worker_stop))
     yield
     # 종료 시 워커 정지 + 스케줄러 정리 + 체크포인터 풀 닫기 + Langfuse flush.
-    if worker_task is not None:
-        worker_stop.set()
-        await worker_task
+    if job_worker_task is not None:
+        job_worker_stop.set()
+        await job_worker_task
     workflow_scheduler.shutdown()
     chat_maintenance_scheduler.shutdown()
     await stop_checkpointer()

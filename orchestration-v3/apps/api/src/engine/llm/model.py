@@ -15,6 +15,10 @@ from langchain_litellm import ChatLiteLLM
 
 from src.engine.llm.config import LlmConfig
 
+# Responses API 호스티드 code_interpreter를 지원하는 provider (ADR-0036·0037 §8).
+# core/config의 동명 집합과 같은 사실 — 레이어 분리상 각자 보유(engine은 settings 비의존).
+_HOSTED_PROVIDERS = frozenset({"azure", "openai"})
+
 
 def _chunk_text(content: Any) -> str:
     """스트림 조각 content에서 텍스트만 추출. 블록 리스트 provider도 text만 모은다."""
@@ -91,7 +95,14 @@ def build_chat_model(
     """`LlmConfig`로 ChatLiteLLM을 조립해 `LlmChatModel`로 감싼다.
 
     `tools`가 있으면 bind_tools(Phase 2+ 실도구용 — Phase 0 chat 기본 경로는 비움).
+
+    호스티드 provider(azure·openai) + 내장도구(`builtin_tools`) 요청이면 Chat Completions 대신
+    Responses API 경로로 분기한다(ADR-0036·0037 §8 — 호스티드 code_interpreter). 그 외는 ChatLiteLLM 불변.
     """
+    if config.provider in _HOSTED_PROVIDERS and config.builtin_tools:
+        from src.engine.llm.responses import build_responses_model
+
+        return build_responses_model(config, tools=tools, system_prompt=system_prompt)
     # streaming=True → .invoke()도 토큰 콜백을 발생시켜 messages 모드가 조각을 포착.
     params: dict[str, Any] = {"model": config.model_id, "streaming": True}
     if config.api_key:

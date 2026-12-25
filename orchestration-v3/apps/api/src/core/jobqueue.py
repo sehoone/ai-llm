@@ -2,7 +2,7 @@
 
 도메인·엔진을 모르는 순수 DB 인프라(core). 장기 작업(meeting 전사·요약 등)을 API 프로세스에서
 분리해 재시작 내구·재시도·레플리카 분산을 얻는다. 핸들러 디스패치(job_type → 도메인 함수)는 core가
-아니라 상위(`src/worker.py`)가 소유한다(레이어 경계: core는 domains를 import하지 않는다).
+아니라 상위(`src/job_worker.py`)가 소유한다(레이어 경계: core는 domains를 import하지 않는다).
 
 claim은 `FOR UPDATE SKIP LOCKED`로 다중 워커가 경합 없이 서로 다른 작업을 집어간다. 크래시 복구는
 visibility timeout(`locked_at`) 초과 running 작업을 재큐잉해서 처리한다.

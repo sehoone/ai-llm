@@ -83,8 +83,17 @@ services:
       # chat 체크포인터(ADR-0028): postgres면 HITL/중단 세션이 재시작·다중 인스턴스에서 내구적.
       # 기본 memory. 배포 시 CHAT_CHECKPOINTER=postgres로 토글(shell/compose.env). 테이블은 db의 llmonl에 생성.
       - CHAT_CHECKPOINTER=${CHAT_CHECKPOINTER:-memory}
-      # 작업 큐 워커(ADR-0032 Phase 2)는 아래 전용 worker 컨테이너가 담당 → api는 in-process 워커 off.
-      - WORKER_IN_PROCESS=false
+      # 작업 큐 워커(ADR-0032 Phase 2)를 api 프로세스 안에서 in-process로 구동(경량화 — 전용 컨테이너 제거).
+      # SKIP LOCKED라 api 레플리카 다수도 안전. 전용 컨테이너로 되돌리려면 false + 아래 job-worker 서비스 복원.
+      - JOB_WORKER_IN_PROCESS=true
+      # code interpreter 샌드박스(ADR-0037). 기본 azure_hosted(ADR-0036) — 현행 동작 불변.
+      # local로 바꾸면 sandbox-runner(아래 `sandbox` 프로파일)를 호출한다. 전환 시:
+      #   compose.env에 SANDBOX_BACKEND=local + `--profile sandbox`로 기동.
+      - SANDBOX_BACKEND=${SANDBOX_BACKEND:-azure_hosted}
+      # azure_hosted인데 provider가 호스티드 미지원(비 azure/openai)이면 내부 sandbox로 폴백 (ADR-0037 §8).
+      # true면 deploy가 sandbox 프로파일을 자동 활성화(runner 필요). 기본 false.
+      - SANDBOX_HOSTED_FALLBACK=${SANDBOX_HOSTED_FALLBACK:-false}
+      - SANDBOX_URL=http://sandbox-runner:8900
     volumes:
       - api-uploads:/data/uploads
     depends_on:
@@ -102,27 +111,44 @@ services:
       start_period: 15s
 
   # ─────────────────────────────────────────────
-  # worker (작업 큐 소비 — ADR-0032 Phase 2)
-  # api와 동일 이미지·env(앵커 *api_env)를 쓰되 command만 다름(python -m src.worker).
-  # Postgres SKIP LOCKED라 여러 worker를 띄워도 안전(각자 다른 작업 claim). 장기작업(meeting 전사·요약)을
-  # api 프로세스에서 분리해 격리한다. uploads 볼륨은 local 스토리지 폴백용으로만 공유(docker는 MinIO).
+  # sandbox-runner — 사내 격리 code interpreter 실행 서비스 (ADR-0037)
+  # `sandbox` 프로파일로만 기동(기본 OFF) — SANDBOX_BACKEND=local일 때만 필요하고,
+  # docker.sock + gVisor가 필요해 Windows 로컬 기본 배포를 깨지 않기 위함.
+  #   활성화:  SANDBOX_BACKEND=local  +  docker compose --profile sandbox up -d
+  # 동작: 세션별 sandbox-runtime 컨테이너를 host docker로 spawn(docker.sock) →
+  #   internal 전용 네트워크 sandbox-net(인터넷 egress 차단)의 커널에 연결.
+  # ⚠️ 선행: 실행 런타임 이미지 빌드 — docker build -t sandbox-runtime:latest ../apps/sandbox-runner/runtime
+  # ⚠️ gVisor(runsc)가 host docker에 등록돼야 한다(미설치 시 RUNNER_CONTAINER_RUNTIME=runc로 폴백).
   # ─────────────────────────────────────────────
-  worker:
+  sandbox-runner:
     build:
-      context: ../apps/api
-    command: ["uv", "run", "--no-dev", "python", "-m", "src.worker"]
-    env_file:
-      - ./environments/${DEPLOY_ENV:?DEPLOY_ENV is required}/api.env
-    environment: *api_env
+      context: ../apps/sandbox-runner
+    profiles: ["sandbox"]
+    environment:
+      - RUNNER_APP_ENV=${DEPLOY_ENV:?DEPLOY_ENV is required}
+      - RUNNER_LOG_LEVEL=INFO
+      - RUNNER_EXECUTOR=${SANDBOX_RUNNER_EXECUTOR:-container}
+      - RUNNER_CONTAINER_RUNTIME=${SANDBOX_RUNNER_RUNTIME:-runsc}
+      - RUNNER_CONTAINER_IMAGE=sandbox-runtime:latest
+      - RUNNER_CONTAINER_NETWORK=sandbox-net
+      - RUNNER_MAX_CONTAINERS=${SANDBOX_MAX_CONTAINERS:-10}
+      - RUNNER_MAX_SESSIONS_PER_TENANT=${SANDBOX_MAX_SESSIONS_PER_TENANT:-0}
+      - RUNNER_WARM_TARGET=${SANDBOX_WARM_TARGET:-2}
+      - RUNNER_IDLE_TTL_S=${SANDBOX_IDLE_TTL_S:-600}
+      - RUNNER_EXEC_TIMEOUT_S=${SANDBOX_EXEC_TIMEOUT_S:-30}
     volumes:
-      - api-uploads:/data/uploads
-    depends_on:
-      db:
-        condition: service_healthy
-      minio:
-        condition: service_healthy
-    networks: [app-network]
+      # host docker 접근 — 세션 컨테이너 spawn/destroy. (프로덕션은 소켓 프록시로 권한 최소화 권장.)
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - app-network   # api가 sandbox-runner:8900 DNS로 호출
+      - sandbox-net    # 동적 생성한 커널 컨테이너에 도달
     restart: always
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8900/healthz')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
 
   # ─────────────────────────────────────────────
   # PostgreSQL + pgvector
@@ -372,6 +398,13 @@ services:
 networks:
   app-network:
     driver: bridge
+  # 사내 격리 샌드박스 전용 네트워크 (ADR-0037). internal=true → 인터넷 egress 차단(데이터 주권),
+  # runner↔커널 통신만 허용. `name` 명시로 compose 프로젝트 프리픽스를 제거 — runner가 docker SDK로
+  # 동적 생성하는 커널 컨테이너의 network="sandbox-net"과 이름이 정확히 일치해야 한다.
+  sandbox-net:
+    name: sandbox-net
+    driver: bridge
+    internal: true
 
 volumes:
   postgres-data:

@@ -27,8 +27,15 @@ const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'outline'> = {
   deprecated: 'outline',
 };
 
-type AssistantItemType = 'connector' | 'skill' | 'tool_policy';
-const ITEM_TYPES: AssistantItemType[] = ['connector', 'skill', 'tool_policy'];
+type AssistantItemType = 'connector' | 'skill' | 'tool_policy' | 'builtin_tool';
+const ITEM_TYPES: AssistantItemType[] = [
+  'connector',
+  'skill',
+  'tool_policy',
+  'builtin_tool',
+];
+// Responses 호스티드 내장도구 (ADR-0036). azure 모델에서만 실제 활성.
+const BUILTIN_TOOLS = ['code_interpreter'];
 type SubjectType = 'all' | 'role' | 'user' | 'group';
 const SUBJECT_TYPES: SubjectType[] = ['all', 'role', 'user', 'group'];
 const ROLES = ['SYSADMIN', 'MANAGER', 'USER'];
@@ -365,10 +372,13 @@ function AssistantForm({
       const saved = assistant
         ? await assistantsApi.update(assistant.id, payload)
         : await assistantsApi.create(payload);
-      // 번들·grant는 전량 교체. refId 빈 행(tool_policy 제외) 제외.
+      // 번들·grant는 전량 교체. refId 빈 행 제외(tool_policy·builtin_tool은 refId 없음).
       const cleanedItems = items
         .filter(
-          (it) => it.itemType === 'tool_policy' || (it.refId ?? '').trim()
+          (it) =>
+            it.itemType === 'tool_policy' ||
+            it.itemType === 'builtin_tool' ||
+            (it.refId ?? '').trim()
         )
         .map((it, i) => ({
           itemType: it.itemType,
@@ -529,11 +539,17 @@ function AssistantForm({
             <select
               className={selectCls}
               value={it.itemType}
-              onChange={(e) =>
+              onChange={(e) => {
+                const next = e.target.value as AssistantItemType;
+                // builtin_tool로 전환 시 config.tool을 기본 주입(저장 시 빈 config로 누락되지 않게).
                 updateItem(idx, {
-                  itemType: e.target.value as AssistantItemType,
-                })
-              }
+                  itemType: next,
+                  config:
+                    next === 'builtin_tool'
+                      ? { tool: BUILTIN_TOOLS[0] }
+                      : it.config,
+                });
+              }}
             >
               {ITEM_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -556,6 +572,20 @@ function AssistantForm({
                   }
                 }}
               />
+            ) : it.itemType === 'builtin_tool' ? (
+              <select
+                className={`${selectCls} flex-1`}
+                value={(it.config?.tool as string) ?? BUILTIN_TOOLS[0]}
+                onChange={(e) =>
+                  updateItem(idx, { config: { tool: e.target.value } })
+                }
+              >
+                {BUILTIN_TOOLS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
             ) : (
               <Input
                 className='flex-1'

@@ -18,14 +18,16 @@ export function ArtifactPanel() {
   const [publishing, setPublishing] = React.useState(false);
 
   // 히스토리에서 연 아티팩트: content 없고 DB id 있으면 상세 지연 로드.
-  const needLoad = !!art && !!art.id && !art.content;
+  // image/*는 content가 MinIO 키라 텍스트 지연로드 불필요 — 렌더러가 raw로 직접 가져온다(ADR-0037).
+  const isImage = !!art && art.type.startsWith('image/');
+  const needLoad = !!art && !!art.id && !art.content && !isImage;
   React.useEffect(() => {
-    if (!art || !art.id || art.content) return;
+    if (!art || !art.id || art.content || isImage) return;
     artifactApi
       .get(art.id)
       .then((d) => setContent(art.identifier, d.content))
       .catch(() => {});
-  }, [art, needLoad, setContent]);
+  }, [art, needLoad, isImage, setContent]);
 
   if (!art) return null;
 
@@ -83,6 +85,9 @@ export function ArtifactPanel() {
           type={art.type}
           content={art.content}
           complete={art.complete}
+          artifactId={art.id}
+          version={art.version}
+          title={art.title}
         />
       </div>
     </aside>

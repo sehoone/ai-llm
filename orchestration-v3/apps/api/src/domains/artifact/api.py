@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlmodel import Session
 
 from src.core.db import get_session
@@ -90,6 +91,18 @@ def get_version(
     return ApiResponse.ok(ArtifactVersionResponse.from_model(ver))
 
 
+@router.get("/{artifact_id}/versions/{version}/raw")
+def get_version_raw(
+    artifact_id: str,
+    version: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> StreamingResponse:
+    """image/* 아티팩트 버전의 원본 바이트(샌드박스 플롯 등 — ADR-0037). 바이너리라 ApiResponse 비래핑."""
+    mime, stream = ArtifactService(session).get_raw(user, artifact_id, version)
+    return StreamingResponse(stream, media_type=mime)
+
+
 @router.delete("/{artifact_id}", response_model=ApiResponse[None])
 def delete_artifact(
     artifact_id: str, user: User = Depends(get_current_user), session: Session = Depends(get_session)
@@ -134,6 +147,18 @@ def get_public_artifact(
     if result is None:
         raise HTTPException(status_code=404, detail="Published artifact not found")
     return ApiResponse.ok(PublicArtifactResponse(**result))
+
+
+@public_router.get("/{public_token}/raw")
+def get_public_artifact_raw(
+    public_token: str, session: Session = Depends(get_session)
+) -> StreamingResponse:
+    """공개 image/* 아티팩트의 원본 바이트(미인증 — ADR-0037). 공개 페이지가 <img src>로 조회."""
+    result = ArtifactService(session).get_public_raw(public_token)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Published artifact not found")
+    mime, stream = result
+    return StreamingResponse(stream, media_type=mime)
 
 
 @public_router.get("/{public_token}/data", response_model=ApiResponse[ArtifactDataResponse])

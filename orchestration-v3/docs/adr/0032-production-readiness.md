@@ -164,6 +164,12 @@
   전환(기동 시 `fail_stuck_meetings` 제거 → visibility timeout 재큐잉으로 대체). compose 전용 `worker` 서비스
   (api env 앵커 재사용, api는 `WORKER_IN_PROCESS=false`). DDL `llmonl.job_queue`(init.sql).
   검증: meeting_process job done / unknown job 재시도후 failed.
+  > **후속(2026-12): 경량화 — 전용 워커 컨테이너 제거.** 가독성 리네임(`worker`→`job-worker`,
+  > `src/worker`→`src/job_worker`, `run_loop`, env `JOB_WORKER_*`) 후, compose의 `job-worker` 서비스를
+  > 없애고 api가 `JOB_WORKER_IN_PROCESS=true`로 **워커 루프를 in-process 구동**한다(현재 stg 운용 방식).
+  > Postgres 큐(내구성·재시도·`requeue_stuck`)는 그대로 유지 — 본 결정의 "격리용 전용 컨테이너"는 선택적
+  > 모드로 남는다(`src/job_worker.py`의 standalone 엔트리 존속). 부하가 커지면 env `false` + `job-worker`
+  > 서비스 복원으로 다시 분리. 리소스 격리 vs 컨테이너 수 트레이드오프를 환경별로 택한다.
 - **#5 JWT 폐기**: 토큰에 `jti` 발급 + `llmonl.revoked_token` 블랙리스트(`domains/auth/model·repository`).
   `POST /api/v1/auth/logout`이 jti 등록, `get_current_user`가 차단. 만료분은 유지보수 스윕(advisory lock)이 정리.
   DDL `llmonl.revoked_token`(init.sql). 검증: 유효 토큰 200 → logout 200 → 같은 토큰 재사용 **401**.

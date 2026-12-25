@@ -4,6 +4,7 @@ import type {
   ChatMessage,
   ChatSession,
   ClarificationRequiredData,
+  CodeExecution,
 } from '@/api/chat';
 
 export interface PendingApproval extends ApprovalRequiredData {
@@ -24,6 +25,9 @@ interface ChatStore {
   sending: boolean;
   pendingApproval: PendingApproval | null;
   pendingClarification: PendingClarification | null; // 되묻기 대기
+  // 현재/직전 assistant 턴의 호스티드 code interpreter 실행(ADR-0036 2단계). 라이브 전용 —
+  // 턴 시작 시 비우고 세션 전환 시 리셋. 영속 안 함(새로고침하면 사라짐).
+  codeExecutions: CodeExecution[];
   selectedModelId: number | null; // null = 기본 모델
   selectedRagGroup: string | null; // null = RAG 미사용
   selectedSkillIds: string[]; // 활성 스킬(지침 프리셋)
@@ -40,6 +44,8 @@ interface ChatStore {
   setSending: (b: boolean) => void;
   setPendingApproval: (p: PendingApproval | null) => void;
   setPendingClarification: (p: PendingClarification | null) => void;
+  addCodeExecution: (exec: CodeExecution) => void; // id 기준 upsert
+  clearCodeExecutions: () => void;
   setSelectedModelId: (id: number | null) => void;
   setSelectedRagGroup: (group: string | null) => void;
   setSelectedSkillIds: (ids: string[]) => void;
@@ -64,6 +70,7 @@ export const useChatStore = create<ChatStore>((set) => ({
   sending: false,
   pendingApproval: null,
   pendingClarification: null,
+  codeExecutions: [],
   selectedModelId: null,
   selectedRagGroup: null,
   selectedSkillIds: [],
@@ -79,6 +86,16 @@ export const useChatStore = create<ChatStore>((set) => ({
   setPendingApproval: (pendingApproval) => set({ pendingApproval }),
   setPendingClarification: (pendingClarification) =>
     set({ pendingClarification }),
+  // 같은 id가 다시 오면(상태 변화 등) 교체, 아니면 추가 — 턴당 여러 실행 가능.
+  addCodeExecution: (exec) =>
+    set((s) => {
+      const i = s.codeExecutions.findIndex((e) => e.id === exec.id);
+      if (i === -1) return { codeExecutions: [...s.codeExecutions, exec] };
+      const next = s.codeExecutions.slice();
+      next[i] = exec;
+      return { codeExecutions: next };
+    }),
+  clearCodeExecutions: () => set({ codeExecutions: [] }),
   setSelectedModelId: (selectedModelId) => set({ selectedModelId }),
   setSelectedRagGroup: (selectedRagGroup) => set({ selectedRagGroup }),
   setSelectedSkillIds: (selectedSkillIds) => set({ selectedSkillIds }),

@@ -67,10 +67,13 @@ export function useChat() {
       const controller = new AbortController();
       abortRef.current = controller;
       startFlushing();
+      getState().clearCodeExecutions(); // 새 턴 — 직전 실행 코드 패널 비움
       const cb: StreamCallbacks = {
         onDelta: (t) => {
           bufferRef.current += t;
         },
+        // 호스티드 code interpreter 실행 코드(ADR-0036 2단계) — 라이브 패널에 upsert.
+        onCodeExecution: (exec) => getState().addCodeExecution(exec),
         onTitle: (title) => getState().patchSessionTitle(sessionId, title),
         onApprovalRequired: (data) => {
           // 스트림이 닫히고 승인 대기 — 승인 카드로 표시(use-chat submitApproval이 재개).
@@ -87,7 +90,8 @@ export function useChat() {
           getArt().openPanel(id);
         },
         onArtifactDelta: (id, delta) => getArt().appendArtifact(id, delta),
-        onArtifactEnd: (id, version) => getArt().endArtifact(id, version),
+        onArtifactEnd: (id, version, artId) =>
+          getArt().endArtifact(id, version, artId),
       };
       try {
         await call(cb, controller.signal);
@@ -136,6 +140,7 @@ export function useChat() {
     st.setActiveAssistant(null);
     st.setMessages([]);
     st.setMessagesLoading(true);
+    st.clearCodeExecutions();
     getArt().reset();
     try {
       st.setMessages(await chatApi.getMessages(id));
@@ -154,6 +159,7 @@ export function useChat() {
     st.setMessages([]);
     st.setPendingApproval(null);
     st.setPendingClarification(null);
+    st.clearCodeExecutions();
     // "일반 대화" 새 대화는 어시스턴트 카탈로그로 돌아간다 — 선택 해제.
     st.setActiveAssistant(null);
     getArt().reset();
