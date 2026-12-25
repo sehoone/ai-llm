@@ -1,4 +1,5 @@
 import os
+from enum import StrEnum
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -6,6 +7,27 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # bare-metal 개발(uv run poe dev)은 ENV_FILE로 그 파일을 가리킨다(poe dev가 주입).
 # docker 배포는 compose가 env_file로 주입하므로 이 경로는 무시된다(파일 없음 → 기본값).
 _ENV_FILE = os.environ.get("ENV_FILE", ".env")
+
+
+class SandboxBackend(StrEnum):
+    """챗 code interpreter 코드 실행 백엔드 (ADR-0036·0037). `SANDBOX_BACKEND`로 선택."""
+
+    AZURE_HOSTED = "azure_hosted"  # API 사용 우선 — 호스티드 Responses(azure/openai) (ADR-0036)
+    LOCAL = "local"                # 내부 sandbox — 사내 격리 sandbox-runner (ADR-0037)
+    DISABLED = "disabled"          # code interpreter 미노출(어시스턴트 토글이 있어도 무시)
+
+
+class CodeInterpreterMode(StrEnum):
+    """per-request 실제 실행 경로 (backend + provider + 폴백으로 해석 — ADR-0037 §8)."""
+
+    API = "api"          # 호스티드 Responses (azure/openai)
+    SANDBOX = "sandbox"  # 내부 sandbox-runner
+    NONE = "none"        # 미노출
+
+
+# Responses API 호스티드 code_interpreter를 제공하는 provider. 그 외(anthropic·google·ollama)는
+# 호스티드가 없어 API 경로 불가 — 폴백이 켜지면 내부 sandbox로 간다.
+_HOSTED_PROVIDERS = frozenset({"azure", "openai"})
 
 
 class Settings(BaseSettings):
@@ -52,6 +74,16 @@ class Settings(BaseSettings):
     oidc_username_claim: str = "preferred_username"
     oidc_email_claim: str = "email"
 
+    # code interpreter 백엔드 (ADR-0036·0037) — 챗 샌드박스 코드 실행 경로 선택.
+    # enum 타입이라 무효값은 기동 시 거부(조용한 비활성 degrade 방지). 기본 azure_hosted(현행 불변).
+    sandbox_backend: SandboxBackend = SandboxBackend.AZURE_HOSTED
+    sandbox_url: str = "http://127.0.0.1:8900"  # sandbox-runner 내부 주소 (docker는 compose override)
+    sandbox_exec_timeout_s: float = 30.0        # 단일 exec 상한(초)
+    # azure_hosted(호스티드 우선)인데 provider가 호스티드 미지원(비 azure/openai)일 때 내부 sandbox로
+    # 자동 폴백할지 (ADR-0037 §8). true면 모든 provider에서 code interpreter 동작(provider 제약 제거).
+    # 기본 false — 켜면 azure_hosted 배포도 runner가 필요해지므로(deploy 프로파일 자동) opt-in.
+    sandbox_hosted_fallback: bool = False
+
     # 챗 사용자 승인 (HITL)
     chat_approval_ttl_seconds: int = 900  # 승인 대기 만료 (15분)
     chat_checkpointer: str = "memory"     # "memory"(인프로세스) | "postgres"(후속)
@@ -65,10 +97,10 @@ class Settings(BaseSettings):
     workflow_http_timeout: int = 30          # http/loop 노드 기본 타임아웃(초)
 
     # 작업 큐 — Postgres SKIP LOCKED. meeting 등 장기작업을 API에서 분리.
-    # worker_in_process: api 프로세스 안에서 워커 루프를 돌릴지(bare-metal/단일 인스턴스 기본 on).
-    #   docker는 전용 worker 컨테이너를 쓰므로 compose가 api에 WORKER_IN_PROCESS=false override.
-    worker_in_process: bool = True
-    worker_poll_interval_seconds: int = 5          # 큐가 비었을 때 폴링 간격
+    # job_worker_in_process: api 프로세스 안에서 워커 루프를 돌릴지(bare-metal/단일 인스턴스 기본 on).
+    #   docker는 전용 job-worker 컨테이너를 쓰므로 compose가 api에 JOB_WORKER_IN_PROCESS=false override.
+    job_worker_in_process: bool = True
+    job_worker_poll_interval_seconds: int = 5      # 큐가 비었을 때 폴링 간격
     job_visibility_timeout_seconds: int = 1800     # running 작업 재큐잉 임계(크래시 복구, 30분)
 
     # engine/llm — 실 LLM 호출. provider·model·key·endpoint는 전적으로 `llm_resource`
@@ -125,6 +157,32 @@ class Settings(BaseSettings):
     def langfuse_is_enabled(self) -> bool:
         """키가 모두 존재하고 enabled일 때만 관측 활성."""
         return self.langfuse_enabled and bool(self.langfuse_public_key) and bool(self.langfuse_secret_key)
+
+    def resolve_code_interpreter_mode(self, provider: str) -> CodeInterpreterMode:
+        """backend + provider + 폴백 정책 → 실제 실행 경로 (ADR-0037 §8, 단일 결정 소스).
+
+        - disabled → NONE
+        - local → SANDBOX (provider 무관)
+        - azure_hosted(호스티드 우선) → provider가 azure/openai면 API, 아니면 폴백 정책:
+          켜졌으면 SANDBOX(모든 provider 동작 — 제약 제거), 아니면 NONE(조용한 무시 대신 명시).
+        """
+        if self.sandbox_backend is SandboxBackend.DISABLED:
+            return CodeInterpreterMode.NONE
+        if self.sandbox_backend is SandboxBackend.LOCAL:
+            return CodeInterpreterMode.SANDBOX
+        if provider in _HOSTED_PROVIDERS:
+            return CodeInterpreterMode.API
+        return CodeInterpreterMode.SANDBOX if self.sandbox_hosted_fallback else CodeInterpreterMode.NONE
+
+    @property
+    def sandbox_runner_may_be_used(self) -> bool:
+        """내부 sandbox-runner가 필요할 수 있는 설정인지 (deploy 프로파일·기동 검증용).
+
+        local이거나, azure_hosted+폴백이면 비-azure/openai 어시스턴트에서 runner로 폴백될 수 있다.
+        """
+        if self.sandbox_backend is SandboxBackend.LOCAL:
+            return True
+        return self.sandbox_backend is SandboxBackend.AZURE_HOSTED and self.sandbox_hosted_fallback
 
     @property
     def allowed_hosts_list(self) -> list[str]:

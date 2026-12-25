@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ApprovalCard } from '@/components/chat/approval-card';
 import { AssistantCatalog } from '@/components/chat/assistant-catalog';
 import { ClarificationCard } from '@/components/chat/clarification-card';
+import { CodeExecutionPanel } from '@/components/chat/code-execution-panel';
 import { EmptyState } from '@/components/chat/empty-state';
 import { MessageBubble } from '@/components/chat/message-bubble';
 
@@ -97,14 +98,18 @@ export function ChatMessages({
           const streaming = sending && isLast && m.role === 'assistant';
           const showActions =
             m.role === 'assistant' && !streaming && m.content.length > 0;
+          // 호스티드 code interpreter 실행 코드는 마지막 assistant 턴 위에 표시(ADR-0036 2단계).
+          const showCode = isLast && m.role === 'assistant';
           return (
-            <MessageBubble
-              key={m.id}
-              message={m}
-              streaming={streaming}
-              showActions={showActions}
-              onRegenerate={isLast && !sending ? onRegenerate : undefined}
-            />
+            <div key={m.id} className='space-y-2'>
+              {showCode && <CodeExecutionPanel />}
+              <MessageBubble
+                message={m}
+                streaming={streaming}
+                showActions={showActions}
+                onRegenerate={isLast && !sending ? onRegenerate : undefined}
+              />
+            </div>
           );
         })}
         <ApprovalCard onDecision={onApprovalDecision} />

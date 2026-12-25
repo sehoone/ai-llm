@@ -121,5 +121,41 @@ class SmokeTests(unittest.TestCase):
             self.assertEqual(urlopen.call_count, 2)
 
 
+class ProfileTests(unittest.TestCase):
+    def test_no_profile_by_default(self):
+        self.assertEqual(deploy.resolve_profiles(valid_config(), None), [])
+
+    def test_sandbox_auto_enabled_when_backend_local(self):
+        config = valid_config()
+        config["services"]["api"]["environment"]["SANDBOX_BACKEND"] = "local"
+        self.assertEqual(deploy.resolve_profiles(config, None), ["sandbox"])
+
+    def test_sandbox_not_enabled_for_azure_hosted(self):
+        config = valid_config()
+        config["services"]["api"]["environment"]["SANDBOX_BACKEND"] = "azure_hosted"
+        self.assertEqual(deploy.resolve_profiles(config, None), [])
+
+    def test_sandbox_enabled_for_azure_hosted_with_fallback(self):
+        config = valid_config()
+        env = config["services"]["api"]["environment"]
+        env["SANDBOX_BACKEND"] = "azure_hosted"
+        env["SANDBOX_HOSTED_FALLBACK"] = "true"  # 폴백 → runner 필요
+        self.assertEqual(deploy.resolve_profiles(config, None), ["sandbox"])
+
+    def test_sandbox_not_enabled_azure_hosted_fallback_off(self):
+        config = valid_config()
+        env = config["services"]["api"]["environment"]
+        env["SANDBOX_BACKEND"] = "azure_hosted"
+        env["SANDBOX_HOSTED_FALLBACK"] = "false"
+        self.assertEqual(deploy.resolve_profiles(config, None), [])
+
+    def test_explicit_profiles_preserved_and_sandbox_not_duplicated(self):
+        config = valid_config()
+        config["services"]["api"]["environment"]["SANDBOX_BACKEND"] = "local"
+        self.assertEqual(
+            deploy.resolve_profiles(config, ["debug", "sandbox"]), ["debug", "sandbox"]
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

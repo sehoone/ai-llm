@@ -38,6 +38,14 @@ export const artifactApi = {
   ): Promise<ArtifactVersionItem> =>
     (await api.get<ArtifactVersionItem>(`${BASE}/${id}/versions/${version}`))
       .data,
+  // image/* 아티팩트(샌드박스 플롯 등 — ADR-0037)의 원본 바이트. <img>는 Bearer를 못 실으므로
+  // axios(blob)로 받아 object URL을 돌려준다(downloadAttachment와 동일 패턴). 호출부가 revoke 책임.
+  getRawUrl: async (id: string, version: number): Promise<string> => {
+    const res = await api.get(`${BASE}/${id}/versions/${version}/raw`, {
+      responseType: 'blob',
+    });
+    return URL.createObjectURL(res.data as Blob);
+  },
   remove: async (id: string): Promise<void> => {
     await api.delete(`${BASE}/${id}`);
   },
@@ -53,4 +61,7 @@ export const artifactApi = {
   },
   getPublic: async (token: string): Promise<PublicArtifact> =>
     (await api.get<PublicArtifact>(`v1/public/artifacts/${token}`)).data,
+  // 공개 image/* 아티팩트(ADR-0037)의 raw URL. 미인증이라 <img src>로 직접 쓸 수 있다(axios baseURL과 정렬).
+  publicRawUrl: (token: string): string =>
+    `${process.env.NEXT_PUBLIC_API_URL || ''}/api/v1/public/artifacts/${token}/raw`,
 };

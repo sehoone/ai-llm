@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator
 
 from fastapi import HTTPException
 from sqlmodel import Session
 
+from src.core.storage import get_storage
 from src.domains.artifact.model import Artifact
 from src.domains.artifact.repository import ArtifactRepository
 from src.domains.auth.dependencies import assert_owner_or_admin
@@ -106,6 +108,38 @@ class ArtifactService:
             return False
         self.repo.set_data(art.id, data)
         return True
+
+    # ── 바이너리(이미지) raw 조회 (ADR-0037 §6) ──
+    def get_raw(self, user: User, artifact_id: str, version: int) -> tuple[str, Iterator[bytes]]:
+        """image/* 아티팩트의 원본 바이트 스트림을 반환. content는 MinIO 오브젝트 키(규약).
+
+        샌드박스 code interpreter가 생성해 저장한 플롯 등을 포털이 `<img src>`로 조회한다.
+        """
+        art = self._owned(artifact_id, user)
+        if not art.artifact_type.startswith("image/"):
+            raise HTTPException(status_code=400, detail="Not a binary artifact")
+        ver = self.repo.get_version(artifact_id, version)
+        if ver is None:
+            raise HTTPException(status_code=404, detail="Artifact version not found")
+        storage = get_storage()
+        if not storage.exists(ver.content):
+            raise HTTPException(status_code=404, detail="Artifact object not found")
+        return art.artifact_type, storage.open_stream(ver.content)
+
+    def get_public_raw(self, public_token: str) -> tuple[str, Iterator[bytes]] | None:
+        """공개(미인증) image/* 아티팩트의 원본 바이트. 토큰 무효·오브젝트 없음이면 None(→404).
+
+        공개 페이지(`/artifact/{token}`)가 `<img src>`로 직접 조회한다(Bearer 불필요).
+        """
+        art = self.repo.get_by_public_token(public_token)
+        if art is None:
+            return None
+        if not art.artifact_type.startswith("image/"):
+            raise HTTPException(status_code=400, detail="Not a binary artifact")
+        ver = self.repo.get_version(art.id, art.current_version)
+        if ver is None or not get_storage().exists(ver.content):
+            return None
+        return art.artifact_type, get_storage().open_stream(ver.content)
 
     # ── 내부 ──
     def _current_content(self, art: Artifact) -> str:

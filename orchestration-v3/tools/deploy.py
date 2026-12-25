@@ -97,10 +97,34 @@ def validate_config(config: dict, environment: str) -> None:
         raise ValueError("MINIO_ROOT_PASSWORD는 8자 이상이어야 합니다.")
 
 
+def resolve_profiles(config: dict, explicit: list[str] | None) -> list[str]:
+    """활성화할 compose 프로파일 목록을 정한다.
+
+    - 명시 `--profile`는 그대로 적용.
+    - SANDBOX_BACKEND=local(ADR-0037)이면 `sandbox` 프로파일을 자동 활성화 — local 백엔드는
+      sandbox-runner가 떠 있어야 하므로 운영자가 플래그를 잊어도 함께 기동/종료된다.
+    """
+    profiles = list(explicit or [])
+    api_env = config["services"]["api"]["environment"]
+    backend = api_env.get("SANDBOX_BACKEND", "")
+    fallback = str(api_env.get("SANDBOX_HOSTED_FALLBACK", "")).lower() in ("1", "true", "yes", "on")
+    # runner가 필요할 수 있는 경우: local, 또는 azure_hosted+폴백(비-azure/openai는 sandbox로 폴백).
+    needs_sandbox = backend == "local" or (backend == "azure_hosted" and fallback)
+    if needs_sandbox and "sandbox" not in profiles:
+        profiles.append("sandbox")
+    return profiles
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("up", "test", "down"))
     parser.add_argument("environment", choices=ENVIRONMENTS)
+    parser.add_argument(
+        "--profile",
+        action="append",
+        metavar="NAME",
+        help="추가로 활성화할 compose 프로파일(반복 가능). SANDBOX_BACKEND=local이면 sandbox는 자동.",
+    )
     args = parser.parse_args()
 
     if args.action == "down" and args.environment == "prd" and os.environ.get("CONFIRM_PRD") != "prd":
@@ -118,10 +142,16 @@ def main() -> int:
             [*command, "config", "--format", "json"],
             env=child_env, stdout=subprocess.PIPE, text=True, check=True,
         )
-        validate_config(json.loads(result.stdout), args.environment)
+        config = json.loads(result.stdout)
+        validate_config(config, args.environment)
+        # 프로파일 결정 → compose 글로벌 플래그(서브커맨드 앞)로 주입. up/down 모두 동일 적용.
+        profile_flags: list[str] = []
+        for profile in resolve_profiles(config, args.profile):
+            profile_flags += ["--profile", profile]
         action = ["down"] if args.action == "down" else ["up", "-d", "--build"]
-        print(f"[deploy] {args.environment}: {args.action}", flush=True)
-        subprocess.run([*command, *action], env=child_env, check=True)
+        suffix = f" (profiles: {', '.join(profile_flags[1::2])})" if profile_flags else ""
+        print(f"[deploy] {args.environment}: {args.action}{suffix}", flush=True)
+        subprocess.run([*command, *profile_flags, *action], env=child_env, check=True)
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as exc:
         print(f"[deploy] 실패: {exc}", file=sys.stderr)
         return 1
