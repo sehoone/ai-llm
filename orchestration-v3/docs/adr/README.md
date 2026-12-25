@@ -50,7 +50,8 @@ orchestration-v3의 주요 아키텍처 결정을 기록합니다. 각 ADR은 �
 | [0033](0033-assistants.md) | 어시스턴트 — admin 저작 독립 챗 서비스 (assistant 도메인 + chat 시딩 재사용) | Accepted |
 | [0034](0034-resource-grants-and-user-groups.md) | 접근 제어 — 범용 리소스 grant + 사용자 그룹 (access 도메인) | Accepted |
 | [0035](0035-role-model-and-assistant-access-scope.md) | 역할 3단계 재편 + 어시스턴트 전체접근 (wildcard grant) | Accepted |
-| [0036](0036-chat-code-interpreter.md) | 챗 호스티드 code interpreter (Azure Responses API + per-assistant 내장도구) | Accepted |
+| [0036](0036-chat-code-interpreter.md) | 챗 호스티드 code interpreter (Azure Responses API + per-assistant 내장도구) | Superseded by 0037 |
+| [0037](0037-self-hosted-code-sandbox.md) | 챗 code interpreter — 사내 격리 샌드박스 + 로컬 도구 (provider-agnostic) | Proposed |
 
 ## 관련 문서
 

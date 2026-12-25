@@ -1,6 +1,6 @@
 # ADR-0036: 챗 호스티드 code interpreter (Azure Responses API)
 
-- 상태: Accepted · 구현 완료(1·2단계, 2026-12-24)
+- 상태: Superseded by [ADR-0037](0037-self-hosted-code-sandbox.md) · (이전) Accepted · 구현 완료(1·2단계, 2026-12-24)
 - 날짜: 2026-12-24
 - 결정자: sehoone
 - 관련: [ADR-0010](0010-engine-llm-provider.md)(engine/llm provider 추상화 — 본 ADR이 azure Responses 경로로 확장) · [ADR-0008](0008-chat-human-approval.md)(HITL 승인 — 본 ADR이 호스티드 서버사이드 도구를 HITL 범위 밖으로 규정) · [ADR-0011](0011-chat-streaming-contract.md)(스트리밍 계약 — Responses 이벤트 매핑) · [ADR-0033](0033-assistants.md)(어시스턴트 번들 — 활성화 범위 소비처) · [ADR-0007](0007-llm-observability-langfuse.md)(관측 — 통제 수단) · [ADR-0005](0005-ai-engine-layer.md)(engine 경계)

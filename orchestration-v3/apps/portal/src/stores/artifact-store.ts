@@ -21,7 +21,7 @@ interface ArtifactStore {
 
   startArtifact: (identifier: string, type: string, title: string) => void;
   appendArtifact: (identifier: string, delta: string) => void;
-  endArtifact: (identifier: string, version?: number) => void;
+  endArtifact: (identifier: string, version?: number, id?: string) => void;
 
   openPanel: (identifier: string) => void;
   closePanel: () => void;
@@ -62,14 +62,16 @@ export const useArtifactStore = create<ArtifactStore>((set) => ({
         },
       };
     }),
-  endArtifact: (identifier, version) =>
+  // id는 image/* 아티팩트(ADR-0037)에서 artifact_end가 함께 싣는다 — 즉시 raw 조회가 가능해져
+  // loadArtifacts(스트림 종료 후)를 기다리지 않는다. 텍스트 아티팩트는 id 미포함(기존 경로 유지).
+  endArtifact: (identifier, version, id) =>
     set((s) => {
       const a = s.artifacts[identifier];
       if (!a) return s;
       return {
         artifacts: {
           ...s.artifacts,
-          [identifier]: { ...a, version, complete: true },
+          [identifier]: { ...a, version, complete: true, ...(id ? { id } : {}) },
         },
       };
     }),

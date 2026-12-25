@@ -43,37 +43,53 @@ def _azure_endpoint(api_base: str) -> str:
     return api_base.rstrip("/")
 
 
+def _build_responses_llm(config: LlmConfig) -> Any:
+    """provider별 Responses API chat 모델 조립 (azure→AzureChatOpenAI, openai→ChatOpenAI).
+
+    `langchain-openai`는 선택적 의존성이라 함수 내부에서 import한다(미설치 시 호스티드 경로에서만 실패).
+    """
+    common: dict[str, Any] = {
+        "use_responses_api": True,
+        "streaming": True,  # .astream() 토큰 전파 — ADR-0011
+    }
+    if config.api_key:
+        common["api_key"] = config.api_key
+    if config.max_tokens:
+        common["max_tokens"] = config.max_tokens
+    if not config.is_reasoning and config.temperature is not None:
+        common["temperature"] = config.temperature
+
+    if config.provider == "azure":
+        from langchain_openai import AzureChatOpenAI
+
+        params = {**common, "azure_deployment": config.model}  # azure는 deployment_name이 model
+        if config.api_base:
+            params["azure_endpoint"] = _azure_endpoint(config.api_base)  # base만 요구
+        if config.api_version:
+            params["api_version"] = config.api_version
+        return AzureChatOpenAI(**params)
+
+    # openai (ADR-0037 §8 — 호스티드 provider 확장). base_url은 전체 URL 관용 처리.
+    from langchain_openai import ChatOpenAI
+
+    params = {**common, "model": config.model}
+    if config.api_base:
+        params["base_url"] = config.api_base
+    return ChatOpenAI(**params)
+
+
 def build_responses_model(
     config: LlmConfig,
     *,
     tools: Sequence[Any] | None = None,
     system_prompt: str | None = None,
 ) -> LlmChatModel:
-    """`AzureChatOpenAI(use_responses_api=True)`로 조립 + 내장 호스티드 도구를 bind.
+    """Responses API 모델(azure/openai)을 조립하고 내장 호스티드 도구를 bind (ADR-0036·0037 §8).
 
     `tools`(함수형 도구 스키마)는 로컬 도구 wiring용으로 그대로 bind하고, `config.builtin_tools`의
-    호스티드 도구 스펙을 추가로 합쳐 bind한다. `langchain-openai`는 선택적 의존성이라 함수 내부에서
-    import한다(미설치 시 azure+내장도구 경로에서만 실패, 나머지 경로 영향 없음).
+    호스티드 도구 스펙을 추가로 합쳐 bind한다.
     """
-    from langchain_openai import AzureChatOpenAI
-
-    params: dict[str, Any] = {
-        "azure_deployment": config.model,  # azure는 deployment_name이 model (도메인이 주입)
-        "use_responses_api": True,
-        "streaming": True,  # .astream() 토큰 전파 — ADR-0011
-    }
-    if config.api_key:
-        params["api_key"] = config.api_key
-    if config.api_base:
-        params["azure_endpoint"] = _azure_endpoint(config.api_base)
-    if config.api_version:
-        params["api_version"] = config.api_version
-    if config.max_tokens:
-        params["max_tokens"] = config.max_tokens
-    if not config.is_reasoning and config.temperature is not None:
-        params["temperature"] = config.temperature
-
-    llm: Any = AzureChatOpenAI(**params)
+    llm: Any = _build_responses_llm(config)
 
     bindable: list[Any] = list(tools or [])
     for name in config.builtin_tools:

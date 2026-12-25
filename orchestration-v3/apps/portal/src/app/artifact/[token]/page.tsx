@@ -45,7 +45,12 @@ export default function PublicArtifactPage({
         </div>
       </header>
       <div className='min-h-0 flex-1'>
-        <ArtifactRenderer type={art.artifactType} content={art.content} />
+        <ArtifactRenderer
+          type={art.artifactType}
+          content={art.content}
+          title={art.title}
+          imageSrc={artifactApi.publicRawUrl(token)}
+        />
       </div>
     </div>
   );

@@ -90,7 +90,8 @@ export function useChat() {
           getArt().openPanel(id);
         },
         onArtifactDelta: (id, delta) => getArt().appendArtifact(id, delta),
-        onArtifactEnd: (id, version) => getArt().endArtifact(id, version),
+        onArtifactEnd: (id, version, artId) =>
+          getArt().endArtifact(id, version, artId),
       };
       try {
         await call(cb, controller.signal);

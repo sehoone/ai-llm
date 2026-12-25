@@ -23,7 +23,7 @@ from langgraph.types import Command
 from sqlmodel import Session
 from starlette.concurrency import run_in_threadpool
 
-from src.core.config import settings
+from src.core.config import CodeInterpreterMode, settings
 from src.core.db import engine
 from src.core.storage import get_storage
 from src.domains.artifact.repository import ArtifactRepository
@@ -66,6 +66,12 @@ from src.engine.llm import build_model_for, generate_title
 from src.engine.llm.config import LlmConfig
 from src.engine.observability import TraceContext, build_run_config
 from src.engine.prompts import load_system_prompt
+from src.engine.sandbox import (
+    CODE_INTERPRETER_TOOL,
+    SandboxClient,
+    SandboxConfig,
+    build_code_interpreter_tool,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -313,6 +319,9 @@ class ChatService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.repo = ChatRepository(session)
+        # 샌드박스 code interpreter가 생성한 rich output(플롯 등) 싱크 (ADR-0037 §6).
+        # 도구 핸들러(engine)가 채우고, _run이 드레인해 MinIO·아티팩트로 영속한다. 요청당 1 인스턴스.
+        self._code_displays: list[dict[str, Any]] = []
 
     # ── 세션/메시지 조회 ──
     def create_session(
@@ -465,7 +474,7 @@ class ChatService:
         llm_config = self._resolve_llm_config(llm_resource_id, assistant)
         # 커넥터·플러그인 도구 레지스트리 조립. 실모델일 때만(MCP 로드는 스레드로).
         # 어시스턴트 세션이면 어시스턴트 도구로 치환(한정 이용).
-        registry = await self._registry_for_run(user, llm_config, assistant)
+        registry = await self._registry_for_run(session, user, llm_config, assistant)
         text = await run_in_threadpool(self._augment_with_rag, user, content, rag_group)
         if files:
             yield _sse(
@@ -543,7 +552,7 @@ class ChatService:
             if system_text:
                 graph_messages.insert(0, SystemMessage(content=system_text))
         llm_config = self._resolve_llm_config(llm_resource_id, assistant)
-        registry = await self._registry_for_run(user, llm_config, assistant)
+        registry = await self._registry_for_run(session, user, llm_config, assistant)
         yield _sse("status", {"phase": "thinking"})
         async for frame in self._run(
             session,
@@ -684,7 +693,13 @@ class ChatService:
         if resource is None:
             return None
         cfg = _config_from_resource(resource)
-        if assistant is not None:
+        # 실행 경로는 backend+provider+폴백으로 결정(ADR-0037 §8). API일 때만 내장도구를 LlmConfig로
+        # 주입 → Responses 경로(azure/openai). SANDBOX/NONE이면 주입 안 함(SANDBOX는 _build_registry가
+        # 로컬 ToolSpec으로 등록 — ChatLiteLLM 함수호출 유지).
+        if (
+            assistant is not None
+            and settings.resolve_code_interpreter_mode(cfg.provider) is CodeInterpreterMode.API
+        ):
             builtin = self._assistant_builtin_tools(assistant)
             if builtin:
                 cfg = replace(cfg, builtin_tools=builtin)
@@ -715,7 +730,14 @@ class ChatService:
         return llm, embedder
 
     # ── 도구 레지스트리 조립 (커넥터·플러그인 wiring — ADR-0022 §3 / ADR-0030 §4) ──
-    def _build_registry(self, user: User, assistant: Assistant | None = None) -> ToolRegistry:
+    def _build_registry(
+        self,
+        user: User,
+        assistant: Assistant | None = None,
+        *,
+        thread_id: str,
+        provider: str | None = None,
+    ) -> ToolRegistry:
         """요청별 도구 레지스트리를 조립한다.
 
         - 일반/프로젝트: base(ask_user) ∪ 활성 커넥터(사용자 소유) ∪ 설치·활성 플러그인 커넥터.
@@ -724,6 +746,9 @@ class ChatService:
 
         도구 로드(MCP)는 engine에 위임(ADR-0005). tool_policy가 지정한 도구는 AUTO로 승격.
         로드 실패·이름 충돌은 건너뛴다(챗을 막지 않음).
+
+        local 샌드박스 백엔드(ADR-0037)이고 어시스턴트가 code_interpreter를 켰으면, 대화 thread에
+        바인딩된 로컬 code_interpreter 도구를 등록한다(HITL 적용). tool_policy로 AUTO면 승격.
         """
         reg = ToolRegistry([ASK_USER_TOOL])
         conn_repo = ConnectorRepository(self.session)
@@ -760,18 +785,115 @@ class ChatService:
         for spec in load_mcp_specs(servers):
             s: ToolSpec = replace(spec, risk=RiskTier.AUTO) if spec.name in auto_names else spec
             reg.register_or_skip(s)
+        # ADR-0037 §8: 실행 경로가 SANDBOX로 해석될 때 로컬 code interpreter 도구 등록.
+        # (local 백엔드, 또는 azure_hosted+폴백에서 provider가 호스티드 미지원일 때.)
+        ci_mode = settings.resolve_code_interpreter_mode(provider or "")
+        if (
+            ci_mode is CodeInterpreterMode.SANDBOX
+            and assistant is not None
+            and CODE_INTERPRETER_TOOL in self._assistant_builtin_tools(assistant)
+        ):
+            client = SandboxClient(
+                SandboxConfig(
+                    base_url=settings.sandbox_url,
+                    exec_timeout_s=settings.sandbox_exec_timeout_s,
+                )
+            )
+            ci_spec = build_code_interpreter_tool(
+                client,
+                thread_id=thread_id,
+                tenant_id=str(user.id),  # per-tenant 쿼터 집계(ADR-0037 §4)
+                display_sink=self._code_displays.extend,
+            )
+            if CODE_INTERPRETER_TOOL in auto_names:
+                ci_spec = replace(ci_spec, risk=RiskTier.AUTO)
+            reg.register_or_skip(ci_spec)
         return reg
 
     async def _registry_for_run(
-        self, user: User, llm_config: LlmConfig | None, assistant: Assistant | None = None
+        self,
+        session: ChatSession,
+        user: User,
+        llm_config: LlmConfig | None,
+        assistant: Assistant | None = None,
     ) -> ToolRegistry | None:
         """실모델(llm_config 있음)에서만 요청별 레지스트리를 조립. Fake 폴백은 None(기본 레지스트리).
 
-        MCP 로드는 blocking(네트워크)이라 스레드풀로 격리한다.
+        MCP 로드는 blocking(네트워크)이라 스레드풀로 격리한다. thread_id는 _run과 동일 규칙
+        (f"{session.id}:{session.thread_rev}")으로 파생 — code interpreter 세션 키(ADR-0037 §2).
         """
         if llm_config is None:
             return None
-        return await run_in_threadpool(self._build_registry, user, assistant)
+        thread_id = f"{session.id}:{session.thread_rev}"
+        provider = llm_config.provider  # 실행 경로 해석에 필요(ADR-0037 §8)
+        return await run_in_threadpool(
+            lambda: self._build_registry(
+                user, assistant, thread_id=thread_id, provider=provider
+            )
+        )
+
+    def _persist_code_displays(self, session_id: int, user_id: int) -> list[tuple[str, dict]]:
+        """샌드박스 code interpreter가 생성한 display를 아티팩트로 영속 (ADR-0037 §6).
+
+        `self._code_displays`를 드레인해 아티팩트 버전으로 남기고 SSE 프레임을 반환한다.
+        - **image/***: 바이트를 MinIO에 저장, content=오브젝트 키(규약 — raw 엔드포인트가 해석), artifact_end만.
+        - **text/html**(pandas 표·plotly 등): HTML 텍스트를 content로 바로 저장, artifact_delta로 실어
+          포털 SANDBOXED iframe이 즉시 렌더(지연로드 불필요).
+        포털이 즉시 표시하도록 기존 artifact_start/delta/end SSE 계약을 재사용한다.
+        MinIO·DB 블로킹이라 호출부가 run_in_threadpool로 감싼다.
+        """
+        if not self._code_displays:
+            return []
+        # in-place clear — 싱크(self._code_displays.extend)가 이 리스트 객체에 바인딩돼 있어
+        # 재할당하면 이후 실행의 display가 유실된다(동일 run의 다중 tool_call 대비).
+        displays = list(self._code_displays)
+        self._code_displays.clear()
+        storage = get_storage()
+        art_repo = ArtifactRepository(self.session)
+        frames: list[tuple[str, dict]] = []
+        for d in displays:
+            mime = str(d.get("mime", ""))
+            data = d.get("data")
+            if not isinstance(data, str):
+                continue
+            identifier = f"code-{uuid.uuid4().hex[:12]}"
+            delta: str | None = None
+            if mime.startswith("image/"):
+                ext = (mime.split("/", 1)[1].split("+")[0] or "png")[:8]
+                try:
+                    content, _size = storage.save_base64(data, session_id, f"{identifier}.{ext}")
+                except Exception:
+                    logger.exception("code_display_upload_failed")
+                    continue
+            elif mime == "text/html":
+                content = data  # HTML 텍스트 그대로 — SANDBOXED iframe 렌더(ADR-0013)
+                delta = data
+            else:
+                continue  # 그 외 mime(text/plain 등)는 본문 텍스트로 이미 흐름 — 후속.
+            try:
+                res = art_repo.upsert_version(
+                    session_id=session_id,
+                    user_id=user_id,
+                    identifier=identifier,
+                    artifact_type=mime,
+                    title="코드 실행 결과",
+                    content=content,
+                )
+            except Exception:
+                logger.exception("code_display_persist_failed")
+                continue
+            frames.append(
+                ("artifact_start", {"identifier": identifier, "artifact_type": mime, "title": "코드 실행 결과"})
+            )
+            if delta is not None:
+                frames.append(("artifact_delta", {"identifier": identifier, "delta": delta}))
+            frames.append(
+                (
+                    "artifact_end",
+                    {"identifier": identifier, "version": res["version"], "artifact_id": res["artifact_id"]},
+                )
+            )
+        return frames
 
     # ── 승인 결정 → 재개 (SSE) ──
     async def resume(
@@ -821,7 +943,7 @@ class ChatService:
         llm_config = self._resolve_llm_config(
             assistant.llm_resource_id if assistant else None, assistant
         )
-        registry = await self._registry_for_run(user, llm_config, assistant)
+        registry = await self._registry_for_run(session, user, llm_config, assistant)
         async for frame in self._run(
             session, user, Command(resume=decision_map), llm_config=llm_config, registry=registry
         ):
@@ -846,7 +968,7 @@ class ChatService:
         llm_config = self._resolve_llm_config(
             assistant.llm_resource_id if assistant else None, assistant
         )
-        registry = await self._registry_for_run(user, llm_config, assistant)
+        registry = await self._registry_for_run(session, user, llm_config, assistant)
         async for frame in self._run(
             session, user, Command(resume=resume_value), llm_config=llm_config, registry=registry
         ):
@@ -894,6 +1016,9 @@ class ChatService:
         # 호스티드 code interpreter 실행 코드 중복 방지(ADR-0036 2단계). id→(code,status),
         # 블록이 여러 청크에 재등장해도 변경 시에만 재방출. 라이브 SSE만(영속 안 함).
         emitted_code_calls: dict[str, tuple[str, str]] = {}
+        # 로컬 샌드박스 code_interpreter tool_call id→code (ADR-0037). AIMessage에서 기록해두고
+        # ToolMessage(실행 완료) 때 code_execution(status=done)으로 방출 — 승인 전 오탐 방지.
+        code_call_codes: dict[str, str] = {}
 
         def _emit(events: Any) -> Iterator[str]:
             """파서 이벤트 → SSE. ARTIFACT_END에서 버전 영속."""
@@ -1009,6 +1134,12 @@ class ChatService:
                             display = "".join(display_parts)
                             full_answer += display
                             tool_calls = getattr(msg, "tool_calls", None) or None
+                            # 로컬 code_interpreter tool_call의 코드 기록(ToolMessage 때 방출용, ADR-0037).
+                            for tc in tool_calls or []:
+                                if tc.get("name") == CODE_INTERPRETER_TOOL and tc.get("id"):
+                                    code_call_codes[str(tc["id"])] = str(
+                                        (tc.get("args") or {}).get("code", "")
+                                    )
                             saved = self.repo.add_message(
                                 session.id, "assistant", display, tool_calls
                             )
@@ -1029,6 +1160,18 @@ class ChatService:
                                 "message",
                                 {"role": "tool", "content": msg.content, "tool_calls": None},
                             )
+                            # 로컬 샌드박스 실행 완료 → 코드 노출 + 생성된 플롯을 아티팩트로 영속(ADR-0037).
+                            if getattr(msg, "name", None) == CODE_INTERPRETER_TOOL:
+                                tcid = str(getattr(msg, "tool_call_id", "") or "")
+                                yield _sse(
+                                    "code_execution",
+                                    # status=completed — 포털 CodeExecutionPanel이 !completed를 "실행 중"으로 봄.
+                                    {"id": tcid, "code": code_call_codes.get(tcid, ""), "status": "completed"},
+                                )
+                                for name, payload in await run_in_threadpool(
+                                    self._persist_code_displays, session.id, user.id
+                                ):
+                                    yield _sse(name, payload)
 
             # 스트림 정상 종료 — 첫 대화면 제목 자동생성. 제목 LLM = 이번 턴 DB 설정.
             # 제목 생성은 블로킹 LLM 호출이라 스레드로 격리.

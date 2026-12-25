@@ -127,7 +127,8 @@ export interface StreamCallbacks {
   // 아티팩트 스트리밍
   onArtifactStart?: (identifier: string, type: string, title: string) => void;
   onArtifactDelta?: (identifier: string, delta: string) => void;
-  onArtifactEnd?: (identifier: string, version?: number) => void;
+  // id는 image/* 아티팩트(ADR-0037)에서만 실린다 — 즉시 raw 조회용.
+  onArtifactEnd?: (identifier: string, version?: number, id?: string) => void;
   // 호스티드 code interpreter 실행 코드(ADR-0036 2단계)
   onCodeExecution?: (exec: CodeExecution) => void;
 }
@@ -192,7 +193,8 @@ async function runStream(
         case 'artifact_end':
           cb.onArtifactEnd?.(
             String(d.identifier ?? ''),
-            typeof d.version === 'number' ? d.version : undefined
+            typeof d.version === 'number' ? d.version : undefined,
+            d.artifactId ? String(d.artifactId) : undefined
           );
           break;
         case 'code_execution':

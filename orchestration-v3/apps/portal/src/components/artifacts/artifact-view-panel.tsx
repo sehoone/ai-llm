@@ -53,6 +53,8 @@ export function ArtifactViewPanel({
 
   const displayContent = preview?.content ?? artifact.content;
   const displayVersion = preview?.version ?? artifact.currentVersion;
+  // image/*(샌드박스 플롯 등 — ADR-0037)는 content가 MinIO 키라 텍스트 복사·다운로드 대상이 아니다.
+  const isImage = artifact.artifactType.startsWith('image/');
 
   async function handleCopy() {
     await navigator.clipboard.writeText(displayContent);
@@ -60,12 +62,24 @@ export function ArtifactViewPanel({
     setTimeout(() => setCopied(false), 2000);
   }
 
-  function handleDownload() {
-    const ext = TYPE_EXTENSIONS[artifact.artifactType] ?? 'txt';
-    const blob = new Blob([displayContent], {
-      type: 'text/plain;charset=utf-8',
-    });
-    const url = URL.createObjectURL(blob);
+  async function handleDownload() {
+    let url: string;
+    let ext: string;
+    if (isImage) {
+      // 원본 바이트를 raw 엔드포인트에서 받는다(content는 키라 안 됨).
+      try {
+        url = await artifactApi.getRawUrl(artifact.id, displayVersion);
+      } catch {
+        toast.error('이미지를 다운로드하지 못했습니다.');
+        return;
+      }
+      ext = artifact.artifactType.split('/')[1]?.split('+')[0] || 'png';
+    } else {
+      ext = TYPE_EXTENSIONS[artifact.artifactType] ?? 'txt';
+      url = URL.createObjectURL(
+        new Blob([displayContent], { type: 'text/plain;charset=utf-8' })
+      );
+    }
     const a = document.createElement('a');
     a.href = url;
     a.download = `${artifact.identifier}.${ext}`;
@@ -122,18 +136,20 @@ export function ArtifactViewPanel({
               <ExternalLink className='size-4' />
             </button>
           )}
-          <button
-            type='button'
-            onClick={handleCopy}
-            title='복사'
-            className='rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
-          >
-            {copied ? (
-              <Check className='size-4 text-green-500' />
-            ) : (
-              <Copy className='size-4' />
-            )}
-          </button>
+          {!isImage && (
+            <button
+              type='button'
+              onClick={handleCopy}
+              title='복사'
+              className='rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+            >
+              {copied ? (
+                <Check className='size-4 text-green-500' />
+              ) : (
+                <Copy className='size-4' />
+              )}
+            </button>
+          )}
           <button
             type='button'
             onClick={handleDownload}
@@ -179,6 +195,9 @@ export function ArtifactViewPanel({
         <ArtifactRenderer
           type={artifact.artifactType}
           content={displayContent}
+          artifactId={artifact.id}
+          version={displayVersion}
+          title={artifact.title}
           dataGet={() => artifactApi.getData(artifact.id)}
           dataSet={(data) => artifactApi.setData(artifact.id, data)}
         />
