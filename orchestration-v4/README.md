@@ -1,12 +1,12 @@
-# orchestration-v3
+# orchestration-v4
 
-LLM 오케스트레이션 플랫폼 v3. **단일 Python 백엔드(FastAPI) + Next.js 프론트엔드** 구성.
+LLM 오케스트레이션 플랫폼 v4(v3 계승). **단일 Python 백엔드(FastAPI) + Next.js 프론트엔드** 구성.
 설계 결정은 [`docs/adr/`](docs/adr/) 참고 — 특히 [ADR-0003](docs/adr/0003-single-python-backend.md).
 
 ## 구조
 
 ```
-orchestration-v3/
+orchestration-v4/
 ├─ apps/
 │  ├─ api/       FastAPI 단일 백엔드 (uv) — LLM + 플랫폼 도메인, OIDC 토큰 검증
 │  └─ admin/     Next.js (TS) — 관리자 UI (admin-front 이식, shadcn-admin · OIDC — ADR-0006)
@@ -53,10 +53,11 @@ cd apps/admin && pnpm install && pnpm dev              # :3000
 
 ```powershell
 cd deploy
-docker compose -p orchestration-v3-local --env-file ./environments/local/compose.env up -d db
+$env:DEPLOY_ENV = "local"; docker compose -p orchestration-v4-local --env-file ./environments/local/compose.env up -d db
 ```
 
-> `-p orchestration-v3-local` 프로젝트명은 반드시 붙인다. 빼면 별도 네트워크에 고립 컨테이너가 떠서 좌표가 어긋난다.
+> `-p orchestration-v4-local` 프로젝트명은 반드시 붙인다. 빼면 별도 네트워크에 고립 컨테이너가 떠서 좌표가 어긋난다.
+> `DEPLOY_ENV`는 compose가 `env_file` 경로 보간에 요구한다(`deploy.py`가 자동 주입하지만, 직접 compose를 쓸 땐 셸에서 설정).
 
 ### 2. Langfuse 끄기
 
@@ -76,7 +77,7 @@ uv sync --group dev
 
 ### 4. VS Code 디버그 실행
 
-1. `orchestration-v3` 폴더를 VS Code로 연다.
+1. `orchestration-v4` 폴더를 VS Code로 연다.
 2. 분석할 코드에 브레이크포인트를 찍는다.
 3. **실행 및 디버그(F5)** → `api: FastAPI debug (no reload)` 선택 (`.vscode/launch.json`).
 
@@ -122,5 +123,5 @@ cd apps/portal; pnpm install; pnpm dev
 
 ```powershell
 cd deploy
-docker compose -p orchestration-v3-local --env-file ./environments/local/compose.env stop db
+$env:DEPLOY_ENV = "local"; docker compose -p orchestration-v4-local --env-file ./environments/local/compose.env stop db
 ```

@@ -5,7 +5,7 @@ import type {
 } from '@/types/chat-api';
 import api from '@/api/axios';
 
-// v3 chat 도메인 (ADR-0008). 백엔드는 /api/v1/chat/*, 세션 id는 int 기반.
+// v4 chat 도메인 (ADR-0008). 백엔드는 /api/v1/chat/*, 세션 id는 int 기반.
 // 대화형 챗·아티팩트 화면은 portal로 이관(ADR-0020) — web(admin)은
 // 관리자 대화 이력(chat-history), 첨부 다운로드만 사용한다.
 const BASE = 'v1/chat';
@@ -19,7 +19,7 @@ function toHistoryItem(h: V3HistoryItem): ChatHistoryResponse {
 }
 
 export const chatApi = {
-  // ── 관리자 대화 이력 (v3: /api/v1/chat/history/*, 관리자 전용 — 403이면 권한 없음) ──
+  // ── 관리자 대화 이력 (v4: /api/v1/chat/history/*, 관리자 전용 — 403이면 권한 없음) ──
   // 한 행 = user 메시지(질문) + 뒤이은 assistant 메시지(답변). id는 user 메시지 id.
   getAllChatHistory: async (
     limit = 10,

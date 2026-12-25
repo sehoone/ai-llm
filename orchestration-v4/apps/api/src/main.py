@@ -75,7 +75,7 @@ async def lifespan(app: FastAPI):
     observability_shutdown()
 
 
-app = FastAPI(title="orchestration-v3 api", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="orchestration-v4 api", version="0.1.0", lifespan=lifespan)
 
 # 전역 예외 핸들러 — 모든 에러를 ApiResponse(success=False)로 정규화(프론트 unwrap 계약).
 register_exception_handlers(app)

@@ -16,15 +16,15 @@ scrape_configs:
       - host: unix:///var/run/docker.sock
         refresh_interval: 5s
         filters:
-          # orchestration-v3-<env>(local|dev|stg|prd) 프로젝트 컨테이너만 수집
-          # deploy.py가 --project-name orchestration-v3-<env>로 기동 (CLAUDE.md)
+          # orchestration-v4-<env>(local|dev|stg|prd) 프로젝트 컨테이너만 수집
+          # deploy.py가 --project-name orchestration-v4-<env>로 기동 (CLAUDE.md)
           - name: label
             values: ["com.docker.compose.project"]
 
     relabel_configs:
-      # v3 스택이 아닌 컨테이너는 제외
+      # v4 스택이 아닌 컨테이너는 제외
       - source_labels: ['__meta_docker_container_label_com_docker_compose_project']
-        regex: 'orchestration-v3-.*'
+        regex: 'orchestration-v4-.*'
         action: keep
 
       - source_labels: ['__meta_docker_container_name']

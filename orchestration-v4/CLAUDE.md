@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-orchestration-v3 작업 시 가이드. 현행 아키텍처 1장 요약은 [`docs/architecture.md`](docs/architecture.md). 설계 근거는 `docs/adr/` — 결정 전 반드시 참고. 구조가 표준과 어떻게 정렬되는지·참조 소스는 [`docs/structure-and-references.md`](docs/structure-and-references.md).
+orchestration-v4(v3 계승) 작업 시 가이드. 현행 아키텍처 1장 요약은 [`docs/architecture.md`](docs/architecture.md). 설계 근거는 `docs/adr/` — 결정 전 반드시 참고. 구조가 표준과 어떻게 정렬되는지·참조 소스는 [`docs/structure-and-references.md`](docs/structure-and-references.md).
 
 > **현재 상태: 이식 진행 중** — 구조·계약·경계는 확정. 구현됨: 플랫폼 도메인(user·api_key·llm_resource)·인증·chat(HITL + 실 LLM + 첨부 + 장기메모리)·project·skill·connector·rag·artifact·meeting(음성 회의록)·workflow(노드 그래프 + 스케줄러)·관측(Langfuse), 엔진 `llm`·`prompts`·`graph`·`agent`·`rag`·`memory`·`artifact`·`extraction`·`transcription`·`observability`·`workflow`. 골격만(이식 대기): 도메인 `agent`. 정확한 범위는 아래 "구현 현황" 참고.
 
@@ -116,12 +116,12 @@ pnpm build && pnpm start
 
 ### 로컬 docker 스택 운영 (디버깅·반복 시)
 
-`task deploy ENV=local`로 뜬 스택을 **직접 compose로 조작할 때는 반드시 프로젝트명을 맞춘다** — `deploy.py`가 `--project-name orchestration-v3-<env>`를 쓰므로, 빼면 디렉터리명(`deploy`) 기반 **별도 프로젝트/네트워크에 고립 컨테이너**가 떠서 db·langfuse 등 서비스 DNS에 못 붙는다.
+`task deploy ENV=local`로 뜬 스택을 **직접 compose로 조작할 때는 반드시 프로젝트명을 맞춘다** — `deploy.py`가 `--project-name orchestration-v4-<env>`를 쓰므로, 빼면 디렉터리명(`deploy`) 기반 **별도 프로젝트/네트워크에 고립 컨테이너**가 떠서 db·langfuse 등 서비스 DNS에 못 붙는다. 또 compose는 `env_file` 경로 보간에 `DEPLOY_ENV`를 요구하므로 직접 compose 호출 시 셸에서 `DEPLOY_ENV=<env>`를 설정한다(`deploy.py`는 자동 주입).
 
 ```bash
 cd deploy
 # api만 재빌드·재생성 (전체 task deploy 없이 api 코드 반영)
-docker compose -p orchestration-v3-local --env-file ./environments/local/compose.env up -d --build api
+DEPLOY_ENV=local docker compose -p orchestration-v4-local --env-file ./environments/local/compose.env up -d --build api
 ```
 
 - **api는 이미지 빌드(소스 bind-mount 없음)**. 배포 스택의 api는 hot-reload가 아니므로 `apps/api/src/**` 수정은 **재빌드해야 반영**된다(`poe dev` bare-metal 모드만 reload). `api.env` 변경도 **컨테이너 재생성** 필요(`env_file`은 기동 시 주입).
@@ -138,7 +138,7 @@ docker compose -p orchestration-v3-local --env-file ./environments/local/compose
 - 계약 변경 시 `task gen-types`로 admin 타입 재생성(단방향).
 - 인증(ADR-0009): 백엔드가 ID/PW 검증·JWT 발급을 소유. `JWT_SECRET_KEY`·`SEED_ADMIN_PASSWORD`는 운영에서 반드시 교체. 자작 범위는 로그인·비밀번호 변경으로 최소화(bcrypt·표준 JWT). OIDC 코드는 보존(비활성) — 복귀 시 재활성.
 - **admin `src/api/*.ts`는 아직 V2 엔드포인트 기준**(이식 직후). 백엔드 도메인 이식과 함께 `/api/v1/*`·`ApiResponse` 계약으로 재매핑 필요 (ADR-0006 후속).
-- **외부 시스템 연동 MCP 서버 추가 시**: `templates/mcp-server/`(복제형 스타터)를 `apps/<name>-mcp/`로 복사해 시작. v3 컨벤션 네이티브(uv·ruff·import-linter, `llmonl` 스키마, 인증은 JWKS 검증만 — ADR-0003). 절차·구조는 `templates/mcp-server/README.md` 참고.
+- **외부 시스템 연동 MCP 서버 추가 시**: `templates/mcp-server/`(복제형 스타터)를 `apps/<name>-mcp/`로 복사해 시작. v4 컨벤션 네이티브(uv·ruff·import-linter, `llmonl` 스키마, 인증은 JWKS 검증만 — ADR-0003). 절차·구조는 `templates/mcp-server/README.md` 참고.
 
 ## 팀 협업 (Claude Code)
 
@@ -163,7 +163,7 @@ docker compose -p orchestration-v3-local --env-file ./environments/local/compose
 - **병렬 작업**: 여러 명/여러 Claude 세션이 동시에 작업하면 git worktree로 격리(브랜치별 디렉터리)해 충돌을 줄인다. Claude Code가 worktree 생성을 지원한다.
 
 ### ⚠️ GitHub Actions 위치
-GitHub는 **리포 루트(`ai-llm-1/`)의 `.github/workflows`만 실행**한다. 이 리포는 `sehoone/ai-llm` 단일 리포이므로 `orchestration-v3/.github/workflows/ci.yml`은 **현재 실행되지 않는다**(dormant). 동작시키려면 루트로 옮겨야 한다. `@claude` 멘션 워크플로(`ai-llm-1/.github/workflows/claude.yml`)는 루트에 배치됨 — 리포 Secret `ANTHROPIC_API_KEY` 등록 필요.
+GitHub는 **리포 루트(`ai-llm-1/`)의 `.github/workflows`만 실행**한다. 이 리포는 `sehoone/ai-llm` 단일 리포이므로 `orchestration-v4/.github/workflows/ci.yml`은 **현재 실행되지 않는다**(dormant). 동작시키려면 루트로 옮겨야 한다. `@claude` 멘션 워크플로(`ai-llm-1/.github/workflows/claude.yml`)는 루트에 배치됨 — 리포 Secret `ANTHROPIC_API_KEY` 등록 필요.
 
 ### (opt-in) 저장 시 자동 ruff format — uv가 PATH에 있는 사람만
 프로젝트 관례상 lint/format은 수동(`uv run poe format`)이다. `uv`를 셸 PATH에 올린 팀원은 아래를 **개인** `.claude/settings.local.json`에 넣어 편집 즉시 포맷할 수 있다(공유 `settings.json`에 넣지 말 것 — uv 없는 PC에서 매 편집 에러):

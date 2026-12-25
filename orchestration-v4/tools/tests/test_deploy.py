@@ -35,7 +35,7 @@ class DeployTests(unittest.TestCase):
             os.environ, {"POSTGRES_PASSWORD": "wrong", "COMPOSE_FILE": "wrong", "DEPLOY_ENV": "prd"}
         ):
             command, env = deploy.compose_command("dev")
-        self.assertIn("orchestration-v3-dev", command)
+        self.assertIn("orchestration-v4-dev", command)
         self.assertEqual(env["DEPLOY_ENV"], "dev")
         self.assertNotIn("POSTGRES_PASSWORD", env)
         self.assertNotIn("COMPOSE_FILE", env)

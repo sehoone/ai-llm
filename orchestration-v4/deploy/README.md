@@ -1,7 +1,7 @@
 # 환경별 배포
 
 Docker Compose로 `local`, `dev`, `stg`, `prd`를 각각 배포한다. 환경마다
-프로젝트 이름(`orchestration-v3-<환경>`), 네트워크, PostgreSQL, 업로드 및
+프로젝트 이름(`orchestration-v4-<환경>`), 네트워크, PostgreSQL, 업로드 및
 Langfuse 볼륨이 분리된다. 인증은 자체 ID/PW 방식이다(ADR-0009).
 
 ## 1. 환경 설정
@@ -93,12 +93,12 @@ Remove-Item Env:\SMOKE_BASE_URL, Env:\SMOKE_USERNAME, Env:\SMOKE_PASSWORD
 ## 4. 로그 모니터링 (Loki)
 
 애플리케이션 로그는 Loki + Promtail + Grafana로 조회한다. Promtail이 Docker
-소켓으로 해당 환경의 컨테이너(`com.docker.compose.project=orchestration-v3-<환경>`)
+소켓으로 해당 환경의 컨테이너(`com.docker.compose.project=orchestration-v4-<환경>`)
 로그를 자동 수집해 Loki로 보내고, Grafana에 Loki datasource가 자동 등록된다
 (`grafana/provisioning/datasources/datasources.yml`).
 
 - Grafana(기본 loopback 포트 8064/8164/8264/8364) → Explore → datasource `Loki`.
-  예: `{service="api"}`, `{service="web"}`, `{project="orchestration-v3-local"}`,
+  예: `{service="api"}`, `{service="web"}`, `{project="orchestration-v4-local"}`,
   레벨 필터 `{service="api", level="ERROR"}`.
 - `compose.env`에 `LOKI_PORT`가 필요하다(없으면 배포 실패). 예제는 local `8069`,
   dev `8169`, stg `8269`, prd `8369`. Loki API는 호스트 loopback에만 바인딩된다.
@@ -126,7 +126,7 @@ ClickHouse 등의 저장된 자격이 자동으로 변경되는 것은 아니다
 
 ```powershell
 $env:DEPLOY_ENV = 'local'
-docker compose -p orchestration-v3-local --project-directory deploy --env-file deploy\environments\local\compose.env -f deploy\docker-compose.yml logs api
+docker compose -p orchestration-v4-local --project-directory deploy --env-file deploy\environments\local\compose.env -f deploy\docker-compose.yml logs api
 Remove-Item Env:\DEPLOY_ENV
 ```
 

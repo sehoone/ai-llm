@@ -23,8 +23,8 @@ DATABASES = ("mydb", "langfuse")  # 앱 DB + Langfuse 관측 DB(동일 컨테이
 
 
 def container_name(environment: str) -> str:
-    # deploy.py의 --project-name orchestration-v3-<env>와 동일 규칙.
-    return f"orchestration-v3-{environment}-db-1"
+    # deploy.py의 --project-name orchestration-v4-<env>와 동일 규칙.
+    return f"orchestration-v4-{environment}-db-1"
 
 
 def main() -> int:

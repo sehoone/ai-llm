@@ -33,7 +33,7 @@ def compose_command(environment: str) -> tuple[list[str], dict[str, str]]:
             child_env.pop(key)
     child_env["DEPLOY_ENV"] = environment
     command = [
-        "docker", "compose", "--project-name", f"orchestration-v3-{environment}",
+        "docker", "compose", "--project-name", f"orchestration-v4-{environment}",
         "--project-directory", str(DEPLOY), "--env-file", str(env_dir / "compose.env"),
         "-f", str(COMPOSE),
     ]
