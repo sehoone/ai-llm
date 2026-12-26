@@ -38,5 +38,19 @@
       "Edit(**/compose.env)",
       "Write(**/compose.env)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/bootstrap-local-env.mjs\" 2>/dev/null || true",
+            "statusMessage": "로컬 env 준비(.example 복사)"
+          }
+        ]
+      }
+    ]
   }
 }

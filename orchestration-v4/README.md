@@ -55,6 +55,10 @@ cp api.env.example api.env
 cp compose.env.example compose.env
 ```
 
+> **Claude Code 세션에선 자동이다.** `.claude/settings.json`의 SessionStart hook이
+> `tools/bootstrap-local-env.mjs`를 돌려 `api.env`·`compose.env`가 없으면 example에서 복사한다(멱등).
+> 새 Orca 워크스페이스(별도 worktree/clone)에서도 세션 시작만으로 local env가 준비된다 — 위 수동 복사는 폴백.
+>
 > 두 파일의 `POSTGRES_PASSWORD`는 일치해야 한다(기본 더미값은 이미 일치). `api.env`·`compose.env`
 > 실파일은 gitignore된다(ADR-0018). dev/stg/prd는 example의 `REPLACE_ME`를 실제 값으로 교체해야 한다.
 
