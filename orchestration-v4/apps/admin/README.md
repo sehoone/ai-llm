@@ -8,7 +8,7 @@ Next.js(TS) 관리자 UI. V2 `admin-front`(shadcn-admin 기반)에서 이식 (AD
 src/
 ├─ api/         # axios 인스턴스 + 도메인별 호출 (수작성)
 ├─ app/         # Next.js App Router — (authenticated)/ (errors)/ login/ auth/callback/
-├─ features/    # 기능 단위 (chats, agents, workflows, users …)
+├─ features/    # 기능 단위 (dashboard, rag-documents, users, roles …)
 ├─ components/  # ui(shadcn)·layout·data-table 등 공용
 ├─ hooks/ stores/ context/ lib/ config/ types/ utils/ styles/ assets/
 ```

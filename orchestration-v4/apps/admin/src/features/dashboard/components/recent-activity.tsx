@@ -1,15 +1,13 @@
-import { MessageSquare, Workflow } from 'lucide-react';
+import { MessageSquare } from 'lucide-react';
 import type { ActivityItem } from '@/api/dashboard';
 import { Badge } from '@/components/ui/badge';
 
 const ICON = {
   chat: MessageSquare,
-  workflow: Workflow,
 } as const;
 
 const TYPE_LABEL = {
   chat: '대화',
-  workflow: '워크플로우',
 } as const;
 
 function formatWhen(iso: string): string {
@@ -23,7 +21,7 @@ function formatWhen(iso: string): string {
   });
 }
 
-/** 여러 도메인(대화·워크플로우)을 병합한 최신 활동 피드. */
+/** 최근 활동 피드 (현재 대화). */
 export function RecentActivity({ items }: { items: ActivityItem[] }) {
   if (items.length === 0) {
     return (

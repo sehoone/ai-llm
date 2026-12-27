@@ -16,7 +16,6 @@ flowchart TB
     subgraph ADM["apps/admin — 관리자 (shadcn 전체)"]
       A1["Radix/shadcn · TanStack Query<br/>Zustand · Axios"]
       A2["react-hook-form · Zod<br/>TanStack Table · Recharts"]
-      A3["@xyflow/react<br/>(워크플로우 그래프)"]
     end
     subgraph POR["apps/portal — 사용자 (린 구성)"]
       P1["Radix(최소) · TanStack Query<br/>Zustand · Axios"]
@@ -71,7 +70,7 @@ flowchart TB
 | 검증/설정 | **Pydantic** · pydantic-settings | 스키마·env 로딩 | [0018](adr/0018-env-config-layout.md) |
 | ORM/DB | **SQLModel** ≥0.0.22 · **psycopg3**(pool) · **pgvector** | 관계형 영속화 + 벡터 | [0012](adr/0012-engine-rag.md) |
 | 인증 | **PyJWT**(crypto, HS256) · **bcrypt** | ID/PW 검증·JWT 발급 | [0009](adr/0009-self-id-password-auth.md) |
-| 스케줄러 | **APScheduler** ≥3.10 | 워크플로우 cron 트리거 | [0019](adr/0019-workflow-engine.md) |
+| 스케줄러 | **APScheduler** ≥3.10 | cron 트리거(chat 유지보수 스윕 등) | [0029](adr/0029-chat-checkpointer-operations.md) |
 
 ### AI 엔진 (`engine/` — DB·HTTP 비의존)
 
@@ -82,9 +81,8 @@ flowchart TB
 | LLM 공급자 추상화 | **langchain-litellm** ≥0.2 | azure·openai·anthropic·google·ollama | [0010](adr/0010-engine-llm-provider.md) |
 | 관측 | **langfuse** ≥3 | 트레이스·토큰·비용 | [0007](adr/0007-llm-observability-langfuse.md) |
 | 장기 메모리 | **mem0ai** ≥1.0 (+ azure-identity) | pgvector 기반, opt-in | [0015](adr/0015-long-term-memory.md) |
-| 객체 스토리지 | **minio** ≥7.2 | 첨부·회의 녹음(S3 호환) | [0017](adr/0017-attachment-object-storage-minio.md) |
+| 객체 스토리지 | **minio** ≥7.2 | 첨부(S3 호환) | [0017](adr/0017-attachment-object-storage-minio.md) |
 | 문서 추출 | **markitdown**[pdf,docx,pptx,xlsx] | PDF·Office → markdown | [0016](adr/0016-document-text-extraction.md) |
-| 웹 검색 | langchain-community · **ddgs** | 워크플로우 tool 노드(DuckDuckGo) | [0019](adr/0019-workflow-engine.md) |
 
 ## 3. 프론트엔드 (`apps/admin` · `apps/portal` — Next.js / React)
 
@@ -99,7 +97,6 @@ flowchart TB
 | 클라이언트 상태 | **Zustand 5** | ✅ | ✅ |
 | 폼/검증 | react-hook-form · **Zod 4** | ✅ | — |
 | 테이블/차트 | TanStack Table · Recharts | ✅ | — |
-| 그래프 에디터 | **@xyflow/react**(워크플로우 노드) | ✅ | — |
 | 마크다운 | react-markdown · remark-gfm · highlight.js | ✅ | ✅ |
 | 로깅 | pino | ✅ | — |
 
@@ -117,7 +114,7 @@ flowchart LR
   end
   subgraph data["데이터"]
     AP --> PGV[("PostgreSQL 16<br/>pgvector · llmonl")]
-    AP --> MN[("MinIO<br/>첨부·녹음")]
+    AP --> MN[("MinIO<br/>첨부")]
   end
 ```
 
@@ -125,7 +122,7 @@ flowchart LR
 |--------|--------|------|:---:|
 | **Nginx** | nginx:alpine | 단일 진입점 리버스 프록시 | 8060 |
 | **PostgreSQL** | pgvector/pgvector:pg16 | 메인 DB(`llmonl`) + 벡터 + Langfuse DB | 8066 |
-| **MinIO** | minio/minio | S3 호환 객체 스토리지(첨부·회의 녹음) | 8068(콘솔) |
+| **MinIO** | minio/minio | S3 호환 객체 스토리지(첨부) | 8068(콘솔) |
 
 - **env 단일 소스**: `deploy/environments/<env>/{compose.env, api.env}`에만. — [ADR-0018](adr/0018-env-config-layout.md)
 

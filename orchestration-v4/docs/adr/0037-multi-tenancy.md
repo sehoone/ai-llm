@@ -108,7 +108,7 @@ def current_tenant_id() -> str: ...        # 미설정이면 예외(fail-closed)
 
 #### A5. 전 도메인 테이블에 `tenant_id` (심층 방어)
 
-`users·api_key·llm_resource·chat_*·rag_*·document·artifact_*·workflow_*·project·project_skill·connector·skill·plugin_*·assistant_*·user_group·user_group_member·resource_grant·tenant_role·tenant_role_permission` — 전부 `tenant_id TEXT NOT NULL` + 인덱스.
+`users·api_key·llm_resource·chat_*·rag_*·document·artifact_*·project·project_skill·connector·skill·plugin_*·assistant_*·user_group·user_group_member·resource_grant·tenant_role·tenant_role_permission` — 전부 `tenant_id TEXT NOT NULL` + 인덱스.
 
 **누수 1순위(공유·가시성·권한)**: `resource_grant`·`user_group`·`tenant_role`·`assistant`·`plugin`·`llm_resource`는 반드시 테넌트 스코프 — wildcard/role/all/group 매칭이 테넌트를 넘지 않도록.
 
@@ -147,7 +147,6 @@ connector:manage     커넥터(MCP) 관리
 llm_resource:manage  LLM 리소스·키 관리
 skill:manage         스킬 프리셋 관리
 plugin:author        플러그인 저작·발행
-workflow:manage      (선택) 워크플로우 관리형 운영
 
 # 플랫폼 스코프 (tenant_role에 부여 불가 — PLATFORM_ADMIN 또는 교차 위임 §F로만)
 tenant:manage        테넌트 CRUD·정지
@@ -228,7 +227,7 @@ PUT    /api/v1/users/{id}/role      사용자 역할 배정 (require 'user:manag
 
 #### C1. 소유자(owner) 개념 표준화
 
-사용자 소유 리소스(`project·rag_group·chat_session·workflow` 등)는 `user_id`=**소유자**. 소유자는 **grant 없이 항상 전체 접근**(ADR-0034 §후속 "소유자 자동 접근" 실현). 소유 판정은 **소비 도메인**이 하고(느슨 결합 유지 — access는 owner를 모름), grant 매칭만 `GrantService`에 위임:
+사용자 소유 리소스(`project·rag_group·chat_session` 등)는 `user_id`=**소유자**. 소유자는 **grant 없이 항상 전체 접근**(ADR-0034 §후속 "소유자 자동 접근" 실현). 소유 판정은 **소비 도메인**이 하고(느슨 결합 유지 — access는 owner를 모름), grant 매칭만 `GrantService`에 위임:
 
 ```
 can_access(user, type, id) ⟺ owner(id)==user.id  OR  GrantService.can_access(user, type, id)
@@ -259,7 +258,7 @@ GET  /api/v1/projects/{id}/shares
 
 §C1–C3의 패턴을 **전 사용자 리소스로 일관 적용**했다. 확정된 3개 결정:
 
-1. **적용 범위 = 전 리소스**: `project`(기존) + `chat`·`workflow`·`skill`. `ResourceType`에 각 추가. (meeting-minutes 기능은 이후 제거됨.)
+1. **적용 범위 = 전 리소스**: `project`(기존) + `chat`·`skill`. `ResourceType`에 각 추가. (meeting-minutes·workflow 기능은 이후 제거됨.)
 2. **SYSADMIN 공유 편집 가능**: 관리자는 접근(ACCESS_ALL)뿐 아니라 남의 개인 리소스 **공유 설정 변경**도 가능(`get_owned`가 owner∪admin). 모든 공유 변경은 **감사 로그(`grant.set`)** 기록.
 3. **subject = 사용자 + 그룹**: `user_group`을 grant subject로 재사용(부서·팀 공유).
 
@@ -271,10 +270,9 @@ GET  /api/v1/projects/{id}/shares
 |---|---|---|---|
 | project | 상세 열람 | — | 지식·세션·설정·삭제·공유설정 (§C4 주 참고) |
 | chat | 메시지·첨부 열람 | (없음 — 읽기 공유) | 전송·재생성·이름변경·삭제·공유설정 |
-| workflow | 실행·결과·스케줄/엔드포인트 조회 | 그래프·스케줄·엔드포인트·웹훅 편집 | 공유설정 |
 | skill | 열람 | (없음 — 읽기 공유) | 수정·삭제·공유설정 |
 
-**공유 대상 picker** — `GET /api/v1/directory/{users,groups}`(모든 인증 사용자, 현재 테넌트 스코프, 최소 필드). 관리 API(`require_admin`)와 분리. portal 재사용 `ShareDialog`(체크박스+레벨)로 projects·chat·skills(plugins 탭) 배선(workflow는 portal 화면 없음 — 백엔드만).
+**공유 대상 picker** — `GET /api/v1/directory/{users,groups}`(모든 인증 사용자, 현재 테넌트 스코프, 최소 필드). 관리 API(`require_admin`)와 분리. portal 재사용 `ShareDialog`(체크박스+레벨)로 projects·chat·skills(plugins 탭) 배선.
 
 **삭제 연쇄** — 리소스 삭제 시 `PersonalSharing.purge`; 그룹 삭제 시 `GrantService.purge_subject`(기존).
 
@@ -382,7 +380,6 @@ Workspace — 테넌트 콘텐츠 저작/관리
   Assistants              /assistants           assistant:author
   Plugins                 /plugins              plugin:author
   RAG Documents           /rag-documents        rag:manage
-  Workflows               /workflows            workflow:manage
   Chat History            /chat-history         user:manage        (관리자 열람)
 
 Access — 인가(테넌트)                                   ← 신규 그룹

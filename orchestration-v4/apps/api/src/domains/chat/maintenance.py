@@ -4,7 +4,7 @@
 다중 인스턴스 안전: `pg_try_advisory_lock`으로 한 인스턴스만 스윕(중복 방지).
 
 도메인 소유(ADR-0005): 스케줄은 AI 연산이 아니라 인프라 트리거. APScheduler는 선택 의존(lazy import,
-미설치 시 graceful no-op — workflow 스케줄러와 동일 철학).
+미설치 시 graceful no-op).
 
 후속: 체크포인트 보존(고아·비활성 thread) 스윕을 이 잡에 추가.
 """

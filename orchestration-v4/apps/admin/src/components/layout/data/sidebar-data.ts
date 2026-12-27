@@ -3,7 +3,6 @@ import {
   ListTodo,
   Settings,
   FileText,
-  Zap,
   Command,
   Users,
   UsersRound,
@@ -54,11 +53,6 @@ export const sidebarData: SidebarData = {
               icon: FileText,
             },
           ],
-        },
-        {
-          title: 'Workflows',
-          url: '/workflows',
-          icon: Zap,
         },
         {
           title: 'Assistants',

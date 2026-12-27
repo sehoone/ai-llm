@@ -14,7 +14,7 @@
 
 ## AI 도메인은 로직을 engine에 위임 (ADR-0005)
 
-`chat·rag·agent·workflow`의 **실제 AI 연산(LLM 호출·프롬프트·그래프·툴·ingestion)은
+`chat·rag·agent`의 **실제 AI 연산(LLM 호출·프롬프트·그래프·툴·ingestion)은
 도메인이 소유하지 않는다** — `src/engine/`에 위임한다. 도메인 서비스는 유스케이스를 조율하고
 engine을 호출할 뿐이다.
 
@@ -33,7 +33,6 @@ domains/<d>/service.py  ──>  engine/{llm,prompts,rag,agent,graph,memory}
 | `chat` | LLM 채팅 (SSE 스트리밍) | orchestrator |
 | `rag` | 문서 업로드·검색 (pgvector) | orchestrator |
 | `agent` | AI 에이전트 (tool calling) | orchestrator |
-| `workflow` | DAG 워크플로우 (LangGraph) | orchestrator |
 | `user` | 사용자 조회·수정 | platform (Java→Python 포팅) |
 | `api_key` | API 키 발급·폐기 | platform (Java→Python 포팅) |
 | `llm_resource` | LLM 모델 리소스 설정 | platform (Java→Python 포팅) |

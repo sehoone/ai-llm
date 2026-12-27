@@ -33,7 +33,7 @@ orchestration-v4의 주요 아키텍처 결정을 기록합니다. 각 ADR은 �
 | [0016](0016-document-text-extraction.md) | 문서 본문 추출 (engine/extraction — markitdown) | Accepted |
 | [0017](0017-attachment-object-storage-minio.md) | 첨부 객체 스토리지 (MinIO / S3 호환) | Accepted (0014 §1·§4 개정) |
 | [0018](0018-env-config-layout.md) | env 설정 레이아웃 — 환경별 단일 소스 | Accepted |
-| [0019](0019-workflow-engine.md) | 워크플로우 — 노드 그래프 실행 엔진 + workflow 도메인 | Accepted |
+| [0019](0019-workflow-engine.md) | 워크플로우 — 노드 그래프 실행 엔진 + workflow 도메인 | Superseded (기능 제거됨 — 문서는 역사적 기록으로 보존) |
 | [0020](0020-user-portal-frontend.md) | 사용자 포털 프론트 분리 (apps/portal — 경로 분리·셀프 가입) | Accepted |
 | [0021](0021-projects.md) | 프로젝트 — 대화·지침·지식 작업공간 (chat 재사용 + project 도메인) | Accepted |
 | [0022](0022-connectors-mcp.md) | 커넥터 — 챗 도구를 사내 MCP 서버로 확장 (connector 도메인 + engine MCP 로더) | Accepted |

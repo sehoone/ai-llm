@@ -131,7 +131,7 @@ export function Dashboard() {
                 <CardHeader>
                   <CardTitle>최근 활동</CardTitle>
                   <CardDescription>
-                    대화·워크플로우 최신 항목
+                    대화 최신 항목
                   </CardDescription>
                 </CardHeader>
                 <CardContent>

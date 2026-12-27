@@ -9,7 +9,6 @@ export const ADMIN_ROUTES: AdminRoute[] = [
   { path: '/assistants', label: 'Assistants', cap: 'assistant:author' },
   { path: '/plugins', label: 'Plugins', cap: 'plugin:author' },
   { path: '/rag-documents', label: 'RAG Documents', cap: 'rag:manage' },
-  { path: '/workflows', label: 'Workflows', cap: 'workflow:manage' },
   { path: '/chat-history', label: 'Chat History', cap: 'user:manage' },
   { path: '/users', label: 'User Management', cap: 'user:manage' },
   { path: '/groups', label: 'User Groups', cap: 'group:manage' },

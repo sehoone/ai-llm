@@ -49,10 +49,9 @@ Browser → Nginx :8060 ─┬─ /        → portal :3000   (Next.js — 사�
 | `connector` | `/api/v1/connectors` | ✅ 구현 — 사내 MCP 서버 도구 확장 | [0022](adr/0022-connectors-mcp.md) |
 | `rag` | `/api/v1/rag` | ✅ 구현 — 지식베이스 그룹·문서·검색 | [0012](adr/0012-engine-rag.md) |
 | `artifact` | `/api/v1/artifacts` (+ `/public/artifacts` 미인증) | ✅ 구현 — 스트리밍 산출물·버전관리·공개 링크 | [0013](adr/0013-artifacts.md) |
-| `workflow` | `/api/v1/workflows` (+ trigger) | ✅ 구현 — 노드 그래프 실행 + 스케줄러 | [0019](adr/0019-workflow-engine.md) |
 | `agent` | — | ⬜ 골격만(`__init__.py`) — 이식 대기 | — |
 
-> **ADR 상태**: 구현 완료된 `workflow`([ADR-0019](adr/0019-workflow-engine.md))·`portal`([ADR-0020](adr/0020-user-portal-frontend.md))은 `Accepted`로 승격됨(2026-11-22). 아직 미구현이라 `Proposed`로 남은 것: 체크포인터 운영([ADR-0029](adr/0029-chat-checkpointer-operations.md))·async DB([ADR-0027](adr/0027-async-db-session.md))·plugin([ADR-0030](adr/0030-plugins.md)).
+> **ADR 상태**: `portal`([ADR-0020](adr/0020-user-portal-frontend.md))은 `Accepted`로 승격됨(2026-11-22). 아직 미구현이라 `Proposed`로 남은 것: 체크포인터 운영([ADR-0029](adr/0029-chat-checkpointer-operations.md))·async DB([ADR-0027](adr/0027-async-db-session.md))·plugin([ADR-0030](adr/0030-plugins.md)). 워크플로우([ADR-0019](adr/0019-workflow-engine.md))는 구현됐다가 이후 제거됨(ADR 문서는 역사적 기록으로 보존).
 
 ## 4. AI 엔진 (`engine/`)
 
@@ -69,7 +68,6 @@ Browser → Nginx :8060 ─┬─ /        → portal :3000   (Next.js — 사�
 | `artifact` | 스트림 파서 | [0013](adr/0013-artifacts.md) |
 | `extraction` | 문서 본문 추출(markitdown) | [0016](adr/0016-document-text-extraction.md) |
 | `observability` | Langfuse 계측(context·runconfig) | [0007](adr/0007-llm-observability-langfuse.md) |
-| `workflow` | 노드 그래프 실행 엔진 | [0019](adr/0019-workflow-engine.md) |
 
 ## 5. 횡단 관심사
 

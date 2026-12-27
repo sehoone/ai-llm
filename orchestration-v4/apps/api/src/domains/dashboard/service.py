@@ -133,16 +133,6 @@ class DashboardService:
                     created_at=s.created_at.isoformat(),
                 )
             )
-        for e in self.repo.recent_executions(RECENT_LIMIT):
-            items.append(
-                ActivityItem(
-                    type="workflow",
-                    title=f"실행 {e.id[:8]}",
-                    status=e.status,
-                    user_id=e.user_id,
-                    created_at=e.created_at.isoformat(),
-                )
-            )
         items.sort(key=lambda it: it.created_at, reverse=True)
         return items[:RECENT_LIMIT]
 
