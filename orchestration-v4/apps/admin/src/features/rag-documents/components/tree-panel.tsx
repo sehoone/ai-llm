@@ -8,6 +8,7 @@ import {
   Layers,
   Plus,
   Pencil,
+  Share2,
   Trash2,
   Database,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { GroupShareDialog } from './group-share-dialog';
 
 export type SelectedNode =
   | { type: 'all' }
@@ -264,7 +266,6 @@ function IndexFormDialog({
             >
               <option value='chatbot_shared'>Chatbot Shared</option>
               <option value='user_isolated'>User Isolated</option>
-              <option value='natural_search'>Natural Search</option>
             </select>
           </div>
           <div className='flex flex-col gap-1.5'>
@@ -460,6 +461,7 @@ function GroupRow({
 }) {
   const [expanded, setExpanded] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [addIndexOpen, setAddIndexOpen] = useState(false);
@@ -540,6 +542,7 @@ function GroupRow({
               size='icon'
               variant='ghost'
               className='h-5 w-5'
+              title='수정'
               onClick={() => setEditOpen(true)}
             >
               <Pencil className='h-3 w-3' />
@@ -547,7 +550,17 @@ function GroupRow({
             <Button
               size='icon'
               variant='ghost'
+              className='h-5 w-5'
+              title='공유'
+              onClick={() => setShareOpen(true)}
+            >
+              <Share2 className='h-3 w-3' />
+            </Button>
+            <Button
+              size='icon'
+              variant='ghost'
               className='h-5 w-5 text-destructive hover:text-destructive'
+              title='삭제'
               onClick={() => setDeleteOpen(true)}
             >
               <Trash2 className='h-3 w-3' />
@@ -573,6 +586,11 @@ function GroupRow({
         onClose={() => setEditOpen(false)}
         initial={group}
         onSave={onRefresh}
+      />
+      <GroupShareDialog
+        group={group}
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
       />
       <IndexFormDialog
         open={addIndexOpen}

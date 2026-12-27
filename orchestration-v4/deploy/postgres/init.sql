@@ -174,6 +174,11 @@ CREATE INDEX IF NOT EXISTS idx_rag_embedding_doc_id ON llmonl.rag_embedding (doc
 CREATE INDEX IF NOT EXISTS idx_rag_embedding_rag_group ON llmonl.rag_embedding (rag_group);
 CREATE INDEX IF NOT EXISTS idx_rag_embedding_rag_key ON llmonl.rag_embedding (rag_key);
 
+-- rag_type 'natural_search' 제거 (ADR-0038 §E) — 레거시 행을 chatbot_shared로 이관. 멱등.
+UPDATE llmonl.document      SET rag_type = 'chatbot_shared' WHERE rag_type = 'natural_search';
+UPDATE llmonl.rag_embedding SET rag_type = 'chatbot_shared' WHERE rag_type = 'natural_search';
+UPDATE llmonl.rag_key_config SET rag_type = 'chatbot_shared' WHERE rag_type = 'natural_search';
+
 -- artifact 도메인 (ADR-0013): 스트리밍 산출물 + 버전관리 + 공개 링크.
 -- FK 없음 — 연쇄 정리는 앱(세션 삭제 → delete_session_artifacts; 아티팩트 삭제 → version/data 정리).
 CREATE TABLE IF NOT EXISTS llmonl.artifact (

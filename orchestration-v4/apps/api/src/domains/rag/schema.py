@@ -6,7 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from src.domains.rag.model import Document, RagGroupConfig, RagKeyConfig
+from src.domains.rag.model import Document, RagGroupConfig, RagKeyConfig, RagType
 
 
 # ── 그룹 ──
@@ -45,13 +45,13 @@ class KeyCreateRequest(BaseModel):
     rag_key: str = Field(min_length=1)
     rag_group: str = Field(min_length=1)
     description: str | None = None
-    rag_type: str | None = None
+    rag_type: RagType | None = None  # natural_search 거부 (ADR-0038 §E)
 
 
 class KeyUpdateRequest(BaseModel):
     rag_group: str | None = None
     description: str | None = None
-    rag_type: str | None = None
+    rag_type: RagType | None = None
 
 
 class KeyResponse(BaseModel):
@@ -76,7 +76,7 @@ class KeyResponse(BaseModel):
 class DocumentUploadRequest(BaseModel):
     rag_key: str = Field(min_length=1)
     rag_group: str = Field(min_length=1)
-    rag_type: str | None = None
+    rag_type: RagType | None = None  # natural_search 거부 (ADR-0038 §E)
     filename: str = Field(min_length=1)
     content: str = Field(min_length=1)
 

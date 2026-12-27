@@ -8,6 +8,7 @@ import {
   type DocumentUploadParams,
   type RagGroup,
   type RagKey,
+  type RagType,
 } from '@/api/rag';
 import { logger } from '@/lib/logger';
 import { Button } from '@/components/ui/button';
@@ -42,9 +43,7 @@ export function UploadForm({
 
   const [ragKey, setRagKey] = useState(defaultKey);
   const [ragGroup, setRagGroup] = useState(defaultGroup);
-  const [ragType, setRagType] = useState<
-    'user_isolated' | 'chatbot_shared' | 'natural_search'
-  >('natural_search');
+  const [ragType, setRagType] = useState<RagType>('chatbot_shared');
   const [tags, setTags] = useState('');
 
   const handleUpload = async (e: React.FormEvent) => {

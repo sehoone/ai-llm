@@ -1,0 +1,193 @@
+"""RAG 테넌시·권한·공유 스코핑 통합 테스트 (ADR-0038 §A·§B·§C·§D·§F·§G).
+
+실 Postgres(pgvector)가 필요하다 — 로컬 스택이 떠 있고 settings가 그 DB를 가리킬 때만 실행된다.
+DB 미도달이면 **skip**(레포 관례: DB 흐름은 라이브 검증). 기본 `poe test`는 env를 안 읽어 skip된다.
+
+실행(로컬 스택 기동 상태):
+  ENV_FILE=../../deploy/environments/local/api.env uv run pytest tests/domains/test_rag_scoping.py
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Iterator
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import text
+from sqlmodel import Session
+
+from src.core.db import engine, ping
+from src.core.tenant import reset_request_context, set_request_context
+from src.domains.access.model import Capability
+from src.domains.access.schema import GrantInput
+from src.domains.rag.model import Document, RagType
+from src.domains.rag.schema import DocumentUploadRequest, GroupCreateRequest
+from src.domains.rag.service import RagService
+from src.domains.user.model import User, UserRole
+
+pytestmark = pytest.mark.skipif(not ping(), reason="DB 미도달 — RAG 통합 테스트 skip (라이브 검증)")
+
+_DIM = 1536
+_RAG_MANAGE = frozenset({Capability.RAG_MANAGE})
+_CLEAN_TABLES = (
+    "rag_embedding",
+    "document",
+    "rag_key_config",
+    "rag_group_config",
+    "resource_grant",
+)
+
+
+def _user(uid: int, tenant: str, role: UserRole = UserRole.USER) -> User:
+    return User(id=uid, tenant_id=tenant, username=f"u{uid}", email=f"u{uid}@test", role=role)
+
+
+def _ctx(tenant: str, caps: frozenset[str] = frozenset()) -> None:
+    set_request_context(tenant_id=tenant, home_tenant_id=tenant, capabilities=caps)
+
+
+def _doc(
+    svc: RagService, *, group: str, key: str, rag_type: RagType, owner: int | None
+) -> Document:
+    return svc.repo.create_document(
+        Document(
+            user_id=owner,
+            rag_key=key,
+            rag_group=group,
+            rag_type=rag_type,
+            filename=f"{key}.txt",
+            content="hello",
+        )
+    )
+
+
+@pytest.fixture
+def tenants() -> Iterator[tuple[str, str]]:
+    """격리된 테스트 테넌트 2개 — 종료 시 해당 tenant_id 행을 모두 삭제."""
+    ta, tb = f"t-{uuid.uuid4()}", f"t-{uuid.uuid4()}"
+    yield ta, tb
+    reset_request_context()
+    with Session(engine) as s:
+        for t in (ta, tb):
+            for tbl in _CLEAN_TABLES:
+                s.execute(text(f"DELETE FROM llmonl.{tbl} WHERE tenant_id = :t"), {"t": t})
+        s.commit()
+
+
+@pytest.fixture
+def db() -> Iterator[Session]:
+    with Session(engine) as s:
+        yield s
+    reset_request_context()
+
+
+# ── §A 테넌트 격리 + §C IDOR ────────────────────────────────────────────────
+def test_tenant_isolation_and_idor(db: Session, tenants: tuple[str, str]) -> None:
+    ta, tb = tenants
+    ua, ub = _user(90001, ta), _user(90002, tb)
+
+    _ctx(ta, _RAG_MANAGE)
+    ga = RagService(db).create_group(ua, GroupCreateRequest(name="alpha"))
+
+    # 다른 테넌트에서는 보이지 않는다(§A).
+    _ctx(tb, _RAG_MANAGE)
+    svc_b = RagService(db)
+    assert all(g.id != ga.id for (g, _k, _d) in svc_b.list_groups(ub))
+    # 교차 테넌트 단건 조회는 404(§C IDOR).
+    with pytest.raises(HTTPException) as ei:
+        svc_b.get_accessible_group(ga.id, ub)
+    assert ei.value.status_code == 404
+
+
+# ── §G owner-scope 카운트/조회 ──────────────────────────────────────────────
+def test_owner_scope_excludes_other_users_docs(db: Session, tenants: tuple[str, str]) -> None:
+    ta, _tb = tenants
+    ua, ub = _user(90003, ta), _user(90004, ta)  # 같은 테넌트, 동명 그룹
+
+    _ctx(ta, _RAG_MANAGE)
+    svc = RagService(db)
+    ga = svc.create_group(ua, GroupCreateRequest(name="dup"))
+    _doc(svc, group="dup", key="a", rag_type=RagType.USER_ISOLATED, owner=ua.id)  # A 사유
+    _doc(svc, group="dup", key="shared", rag_type=RagType.CHATBOT_SHARED, owner=None)  # 공유
+    _doc(svc, group="dup", key="b", rag_type=RagType.USER_ISOLATED, owner=ub.id)  # B 사유
+
+    # owner-scope: A 사유 + 공유(NULL) = 2, B 사유 제외.
+    docs = svc.repo.list_documents_owned_or_shared(rag_group="dup", owner_id=ua.id)
+    assert {d.rag_key for d in docs} == {"a", "shared"}
+    assert svc.group_counts_for(ga)[1] == 2  # doc_count
+
+
+# ── §D capability 게이트 ────────────────────────────────────────────────────
+def test_shared_upload_requires_rag_manage(db: Session, tenants: tuple[str, str]) -> None:
+    ta, _tb = tenants
+    ua = _user(90005, ta)
+    _ctx(ta, frozenset())  # rag:manage 없음
+    req = DocumentUploadRequest(
+        rag_key="k", rag_group="g", rag_type=RagType.CHATBOT_SHARED, filename="f", content="c"
+    )
+    with pytest.raises(HTTPException) as ei:
+        RagService(db).ingest_document(ua, req)
+    assert ei.value.status_code == 403
+
+
+# ── §F grant 공유 ───────────────────────────────────────────────────────────
+def test_group_sharing_grants_access(db: Session, tenants: tuple[str, str]) -> None:
+    ta, _tb = tenants
+    owner, grantee, outsider = _user(90006, ta), _user(90007, ta), _user(90008, ta)
+
+    _ctx(ta, _RAG_MANAGE)
+    svc = RagService(db)
+    g = svc.create_group(owner, GroupCreateRequest(name="team-kb"))
+    _doc(svc, group="team-kb", key="doc1", rag_type=RagType.USER_ISOLATED, owner=owner.id)
+    svc.set_group_shares(
+        g.id,
+        owner,
+        [GrantInput(subject_type="user", subject_id=str(grantee.id), access_level="view")],
+    )
+
+    # 피공유자: 'shared with me' 노출 + owner-pinned 문서 열람.
+    _ctx(ta, frozenset())
+    svc_g = RagService(db)
+    assert any(sg.id == g.id for sg in svc_g.list_shared_groups(grantee))
+    assert {d.rag_key for d in svc_g.list_accessible_group_documents(g.id, grantee)} == {"doc1"}
+
+    # 비공유자: 403.
+    with pytest.raises(HTTPException) as ei:
+        svc_g.list_accessible_group_documents(g.id, outsider)
+    assert ei.value.status_code == 403
+
+
+# ── §B 검색 가시성 (tenant + rag_type) ──────────────────────────────────────
+def test_search_visibility_branch(db: Session, tenants: tuple[str, str]) -> None:
+    ta, tb = tenants
+    ua, ub = _user(90009, ta), _user(90010, ta)
+    vec = [0.1] * _DIM
+
+    _ctx(ta, _RAG_MANAGE)
+    svc = RagService(db)
+    d_shared = _doc(svc, group="kb", key="s", rag_type=RagType.CHATBOT_SHARED, owner=None)
+    d_mine = _doc(svc, group="kb", key="m", rag_type=RagType.USER_ISOLATED, owner=ua.id)
+    d_other = _doc(svc, group="kb", key="o", rag_type=RagType.USER_ISOLATED, owner=ub.id)
+    pairs = (
+        (d_shared, "chatbot_shared"),
+        (d_mine, "user_isolated"),
+        (d_other, "user_isolated"),
+    )
+    for d, rt in pairs:
+        svc.repo.insert_embeddings(
+            doc_id=d.id,
+            rag_key=d.rag_key,
+            rag_group="kb",
+            rag_type=rt,
+            chunks=["hello"],
+            vectors=[vec],
+        )
+
+    # visible_to=ua: 공유 + 본인 사유, 타인 사유 제외(§B).
+    hits = svc.repo.vector_search_group(rag_group="kb", query_vector=vec, visible_to=ua.id)
+    assert {h["doc_id"] for h in hits} == {d_shared.id, d_mine.id}
+
+    # 다른 테넌트 컨텍스트에서는 아무것도 안 보인다(§A·§B tenant 필터).
+    _ctx(tb, _RAG_MANAGE)
+    assert RagService(db).repo.vector_search_group(rag_group="kb", query_vector=vec) == []

@@ -11,9 +11,13 @@ import logging
 from fastapi import HTTPException
 from sqlmodel import Session
 
+from src.core.tenant import has_capability
+from src.domains.access.model import Capability, ResourceGrant, ResourceType
+from src.domains.access.schema import GrantInput
+from src.domains.access.sharing import PersonalSharing
 from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.llm_resource.repository import LlmResourceRepository
-from src.domains.rag.model import Document, RagGroupConfig, RagKeyConfig
+from src.domains.rag.model import Document, RagGroupConfig, RagKeyConfig, RagType
 from src.domains.rag.repository import RagRepository
 from src.domains.rag.schema import (
     DocumentUploadRequest,
@@ -30,13 +34,15 @@ from src.engine.rag import chunk_text, embed_query, embed_texts
 logger = logging.getLogger(__name__)
 
 _EMBED_BATCH = 16
-_DEFAULT_RAG_TYPE = "chatbot_shared"
+_DEFAULT_RAG_TYPE = RagType.CHATBOT_SHARED
 
 
 class RagService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.repo = RagRepository(session)
+        # 그룹 단위 개인 공유 (ADR-0038 §F) — grant 모델 재사용. resource_id = RagGroupConfig.id.
+        self.sharing = PersonalSharing(session, ResourceType.RAG_GROUP)
 
     # ── 임베딩 설정 해석 ──
     def _embedding_config(self) -> LlmConfig:
@@ -44,7 +50,7 @@ class RagService:
         if not resources:
             raise HTTPException(
                 status_code=400,
-                detail="활성 embedding 리소스가 없습니다. LLM 리소스에 embedding 타입을 추가하세요.",
+                detail="이 테넌트에 활성 embedding 리소스가 없습니다. LLM 리소스에 embedding 타입을 추가하세요.",
             )
         r = sorted(resources, key=lambda x: x.priority, reverse=True)[0]
         model = r.deployment_name if r.provider == "azure" else (r.model_name or r.name)
@@ -60,9 +66,7 @@ class RagService:
     def list_groups(self, user: User) -> list[tuple[RagGroupConfig, int, int]]:
         out: list[tuple[RagGroupConfig, int, int]] = []
         for g in self.repo.list_groups(user.id):
-            out.append(
-                (g, self.repo.count_keys_in_group(user.id, g.name), self.repo.count_docs_in_group(g.name))
-            )
+            out.append((g, *self.group_counts_for(g)))
         return out
 
     def create_group(self, user: User, req: GroupCreateRequest) -> RagGroupConfig:
@@ -83,10 +87,55 @@ class RagService:
 
     def delete_group(self, user: User, group_id: str) -> None:
         g = self._owned_group(group_id, user)
+        self.sharing.purge(group_id)  # 공유 grant 정리 (ADR-0038 §F)
         self.repo.delete_group(g)
 
     def group_counts(self, user: User, g: RagGroupConfig) -> tuple[int, int]:
-        return self.repo.count_keys_in_group(user.id, g.name), self.repo.count_docs_in_group(g.name)
+        return self.group_counts_for(g)
+
+    def group_counts_for(self, g: RagGroupConfig) -> tuple[int, int]:
+        """그룹 소유자 기준 카운트 (ADR-0038 §G owner-scope) — 타 사용자 동명 그룹 혼입 제외."""
+        return (
+            self.repo.count_keys_in_group(g.user_id, g.name),
+            self.repo.count_docs_in_group_owned(g.user_id, g.name),
+        )
+
+    # ── 그룹 개인 공유 (ADR-0038 §F) — 소유자 자동 접근 + resource_grant 공유 ──
+    def get_accessible_group(self, group_id: str, user: User) -> RagGroupConfig:
+        """소유자 또는 공유받은(view+) 사용자면 조회 허용 (IDOR 가드)."""
+        g = self.repo.get_group(group_id)
+        if g is None:
+            raise HTTPException(status_code=404, detail="RAG group not found")
+        self.sharing.assert_read(user, group_id, g.user_id)
+        return g
+
+    def list_shared_groups(self, user: User) -> list[RagGroupConfig]:
+        """나에게 공유된 그룹(소유 제외) — 'Shared with me'."""
+        out: list[RagGroupConfig] = []
+        for gid in self.sharing.shared_in_ids(user):
+            g = self.repo.get_group(gid)
+            if g is not None and g.user_id != user.id:
+                out.append(g)
+        return out
+
+    def list_accessible_group_documents(self, group_id: str, user: User) -> list[Document]:
+        """소유자/공유 수신자가 보는 그룹 문서 — owner-pinned (ADR-0038 §G).
+
+        get_accessible_group로 접근을 가드한 뒤, 그룹 소유자의 문서(+공유분)만 반환한다. 이름이
+        아닌 소유자 기준이라 타 사용자 동명 그룹 문서가 섞이지 않는다(충돌 누출 차단).
+        """
+        g = self.get_accessible_group(group_id, user)
+        return self.repo.list_documents_owned_or_shared(rag_group=g.name, owner_id=g.user_id)
+
+    def list_group_shares(self, group_id: str, user: User) -> list[ResourceGrant]:
+        self._owned_group(group_id, user)  # 소유자·SYSADMIN만 공유 편집·조회
+        return self.sharing.list_shares(group_id)
+
+    def set_group_shares(
+        self, group_id: str, user: User, grants: list[GrantInput]
+    ) -> list[ResourceGrant]:
+        self._owned_group(group_id, user)
+        return self.sharing.set_shares(user, group_id, grants)
 
     # ── 키 ──
     def list_keys(self, user: User, rag_group: str | None = None) -> list[tuple[RagKeyConfig, int]]:
@@ -117,8 +166,10 @@ class RagService:
         return self.repo.save_key(k)
 
     def delete_key(self, user: User, key_id: str, delete_docs: bool = False) -> None:
-        k = self._owned_key(key_id, user)
+        k = self._owned_key(key_id, user)  # 테넌트·소유 검증 (get_key가 테넌트 체크, ADR-0038 §C)
         if delete_docs:
+            # 연쇄 삭제는 테넌트 경계 내로 한정된다 — list_documents가 _scoped로 요청 테넌트만
+            # 반환하므로(ADR-0038 §A·§I) 타 테넌트 문서가 삭제되지 않는다.
             for doc in self.repo.list_documents(rag_key=k.rag_key):
                 self.repo.delete_document(doc)
         self.repo.delete_key(k)
@@ -129,10 +180,16 @@ class RagService:
     # ── 문서 수집 ──
     def ingest_document(self, user: User, req: DocumentUploadRequest) -> tuple[Document, int]:
         rag_type = req.rag_type or _DEFAULT_RAG_TYPE
+        # 관리 영역(테넌트 공유 지식) 업로드는 rag:manage 필요 (ADR-0038 §D).
+        # user_isolated(개인·프로젝트 지식)는 소유 기반 — capability 불요.
+        if rag_type == RagType.CHATBOT_SHARED and not has_capability(Capability.RAG_MANAGE):
+            raise HTTPException(
+                status_code=403, detail="공유 지식 업로드에는 'rag:manage' 권한이 필요합니다."
+            )
         cfg = self._embedding_config()  # 임베딩 리소스 없으면 400 (수집 전 검증)
         doc = self.repo.create_document(
             Document(
-                user_id=user.id if rag_type == "user_isolated" else None,
+                user_id=user.id if rag_type == RagType.USER_ISOLATED else None,
                 rag_key=req.rag_key,
                 rag_group=req.rag_group,
                 rag_type=rag_type,
@@ -162,19 +219,38 @@ class RagService:
         scope = None if user.role.is_admin else user.id
         return self.repo.list_documents(rag_group=rag_group, rag_key=rag_key, user_id=scope)
 
+    def list_group_documents(self, rag_group: str, rag_key: str) -> list[Document]:
+        """상위 인가가 끝난 호출자(프로젝트 공유 멤버 등)용 그룹/키 문서 목록 (ADR-0038 §F).
+
+        user_id를 무시하고 그룹/키로만 스코프 — 프로젝트 지식 read-through(ADR-0037 §279).
+        프로젝트 rag_group은 project_<id>로 전역 고유라 이름 충돌 누출이 없다. 테넌트 경계는
+        repo의 _scoped가 강제한다. (일반 카탈로그 조회는 list_documents를 쓸 것.)
+        """
+        return self.repo.list_documents(rag_group=rag_group, rag_key=rag_key)
+
     def delete_document(self, user: User, doc_id: int) -> None:
         doc = self.repo.get_document(doc_id)
         if doc is None:
             raise HTTPException(status_code=404, detail="Document not found")
-        # 소유자 또는 관리자만 — 공유 문서(user_id NULL)는 관리자만 삭제 가능.
-        assert_owner_or_admin(doc.user_id, user, detail="Not your document")
+        # 공유 문서(user_id NULL)는 관리 영역 — rag:manage 필요 (ADR-0038 §D).
+        # 개인 문서는 소유자 또는 관리자(rag:manage 보유)만.
+        if doc.user_id is None:
+            if not has_capability(Capability.RAG_MANAGE):
+                raise HTTPException(
+                    status_code=403, detail="공유 문서 삭제에는 'rag:manage' 권한이 필요합니다."
+                )
+        else:
+            assert_owner_or_admin(doc.user_id, user, detail="Not your document")
         self.repo.delete_document(doc)
 
     # ── 검색 ──
     def search(self, user: User, req: SearchRequest) -> list[dict]:
         cfg = self._embedding_config()
         qv = embed_query(req.query, cfg)
-        return self.repo.vector_search_group(rag_group=req.rag_group, query_vector=qv, limit=req.limit)
+        # user_isolated는 소유자에게만, chatbot_shared는 테넌트 전역 (ADR-0038 §B).
+        return self.repo.vector_search_group(
+            rag_group=req.rag_group, query_vector=qv, limit=req.limit, visible_to=user.id
+        )
 
     def rag_context(self, user: User, rag_group: str, query: str, *, limit: int = 3) -> str:
         """chat 사전 주입용 컨텍스트. 검색된 상위 청크를 합친다.
@@ -184,7 +260,9 @@ class RagService:
         try:
             cfg = self._embedding_config()
             qv = embed_query(query, cfg)
-            results = self.repo.vector_search_group(rag_group=rag_group, query_vector=qv, limit=limit)
+            results = self.repo.vector_search_group(
+                rag_group=rag_group, query_vector=qv, limit=limit, visible_to=user.id
+            )
         except Exception:
             logger.exception("rag_context_retrieval_failed")
             return ""

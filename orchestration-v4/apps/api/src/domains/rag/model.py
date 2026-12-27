@@ -9,9 +9,22 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from enum import StrEnum
 
 from pydantic import NaiveDatetime
 from sqlmodel import Field, SQLModel
+
+
+class RagType(StrEnum):
+    """지식 격리 타입 (ADR-0038 §E). 격리 판정의 단일 기준 — user_id는 소유자 기록용.
+
+    - USER_ISOLATED: 소유자 + §F grant 접근자만 (프로젝트 지식 포함).
+    - CHATBOT_SHARED: 테넌트 전역 (기본).
+    (과거 검색전용 타입은 §E로 제거 — 레거시 행은 chatbot_shared로 이관.)
+    """
+
+    USER_ISOLATED = "user_isolated"
+    CHATBOT_SHARED = "chatbot_shared"
 
 
 def _uuid() -> str:

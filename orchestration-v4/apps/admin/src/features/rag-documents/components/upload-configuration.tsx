@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { RagGroup, RagKey } from '@/api/rag';
+import type { RagGroup, RagKey, RagType } from '@/api/rag';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -10,10 +10,8 @@ import {
 } from '@/components/ui/select';
 
 interface UploadConfigurationProps {
-  ragType: 'user_isolated' | 'chatbot_shared' | 'natural_search';
-  setRagType: (
-    value: 'user_isolated' | 'chatbot_shared' | 'natural_search'
-  ) => void;
+  ragType: RagType;
+  setRagType: (value: RagType) => void;
   ragKey: string;
   setRagKey: (value: string) => void;
   ragGroup: string;
@@ -49,10 +47,7 @@ export function UploadConfiguration({
   const handleKeyChange = (value: string) => {
     setRagKey(value);
     const found = keys.find((k) => k.ragKey === value);
-    if (found)
-      setRagType(
-        found.ragType as 'user_isolated' | 'chatbot_shared' | 'natural_search'
-      );
+    if (found) setRagType(found.ragType as RagType);
   };
 
   const selectedGroup = groups.find((g) => g.name === ragGroup);
@@ -150,14 +145,14 @@ export function UploadConfiguration({
       {/* Type */}
       <div className='space-y-2 md:col-span-2'>
         <Label>RAG Type</Label>
-        <Select value={ragType} onValueChange={(val: never) => setRagType(val)}>
+        <Select
+          value={ragType}
+          onValueChange={(val) => setRagType(val as RagType)}
+        >
           <SelectTrigger>
             <SelectValue placeholder='타입 선택' />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value='natural_search'>
-              Natural Search (Knowledge Base)
-            </SelectItem>
             <SelectItem value='user_isolated'>
               User Isolated (Private)
             </SelectItem>
