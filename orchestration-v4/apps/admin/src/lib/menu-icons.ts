@@ -36,3 +36,6 @@ const ICONS: Record<string, React.ElementType> = {
 export function menuIcon(name?: string | null): React.ElementType {
   return (name && ICONS[name]) || ListTodo;
 }
+
+// 아이콘 선택기용 등록 아이콘 이름 목록(ADR-0037 §H3 — lucide 이름 고정 목록).
+export const ICON_NAMES: string[] = Object.keys(ICONS);

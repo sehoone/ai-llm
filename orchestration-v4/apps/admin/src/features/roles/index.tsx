@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { MasterDetail } from '@/components/layout/master-detail';
 
 // 역할·권한 (ADR-0037 §B·§I1) — 좌우 분할(마스터-디테일). 팝업 없음.
 // 왼쪽: 역할 목록. 오른쪽: 선택 역할의 capability 매트릭스(검색·그룹접기·카운트·전체선택).
@@ -67,15 +68,12 @@ export function Roles() {
   const current = selected && selected !== 'new' ? roles.find((r) => r.id === selected) : null;
 
   return (
-    <div className='p-6'>
-      <div className='mb-4 flex items-center gap-2'>
-        <ShieldCheck className='size-5' />
-        <h1 className='text-xl font-semibold'>역할 · 권한</h1>
-      </div>
-
-      <div className='flex h-[calc(100svh-11rem)] overflow-hidden rounded-xl border bg-card'>
-        {/* 좌: 역할 목록 */}
-        <div className='flex w-64 shrink-0 flex-col border-r'>
+    <MasterDetail
+      icon={ShieldCheck}
+      title='역할 · 권한'
+      leftWidth='w-64'
+      left={
+        <>
           <div className='border-b p-2'>
             <Button
               size='sm'
@@ -120,28 +118,26 @@ export function Roles() {
               ))}
             </div>
           </ScrollArea>
-        </div>
-
-        {/* 우: 편집기 */}
-        <div className='min-w-0 flex-1'>
-          {selected === null ? (
-            <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
-              왼쪽에서 역할을 선택하거나 "새 역할"을 만드세요.
-            </div>
-          ) : (
-            <RoleEditor
-              key={selected}
-              role={current ?? null}
-              catalog={catalog}
-              onSaved={async (savedId) => {
-                await load();
-                setSelected(savedId ?? null);
-              }}
-            />
-          )}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+      right={
+        selected === null ? (
+          <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
+            왼쪽에서 역할을 선택하거나 "새 역할"을 만드세요.
+          </div>
+        ) : (
+          <RoleEditor
+            key={selected}
+            role={current ?? null}
+            catalog={catalog}
+            onSaved={async (savedId) => {
+              await load();
+              setSelected(savedId ?? null);
+            }}
+          />
+        )
+      }
+    />
   );
 }
 

@@ -15,9 +15,9 @@ import { TenantSwitcher } from './tenant-switcher';
 
 export function AppSidebar() {
   const { collapsible, variant } = useLayout();
-  // 메뉴는 DB 서버 트리(ADR-0037 §H) — capability로 필터됨. 로드 전/실패 시 정적 fallback.
+  // 메뉴는 DB 서버 트리(ADR-0037 §H) — capability로 필터됨. null=로딩(스켈레톤), []=빈 메뉴.
+  // 정적 fallback을 쓰지 않아 "전체 노출 후 축소" 깜빡임이 없다(§G2).
   const serverGroups = useMenus();
-  const navGroups = serverGroups ?? sidebarData.navGroups;
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
       <SidebarHeader>
@@ -25,9 +25,18 @@ export function AppSidebar() {
         <TenantSwitcher />
       </SidebarHeader>
       <SidebarContent>
-        {navGroups.map((props) => (
-          <NavGroup key={props.title} {...props} />
-        ))}
+        {serverGroups === null ? (
+          <div className='space-y-1 px-2 py-2' aria-hidden>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className='h-7 animate-pulse rounded-md bg-sidebar-accent/40'
+              />
+            ))}
+          </div>
+        ) : (
+          serverGroups.map((props) => <NavGroup key={props.title} {...props} />)
+        )}
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={sidebarData.user} />

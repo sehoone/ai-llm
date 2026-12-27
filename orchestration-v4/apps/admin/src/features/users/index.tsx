@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { MasterDetail } from '@/components/layout/master-detail';
 import { PasswordInput } from '@/components/password-input';
 import { type User } from './data/schema';
 
@@ -46,15 +47,11 @@ export function Users() {
   const current = selected && selected !== 'new' ? users.find((u) => u.id === selected) : null;
 
   return (
-    <div className='p-6'>
-      <div className='mb-4 flex items-center gap-2'>
-        <UsersIcon className='size-5' />
-        <h1 className='text-xl font-semibold'>사용자 관리</h1>
-      </div>
-
-      <div className='flex h-[calc(100svh-11rem)] overflow-hidden rounded-xl border bg-card'>
-        {/* 좌: 사용자 목록 */}
-        <div className='flex w-72 shrink-0 flex-col border-r'>
+    <MasterDetail
+      icon={UsersIcon}
+      title='사용자 관리'
+      left={
+        <>
           <div className='space-y-2 border-b p-2'>
             <Button
               size='sm'
@@ -98,37 +95,35 @@ export function Users() {
               )}
             </div>
           </ScrollArea>
-        </div>
-
-        {/* 우: 상세/역할 배정 */}
-        <div className='min-w-0 flex-1'>
-          {selected === null ? (
-            <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
-              왼쪽에서 사용자를 선택하거나 "새 사용자"를 만드세요.
-            </div>
-          ) : selected === 'new' ? (
-            <NewUserForm
-              roles={roles}
-              onSaved={async (id) => {
-                await load();
-                setSelected(id);
-              }}
-            />
-          ) : current ? (
-            <UserDetail
-              key={String(current.id)}
-              user={current}
-              roles={roles}
-              onChanged={load}
-              onDeleted={async () => {
-                await load();
-                setSelected(null);
-              }}
-            />
-          ) : null}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+      right={
+        selected === null ? (
+          <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
+            왼쪽에서 사용자를 선택하거나 "새 사용자"를 만드세요.
+          </div>
+        ) : selected === 'new' ? (
+          <NewUserForm
+            roles={roles}
+            onSaved={async (id) => {
+              await load();
+              setSelected(id);
+            }}
+          />
+        ) : current ? (
+          <UserDetail
+            key={String(current.id)}
+            user={current}
+            roles={roles}
+            onChanged={load}
+            onDeleted={async () => {
+              await load();
+              setSelected(null);
+            }}
+          />
+        ) : null
+      }
+    />
   );
 }
 
