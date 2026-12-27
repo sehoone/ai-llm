@@ -25,7 +25,7 @@ class TrendPoint(BaseModel):
 class ActivityItem(BaseModel):
     """최근 활동 피드 항목 (여러 도메인 혼합)."""
 
-    type: str  # "chat" | "meeting" | "workflow"
+    type: str  # "chat" | "workflow"
     title: str
     status: str | None = None
     user_id: int
@@ -64,7 +64,6 @@ class DashboardSummary(BaseModel):
     usage_trend: list[TrendPoint]
     recent: list[ActivityItem]
     providers: list[CountSlice]
-    meetings: list[StatusCount]
     user_roles: list[CountSlice]  # 역할별 사용자 수 (거버넌스)
     top_users: list[CountSlice]  # 대화량 상위 사용자 (label=username)
     message_status: list[StatusCount]  # complete vs aborted (중단율)

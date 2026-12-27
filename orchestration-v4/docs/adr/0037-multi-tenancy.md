@@ -108,7 +108,7 @@ def current_tenant_id() -> str: ...        # 미설정이면 예외(fail-closed)
 
 #### A5. 전 도메인 테이블에 `tenant_id` (심층 방어)
 
-`users·api_key·llm_resource·chat_*·rag_*·document·artifact_*·meeting_*·workflow_*·project·project_skill·connector·skill·plugin_*·assistant_*·user_group·user_group_member·resource_grant·tenant_role·tenant_role_permission` — 전부 `tenant_id TEXT NOT NULL` + 인덱스.
+`users·api_key·llm_resource·chat_*·rag_*·document·artifact_*·workflow_*·project·project_skill·connector·skill·plugin_*·assistant_*·user_group·user_group_member·resource_grant·tenant_role·tenant_role_permission` — 전부 `tenant_id TEXT NOT NULL` + 인덱스.
 
 **누수 1순위(공유·가시성·권한)**: `resource_grant`·`user_group`·`tenant_role`·`assistant`·`plugin`·`llm_resource`는 반드시 테넌트 스코프 — wildcard/role/all/group 매칭이 테넌트를 넘지 않도록.
 
@@ -148,7 +148,6 @@ llm_resource:manage  LLM 리소스·키 관리
 skill:manage         스킬 프리셋 관리
 plugin:author        플러그인 저작·발행
 workflow:manage      (선택) 워크플로우 관리형 운영
-meeting:manage       (선택) 회의록 관리형 운영
 
 # 플랫폼 스코프 (tenant_role에 부여 불가 — PLATFORM_ADMIN 또는 교차 위임 §F로만)
 tenant:manage        테넌트 CRUD·정지
@@ -255,6 +254,31 @@ GET  /api/v1/projects/{id}/shares
 ```
 
 목록은 `owned ∪ shared-in`(visible_ids + 소유분). **같은 테넌트 내 subject만** 허용(교차 공유 불가 — 테넌트 스코프가 자연 차단).
+
+#### C4. 확정·구현 (2026-12) — 전 리소스 통합
+
+§C1–C3의 패턴을 **전 사용자 리소스로 일관 적용**했다. 확정된 3개 결정:
+
+1. **적용 범위 = 전 리소스**: `project`(기존) + `chat`·`workflow`·`skill`. `ResourceType`에 각 추가. (meeting-minutes 기능은 이후 제거됨.)
+2. **SYSADMIN 공유 편집 가능**: 관리자는 접근(ACCESS_ALL)뿐 아니라 남의 개인 리소스 **공유 설정 변경**도 가능(`get_owned`가 owner∪admin). 모든 공유 변경은 **감사 로그(`grant.set`)** 기록.
+3. **subject = 사용자 + 그룹**: `user_group`을 grant subject로 재사용(부서·팀 공유).
+
+**공통 헬퍼 `access/sharing.py::PersonalSharing`** — 리소스 종류 1개를 받아 `can_read/can_edit`(소유자∪SYSADMIN∪grant)·`shared_in_ids`('Shared with me')·`list_shares`·`set_shares`(감사 포함)·`purge`를 제공. 소비 도메인은 `(repo.get, user_id)`만 넘기고 위임 — 20줄 공유 로직을 재구현하지 않는다. 레벨 가드는 `GrantService.can_access(..., require=EDIT)` + `GrantRepository.best_level_for`(wildcard 포함, edit>view>None).
+
+**리소스별 레벨 매핑** — 읽기(view)/편집(edit)/소유자전용 3단계:
+
+| 리소스 | view | edit | 소유자 전용 |
+|---|---|---|---|
+| project | 상세 열람 | — | 지식·세션·설정·삭제·공유설정 (§C4 주 참고) |
+| chat | 메시지·첨부 열람 | (없음 — 읽기 공유) | 전송·재생성·이름변경·삭제·공유설정 |
+| workflow | 실행·결과·스케줄/엔드포인트 조회 | 그래프·스케줄·엔드포인트·웹훅 편집 | 공유설정 |
+| skill | 열람 | (없음 — 읽기 공유) | 수정·삭제·공유설정 |
+
+**공유 대상 picker** — `GET /api/v1/directory/{users,groups}`(모든 인증 사용자, 현재 테넌트 스코프, 최소 필드). 관리 API(`require_admin`)와 분리. portal 재사용 `ShareDialog`(체크박스+레벨)로 projects·chat·skills(plugins 탭) 배선(workflow는 portal 화면 없음 — 백엔드만).
+
+**삭제 연쇄** — 리소스 삭제 시 `PersonalSharing.purge`; 그룹 삭제 시 `GrantService.purge_subject`(기존).
+
+> **알려진 한계(후속)**: 프로젝트 **지식/세션 read-through**는 rag 문서가 `user_isolated`(user_id 스코프)라 공유 멤버에게 자동 노출되지 않는다. 프로젝트 공유는 컨테이너·메타 수준(기존 baseline). 멤버 지식 공유는 rag의 **rag_group 스코프 조회**(user_id 무시, 프로젝트 접근자면 허용) 도입이 필요 — 별도 과제.
 
 ---
 

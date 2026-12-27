@@ -41,7 +41,6 @@ class Capability(StrEnum):
     SKILL_MANAGE = "skill:manage"
     PLUGIN_AUTHOR = "plugin:author"
     WORKFLOW_MANAGE = "workflow:manage"
-    MEETING_MANAGE = "meeting:manage"
     # 플랫폼 스코프 — tenant_role 부여 불가. PLATFORM_ADMIN/platform_grant(§F)로만.
     TENANT_MANAGE = "tenant:manage"
     TENANT_PROVISION = "tenant:provision"
@@ -78,7 +77,6 @@ _CATALOG_ROWS: list[tuple[str, str, str, str]] = [
     (Capability.SKILL_MANAGE, "skill", "tenant", "스킬 관리"),
     (Capability.PLUGIN_AUTHOR, "plugin", "tenant", "플러그인 저작"),
     (Capability.WORKFLOW_MANAGE, "workflow", "tenant", "워크플로우 관리"),
-    (Capability.MEETING_MANAGE, "meeting", "tenant", "회의록 관리"),
     (Capability.TENANT_MANAGE, "platform", "platform", "테넌트 관리"),
     (Capability.TENANT_PROVISION, "platform", "platform", "테넌트 프로비저닝·교차위임"),
     (Capability.TENANT_READ, "platform", "platform", "테넌트 조회"),
@@ -130,7 +128,10 @@ class ResourceType(StrEnum):
     ASSISTANT = "assistant"
     # 개인 리소스 공유 (ADR-0037 §C) — 소유자 자동 접근 + 동료 공유(access_level).
     PROJECT = "project"
-    RAG_GROUP = "rag_group"
+    RAG_GROUP = "rag_group"  # 지식베이스(프로젝트/개인)
+    CHAT = "chat"
+    WORKFLOW = "workflow"
+    SKILL = "skill"
 
 
 class AccessLevel(StrEnum):

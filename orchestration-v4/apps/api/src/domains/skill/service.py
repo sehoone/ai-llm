@@ -11,6 +11,9 @@ import zipfile
 from fastapi import HTTPException
 from sqlmodel import Session
 
+from src.domains.access.model import ResourceGrant, ResourceType
+from src.domains.access.schema import GrantInput
+from src.domains.access.sharing import PersonalSharing
 from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.skill.model import Skill
 from src.domains.skill.repository import SkillRepository
@@ -67,6 +70,7 @@ class SkillService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.repo = SkillRepository(session)
+        self.sharing = PersonalSharing(session, ResourceType.SKILL)
 
     def create(self, user: User, req: SkillCreateRequest) -> Skill:
         s = Skill(
@@ -89,6 +93,14 @@ class SkillService:
         assert_owner_or_admin(s.user_id, user, detail="Not your skill")
         return s
 
+    def get_accessible(self, skill_id: str, user: User) -> Skill:
+        """소유자·SYSADMIN 또는 공유받은(view+) 사용자면 열람 허용 (ADR-0037 §C)."""
+        s = self.repo.get(skill_id)
+        if s is None:
+            raise HTTPException(status_code=404, detail="Skill not found")
+        self.sharing.assert_read(user, skill_id, s.user_id)
+        return s
+
     def update(self, skill_id: str, user: User, req: SkillUpdateRequest) -> Skill:
         s = self.get_owned(skill_id, user)
         for key, value in req.model_dump(exclude_unset=True).items():
@@ -97,7 +109,28 @@ class SkillService:
 
     def delete(self, skill_id: str, user: User) -> None:
         s = self.get_owned(skill_id, user)
+        self.sharing.purge(skill_id)  # 공유 grant 정리(§C)
         self.repo.delete(s)
+
+    # ── 개인 공유 (§C) — 스킬은 view 공유(팀 공용 지침) ──
+    def list_shared(self, user: User) -> list[Skill]:
+        """나에게 공유된 스킬(소유 제외) — 'Shared with me'."""
+        out: list[Skill] = []
+        for sid in self.sharing.shared_in_ids(user):
+            s = self.repo.get(sid)
+            if s is not None and s.user_id != user.id:
+                out.append(s)
+        return out
+
+    def list_shares(self, skill_id: str, user: User) -> list[ResourceGrant]:
+        self.get_owned(skill_id, user)
+        return self.sharing.list_shares(skill_id)
+
+    def set_shares(
+        self, skill_id: str, user: User, grants: list[GrantInput]
+    ) -> list[ResourceGrant]:
+        self.get_owned(skill_id, user)
+        return self.sharing.set_shares(user, skill_id, grants)
 
     def import_file(self, user: User, filename: str, raw: bytes) -> Skill:
         """업로드 파일에서 스킬 1건 생성 (claude.ai식 SKILL.md 임포트, 경량).

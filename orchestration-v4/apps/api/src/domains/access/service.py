@@ -17,6 +17,7 @@ from src.domains.access.model import (
     ALL_RESOURCES,
     CAPABILITY_CATALOG,
     PLATFORM_CAPABILITIES,
+    AccessLevel,
     Capability,
     Permission,
     ResourceGrant,
@@ -125,13 +126,29 @@ class GrantService:
         scope = self.access_scope(user, resource_type)
         return set() if scope == ACCESS_ALL else scope
 
-    def can_access(self, user: User, resource_type: str, resource_id: str) -> bool:
+    def can_access(
+        self,
+        user: User,
+        resource_type: str,
+        resource_id: str,
+        require: str = AccessLevel.VIEW,
+    ) -> bool:
         """단건 가드 — 상세·세션생성·stream 모든 진입점에서 호출(IDOR 방지).
 
-        전체접근(SYSADMIN·wildcard) 우선, 아니면 개별 grant 매칭.
+        전체접근(SYSADMIN·wildcard) 우선, 아니면 개별 grant 매칭. `require=EDIT`면 edit grant만 통과(§C2).
         """
-        scope = self.access_scope(user, resource_type)
-        return scope == ACCESS_ALL or resource_id in scope
+        if user.role.is_admin:
+            return True  # SYSADMIN 암묵 전체권 — 레벨 무관 full
+        level = self.repo.best_level_for(
+            resource_type,
+            resource_id,
+            user_role=str(user.role),
+            user_id=user.id,
+            group_ids=self.groups.group_ids_for_user(user.id),
+        )
+        if level is None:
+            return False
+        return level == AccessLevel.EDIT if require == AccessLevel.EDIT else True
 
     def set_grants(
         self, resource_type: str, resource_id: str, grants: list[GrantInput]

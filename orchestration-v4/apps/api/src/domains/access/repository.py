@@ -10,6 +10,8 @@ from sqlmodel import Session, select
 
 from src.core.tenant import current_tenant_id
 from src.domains.access.model import (
+    ALL_RESOURCES,
+    AccessLevel,
     Permission,
     ResourceGrant,
     TenantRole,
@@ -130,6 +132,39 @@ class GrantRepository:
             if _subject_matches(subject_type, subject_id, user_role, user_id, groups):
                 out.add(resource_id)
         return out
+
+    def best_level_for(
+        self,
+        resource_type: str,
+        resource_id: str,
+        *,
+        user_role: str,
+        user_id: int,
+        group_ids: list[str],
+    ) -> str | None:
+        """사용자 신원에 매칭되는 (rt, rid) 최고 접근 레벨 — wildcard('*') 포함. edit>view>None.
+
+        단건 레벨 가드(§C2)용. 개별 grant와 전체접근 wildcard grant를 함께 보고 가장 높은 레벨을 돌려준다.
+        """
+        groups = set(group_ids)
+        rows = self.session.exec(
+            select(
+                ResourceGrant.subject_type,
+                ResourceGrant.subject_id,
+                ResourceGrant.access_level,
+            ).where(
+                ResourceGrant.tenant_id == current_tenant_id(),
+                ResourceGrant.resource_type == resource_type,
+                ResourceGrant.resource_id.in_([resource_id, ALL_RESOURCES]),
+            )
+        ).all()
+        best: str | None = None
+        for subject_type, subject_id, level in rows:
+            if _subject_matches(subject_type, subject_id, user_role, user_id, groups):
+                if level == AccessLevel.EDIT:
+                    return AccessLevel.EDIT
+                best = AccessLevel.VIEW
+        return best
 
     def replace_for_resource(
         self, resource_type: str, resource_id: str, grants: list[ResourceGrant]

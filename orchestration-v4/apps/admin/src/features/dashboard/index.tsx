@@ -131,7 +131,7 @@ export function Dashboard() {
                 <CardHeader>
                   <CardTitle>최근 활동</CardTitle>
                   <CardDescription>
-                    대화·회의·워크플로우 최신 항목
+                    대화·워크플로우 최신 항목
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -148,14 +148,6 @@ export function Dashboard() {
                 rows={summary.providers.map((p) => ({
                   label: p.label,
                   count: p.count,
-                }))}
-              />
-              <DistributionCard
-                title='회의록 파이프라인'
-                description='상태별 건수'
-                rows={summary.meetings.map((s) => ({
-                  label: s.status,
-                  count: s.count,
                 }))}
               />
               <DistributionCard

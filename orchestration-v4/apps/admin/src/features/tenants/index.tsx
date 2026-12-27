@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { MasterDetail } from '@/components/layout/master-detail';
 import { PasswordInput } from '@/components/password-input';
 
 // 테넌트(회사) 관리 (ADR-0037 §A6) — 좌우 분할(마스터-디테일), 팝업 없음. 플랫폼 전용.
@@ -38,14 +39,11 @@ export function Tenants() {
   const current = selected && selected !== 'new' ? tenants.find((t) => t.id === selected) : null;
 
   return (
-    <div className='p-6'>
-      <div className='mb-4 flex items-center gap-2'>
-        <Building2 className='size-5' />
-        <h1 className='text-xl font-semibold'>테넌트 (회사)</h1>
-      </div>
-
-      <div className='flex h-[calc(100svh-11rem)] overflow-hidden rounded-xl border bg-card'>
-        <div className='flex w-72 shrink-0 flex-col border-r'>
+    <MasterDetail
+      icon={Building2}
+      title='테넌트 (회사)'
+      left={
+        <>
           <div className='space-y-2 border-b p-2'>
             <Button
               size='sm'
@@ -92,34 +90,33 @@ export function Tenants() {
               )}
             </div>
           </ScrollArea>
-        </div>
-
-        <div className='min-w-0 flex-1'>
-          {selected === null ? (
-            <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
-              왼쪽에서 테넌트를 선택하거나 "새 테넌트"를 만드세요.
-            </div>
-          ) : selected === 'new' ? (
-            <NewTenantForm
-              onSaved={async (id) => {
-                await load();
-                setSelected(id);
-              }}
-            />
-          ) : current ? (
-            <TenantDetail
-              key={current.id}
-              tenant={current}
-              onChanged={load}
-              onDeleted={async () => {
-                await load();
-                setSelected(null);
-              }}
-            />
-          ) : null}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+      right={
+        selected === null ? (
+          <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
+            왼쪽에서 테넌트를 선택하거나 "새 테넌트"를 만드세요.
+          </div>
+        ) : selected === 'new' ? (
+          <NewTenantForm
+            onSaved={async (id) => {
+              await load();
+              setSelected(id);
+            }}
+          />
+        ) : current ? (
+          <TenantDetail
+            key={current.id}
+            tenant={current}
+            onChanged={load}
+            onDeleted={async () => {
+              await load();
+              setSelected(null);
+            }}
+          />
+        ) : null
+      }
+    />
   );
 }
 

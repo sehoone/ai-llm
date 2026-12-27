@@ -22,6 +22,9 @@ from sqlmodel import Session
 
 from src.core.config import settings
 from src.core.tenant import ensure_tenant_context
+from src.domains.access.model import ResourceGrant, ResourceType
+from src.domains.access.schema import GrantInput
+from src.domains.access.sharing import PersonalSharing
 from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.llm_resource.model import LlmResource
 from src.domains.llm_resource.repository import LlmResourceRepository
@@ -88,14 +91,51 @@ class WorkflowService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.repo = WorkflowRepository(session)
+        self.sharing = PersonalSharing(session, ResourceType.WORKFLOW)
 
-    # ── 인가 ──
+    # ── 인가 (ADR-0037 §C) — 소유자·SYSADMIN ∪ 공유. 실행·조회=view / 편집=edit ──
     def _owned(self, workflow_id: str, user: User) -> Workflow:
         w = self.repo.get(workflow_id)
         if w is None:
             raise HTTPException(status_code=404, detail="Workflow not found")
         assert_owner_or_admin(w.user_id, user, detail="Workflow not found or access denied")
         return w
+
+    def _accessible(self, workflow_id: str, user: User) -> Workflow:
+        """소유자·SYSADMIN 또는 공유받은(view+) 사용자면 열람·실행 허용."""
+        w = self.repo.get(workflow_id)
+        if w is None:
+            raise HTTPException(status_code=404, detail="Workflow not found")
+        self.sharing.assert_read(user, workflow_id, w.user_id)
+        return w
+
+    def _editable(self, workflow_id: str, user: User) -> Workflow:
+        """소유자·SYSADMIN 또는 edit 공유 사용자면 그래프·스케줄·엔드포인트 편집 허용."""
+        w = self.repo.get(workflow_id)
+        if w is None:
+            raise HTTPException(status_code=404, detail="Workflow not found")
+        self.sharing.assert_edit(user, workflow_id, w.user_id)
+        return w
+
+    # ── 개인 공유 (§C) ──
+    def list_shared(self, user: User) -> list[Workflow]:
+        """나에게 공유된 워크플로우(소유 제외) — 'Shared with me'."""
+        out: list[Workflow] = []
+        for wid in self.sharing.shared_in_ids(user):
+            w = self.repo.get(wid)
+            if w is not None and w.user_id != user.id:
+                out.append(w)
+        return out
+
+    def list_shares(self, workflow_id: str, user: User) -> list[ResourceGrant]:
+        self._owned(workflow_id, user)
+        return self.sharing.list_shares(workflow_id)
+
+    def set_shares(
+        self, workflow_id: str, user: User, grants: list[GrantInput]
+    ) -> list[ResourceGrant]:
+        self._owned(workflow_id, user)
+        return self.sharing.set_shares(user, workflow_id, grants)
 
     # ── Workflow CRUD ──
     def create(self, user: User, req: WorkflowCreateRequest) -> Workflow:
@@ -111,10 +151,10 @@ class WorkflowService:
         return self.repo.list(user.id, limit, offset)
 
     def get(self, workflow_id: str, user: User) -> Workflow:
-        return self._owned(workflow_id, user)
+        return self._accessible(workflow_id, user)
 
     def update(self, workflow_id: str, user: User, req: WorkflowUpdateRequest) -> Workflow:
-        w = self._owned(workflow_id, user)
+        w = self._editable(workflow_id, user)
         data = req.model_dump(exclude_unset=True)
         if "definition" in data and req.definition is not None:
             data["definition"] = req.definition.model_dump()
@@ -124,13 +164,14 @@ class WorkflowService:
         return self.repo.save(w)
 
     def delete(self, workflow_id: str, user: User) -> None:
-        w = self._owned(workflow_id, user)
+        w = self._editable(workflow_id, user)
         for s in self.repo.list_schedules(w.id):
             workflow_scheduler.remove_job(s.id)
+        self.sharing.purge(w.id)  # 공유 grant 정리(§C)
         self.repo.delete(w)
 
     def toggle_publish(self, workflow_id: str, user: User) -> Workflow:
-        w = self._owned(workflow_id, user)
+        w = self._editable(workflow_id, user)
         w.is_published = not w.is_published
         w.updated_at = _now()
         return self.repo.save(w)
@@ -298,12 +339,12 @@ class WorkflowService:
         return e
 
     def list_executions(self, workflow_id: str, user: User) -> list[WorkflowExecution]:
-        self._owned(workflow_id, user)
+        self._accessible(workflow_id, user)
         return self.repo.list_executions(workflow_id)
 
     # ── 웹훅 ──
     def manage_webhook(self, workflow_id: str, user: User, action: str) -> str | None:
-        w = self._owned(workflow_id, user)
+        w = self._editable(workflow_id, user)
         if action == "generate":
             w.webhook_token = uuid.uuid4().hex
         elif action == "revoke":
@@ -316,13 +357,13 @@ class WorkflowService:
 
     # ── 스케줄 ──
     def list_schedules(self, workflow_id: str, user: User) -> list[WorkflowSchedule]:
-        self._owned(workflow_id, user)
+        self._accessible(workflow_id, user)
         return self.repo.list_schedules(workflow_id)
 
     def create_schedule(
         self, workflow_id: str, user: User, req: ScheduleCreateRequest
     ) -> WorkflowSchedule:
-        self._owned(workflow_id, user)
+        self._editable(workflow_id, user)
         s = WorkflowSchedule(
             workflow_id=workflow_id,
             user_id=user.id,
@@ -338,7 +379,7 @@ class WorkflowService:
     def update_schedule(
         self, workflow_id: str, schedule_id: str, user: User, req: ScheduleUpdateRequest
     ) -> WorkflowSchedule:
-        self._owned(workflow_id, user)
+        self._editable(workflow_id, user)
         s = self.repo.get_schedule(schedule_id)
         if s is None or s.workflow_id != workflow_id:
             raise HTTPException(status_code=404, detail="Schedule not found")
@@ -352,7 +393,7 @@ class WorkflowService:
         return s
 
     def delete_schedule(self, workflow_id: str, schedule_id: str, user: User) -> None:
-        self._owned(workflow_id, user)
+        self._editable(workflow_id, user)
         s = self.repo.get_schedule(schedule_id)
         if s is None or s.workflow_id != workflow_id:
             raise HTTPException(status_code=404, detail="Schedule not found")
@@ -361,13 +402,13 @@ class WorkflowService:
 
     # ── 동적 엔드포인트 ──
     def list_endpoints(self, workflow_id: str, user: User) -> list[WorkflowEndpoint]:
-        self._owned(workflow_id, user)
+        self._accessible(workflow_id, user)
         return self.repo.list_endpoints(workflow_id)
 
     def create_endpoint(
         self, workflow_id: str, user: User, req: EndpointCreateRequest
     ) -> WorkflowEndpoint:
-        self._owned(workflow_id, user)
+        self._editable(workflow_id, user)
         path = req.path.strip("/")
         if self.repo.get_endpoint_by_route(path, req.method) is not None:
             raise HTTPException(status_code=409, detail="Endpoint (path, method) already exists")
@@ -384,7 +425,7 @@ class WorkflowService:
     def update_endpoint(
         self, workflow_id: str, endpoint_id: str, user: User, req: EndpointUpdateRequest
     ) -> WorkflowEndpoint:
-        self._owned(workflow_id, user)
+        self._editable(workflow_id, user)
         e = self.repo.get_endpoint(endpoint_id)
         if e is None or e.workflow_id != workflow_id:
             raise HTTPException(status_code=404, detail="Endpoint not found")
@@ -399,7 +440,7 @@ class WorkflowService:
         return self.repo.save_endpoint(e)
 
     def delete_endpoint(self, workflow_id: str, endpoint_id: str, user: User) -> None:
-        self._owned(workflow_id, user)
+        self._editable(workflow_id, user)
         e = self.repo.get_endpoint(endpoint_id)
         if e is None or e.workflow_id != workflow_id:
             raise HTTPException(status_code=404, detail="Endpoint not found")

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
+import { MasterDetail } from '@/components/layout/master-detail';
 import type { User } from '@/features/users/data/schema';
 
 // 사용자 그룹 (ADR-0034) — 좌우 분할(마스터-디테일), 팝업 없음.
@@ -42,14 +43,11 @@ export function Groups() {
   const current = selected && selected !== 'new' ? groups.find((g) => g.id === selected) : null;
 
   return (
-    <div className='p-6'>
-      <div className='mb-4 flex items-center gap-2'>
-        <UsersRound className='size-5' />
-        <h1 className='text-xl font-semibold'>사용자 그룹</h1>
-      </div>
-
-      <div className='flex h-[calc(100svh-11rem)] overflow-hidden rounded-xl border bg-card'>
-        <div className='flex w-72 shrink-0 flex-col border-r'>
+    <MasterDetail
+      icon={UsersRound}
+      title='사용자 그룹'
+      left={
+        <>
           <div className='space-y-2 border-b p-2'>
             <Button
               size='sm'
@@ -95,35 +93,34 @@ export function Groups() {
               )}
             </div>
           </ScrollArea>
-        </div>
-
-        <div className='min-w-0 flex-1'>
-          {selected === null ? (
-            <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
-              왼쪽에서 그룹을 선택하거나 "새 그룹"을 만드세요.
-            </div>
-          ) : selected === 'new' ? (
-            <NewGroupForm
-              onSaved={async (id) => {
-                await load();
-                setSelected(id);
-              }}
-            />
-          ) : current ? (
-            <GroupDetail
-              key={current.id}
-              group={current}
-              users={users}
-              onChanged={load}
-              onDeleted={async () => {
-                await load();
-                setSelected(null);
-              }}
-            />
-          ) : null}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+      right={
+        selected === null ? (
+          <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
+            왼쪽에서 그룹을 선택하거나 "새 그룹"을 만드세요.
+          </div>
+        ) : selected === 'new' ? (
+          <NewGroupForm
+            onSaved={async (id) => {
+              await load();
+              setSelected(id);
+            }}
+          />
+        ) : current ? (
+          <GroupDetail
+            key={current.id}
+            group={current}
+            users={users}
+            onChanged={load}
+            onDeleted={async () => {
+              await load();
+              setSelected(null);
+            }}
+          />
+        ) : null
+      }
+    />
   );
 }
 

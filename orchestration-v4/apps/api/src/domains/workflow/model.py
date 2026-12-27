@@ -57,7 +57,7 @@ class WorkflowExecution(SQLModel, table=True):
     tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     workflow_id: str = Field(index=True)
     user_id: int = Field(index=True)
-    # VARCHAR(20) — ExecutionStatus 값(str-enum)을 저장. 다른 도메인(meeting)과 동일한 str 컬럼 관례.
+    # VARCHAR(20) — ExecutionStatus 값(str-enum)을 저장. 다른 도메인과 동일한 str 컬럼 관례.
     status: str = Field(default=ExecutionStatus.PENDING.value, max_length=20)
     input_data: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     output_data: dict | None = Field(default=None, sa_column=Column(JSON, nullable=True))
@@ -75,7 +75,7 @@ class NodeExecution(SQLModel, table=True):
     execution_id: str = Field(index=True)
     node_id: str
     node_type: str
-    # VARCHAR(20) — ExecutionStatus 값(str-enum)을 저장. 다른 도메인(meeting)과 동일한 str 컬럼 관례.
+    # VARCHAR(20) — ExecutionStatus 값(str-enum)을 저장. 다른 도메인과 동일한 str 컬럼 관례.
     status: str = Field(default=ExecutionStatus.PENDING.value, max_length=20)
     input_data: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     output_data: dict | None = Field(default=None, sa_column=Column(JSON, nullable=True))

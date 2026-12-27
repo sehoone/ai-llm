@@ -9,6 +9,7 @@ import { usersApi } from '@/api/users';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { MasterDetail } from '@/components/layout/master-detail';
 import { type User } from '@/features/users/data/schema';
 
 // 교차 테넌트 위임 (ADR-0037 §F3·§I3) — 좌우 분할(마스터-디테일), 팝업 없음.
@@ -46,14 +47,11 @@ export function PlatformGrants() {
   const current = selected != null ? users.find((u) => u.id === selected) : null;
 
   return (
-    <div className='p-6'>
-      <div className='mb-4 flex items-center gap-2'>
-        <KeyRound className='size-5' />
-        <h1 className='text-xl font-semibold'>교차 테넌트 위임</h1>
-      </div>
-
-      <div className='flex h-[calc(100svh-11rem)] overflow-hidden rounded-xl border bg-card'>
-        <div className='flex w-72 shrink-0 flex-col border-r'>
+    <MasterDetail
+      icon={KeyRound}
+      title='교차 테넌트 위임'
+      left={
+        <>
           <div className='border-b p-2'>
             <div className='relative'>
               <Search className='absolute top-2.5 left-2 size-4 text-muted-foreground' />
@@ -87,19 +85,18 @@ export function PlatformGrants() {
           <p className='border-t p-2 text-xs text-muted-foreground'>
             현재 테넌트(플랫폼)의 사용자만 보입니다. 운영 주체는 시스템 테넌트 소속이어야 합니다.
           </p>
-        </div>
-
-        <div className='min-w-0 flex-1'>
-          {current ? (
-            <GrantEditor key={String(current.id)} user={current} tenants={tenants} />
-          ) : (
-            <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
-              왼쪽에서 운영 주체(사용자)를 선택하세요.
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+      right={
+        current ? (
+          <GrantEditor key={String(current.id)} user={current} tenants={tenants} />
+        ) : (
+          <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
+            왼쪽에서 운영 주체(사용자)를 선택하세요.
+          </div>
+        )
+      }
+    />
   );
 }
 

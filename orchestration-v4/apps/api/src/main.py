@@ -14,6 +14,7 @@ from src.core.logging import configure_logging
 from src.core.middleware import RequestLoggingMiddleware
 from src.core.storage import check_storage
 from src.domains.access.api import router as access_router
+from src.domains.access.directory_api import router as directory_router
 from src.domains.access.roles_api import permissions_router
 from src.domains.access.roles_api import router as roles_router
 from src.domains.access.service import PermissionCatalogService
@@ -29,7 +30,6 @@ from src.domains.chat.service import start_checkpointer, stop_checkpointer
 from src.domains.connector.api import router as connector_router
 from src.domains.dashboard.api import router as dashboard_router
 from src.domains.llm_resource.api import router as llm_resource_router
-from src.domains.meeting.api import router as meeting_router
 from src.domains.menu.api import router as menu_router
 from src.domains.plugin.api import router as plugin_router
 from src.domains.project.api import router as project_router
@@ -137,6 +137,8 @@ app.include_router(dashboard_router, prefix="/api/v1/dashboard", tags=["dashboar
 
 # access: 사용자 그룹·멤버십 (공용 접근 제어 primitive) — grant는 소비 도메인이 위임
 app.include_router(access_router, prefix="/api/v1/groups", tags=["groups"])
+# 테넌트 디렉터리(공유 picker) — 모든 인증 사용자, 현재 테넌트 스코프
+app.include_router(directory_router, prefix="/api/v1/directory", tags=["directory"])
 
 # 테넌트 RBAC (ADR-0037): 역할·권한·capability 카탈로그
 app.include_router(roles_router, prefix="/api/v1/roles", tags=["roles"])
@@ -175,8 +177,6 @@ app.include_router(rag_router, prefix="/api/v1/rag", tags=["rag"])
 app.include_router(artifact_router, prefix="/api/v1/artifacts", tags=["artifacts"])
 app.include_router(artifact_public_router, prefix="/api/v1/public/artifacts", tags=["artifacts-public"])
 
-# meeting: 음성 회의록 — 업로드·전사(STT)·요약·화자매핑·발행 (V2 포팅)
-app.include_router(meeting_router, prefix="/api/v1/meetings", tags=["meetings"])
 
 # workflow: 노드 그래프 DAG — CRUD·node-types·실행(동기/SSE)·스케줄·웹훅·동적 엔드포인트
 app.include_router(workflow_router, prefix="/api/v1/workflows", tags=["workflows"])

@@ -8,7 +8,6 @@ import {
   FolderKanban,
   LogOut,
   MessageSquare,
-  Mic,
   PanelLeft,
   Plus,
   Puzzle,
@@ -17,7 +16,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { assistantsApi } from '@/api/assistants';
-import { type ChatSession } from '@/api/chat';
+import { chatApi, type ChatSession } from '@/api/chat';
 import { projectsApi } from '@/api/projects';
 import { useAuthStore } from '@/stores/auth-store';
 import { useChatStore } from '@/stores/chat-store';
@@ -43,12 +42,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { ShareDialog } from '@/components/share-dialog';
 import { ConversationItem } from '@/components/chat/conversation-item';
 
 const NAV = [
   { href: '/projects', label: '프로젝트', icon: FolderKanban },
   { href: '/chat', label: '일반 대화', icon: MessageSquare },
-  { href: '/meeting-minutes', label: '회의록', icon: Mic },
   { href: '/plugins', label: '플러그인', icon: Puzzle },
 ];
 
@@ -74,8 +73,16 @@ export function ChatSidebar({
   const router = useRouter();
   const pathname = usePathname();
 
+  // 인증 스토어는 쿠키에서 클라이언트에서만 시드된다 → SSR(user=null)과 첫 클라이언트 페인트가
+  // 어긋나 hydration 불일치(계정 이니셜 '사' vs 'P')가 난다. mount 이후에만 사용자 식별을 채운다.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
+
   const [q, setQ] = React.useState('');
   const [deleteTarget, setDeleteTarget] = React.useState<ChatSession | null>(
+    null
+  );
+  const [shareTarget, setShareTarget] = React.useState<ChatSession | null>(
     null
   );
   // 프로젝트 메타(id→이름·색) — 대화 항목에 배지로 일반 대화와 구분.
@@ -141,8 +148,10 @@ export function ChatSidebar({
     }
   }
 
-  const name = auth.user?.username || auth.user?.email || '사용자';
-  const email = auth.user?.email ?? '';
+  // mount 전에는 null로 고정 — SSR과 동일한 '사용자' 폴백을 그려 hydration 일치.
+  const user = mounted ? auth.user : null;
+  const name = user?.username || user?.email || '사용자';
+  const email = user?.email ?? '';
   const initial = name.trim().charAt(0).toUpperCase() || '?';
 
   function logout() {
@@ -257,6 +266,7 @@ export function ChatSidebar({
                     }}
                     onRename={onRename}
                     onRequestDelete={setDeleteTarget}
+                    onRequestShare={setShareTarget}
                   />
                 ))}
               </div>
@@ -288,6 +298,7 @@ export function ChatSidebar({
                     }}
                     onRename={onRename}
                     onRequestDelete={setDeleteTarget}
+                    onRequestShare={setShareTarget}
                   />
                 ))}
               </div>
@@ -365,6 +376,17 @@ export function ChatSidebar({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {shareTarget && (
+        <ShareDialog
+          open={shareTarget !== null}
+          title={shareTarget.title || '대화'}
+          allowEdit={false}
+          onClose={() => setShareTarget(null)}
+          load={() => chatApi.listShares(shareTarget.id)}
+          save={(grants) => chatApi.setShares(shareTarget.id, grants).then(() => {})}
+        />
+      )}
 
       <AlertDialog
         open={deleteTarget !== null}

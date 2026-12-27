@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
+import { MasterDetail } from '@/components/layout/master-detail';
 
 // 동적 권한 카탈로그 관리 (ADR-0037 §B1 개정) — 좌우 분할(마스터-디테일), 팝업 없음.
 // 왼쪽: 권한 목록(검색). 오른쪽: 선택 권한 편집 / 새 권한. 내장(is_system)은 읽기 전용.
@@ -52,15 +53,12 @@ export function Permissions() {
   const current = selected && selected !== 'new' ? perms.find((p) => p.code === selected) : null;
 
   return (
-    <div className='p-6'>
-      <div className='mb-4 flex items-center gap-2'>
-        <KeyRound className='size-5' />
-        <h1 className='text-xl font-semibold'>권한 카탈로그</h1>
-      </div>
-
-      <div className='flex h-[calc(100svh-11rem)] overflow-hidden rounded-xl border bg-card'>
-        {/* 좌: 권한 목록 */}
-        <div className='flex w-80 shrink-0 flex-col border-r'>
+    <MasterDetail
+      icon={KeyRound}
+      title='권한 카탈로그'
+      leftWidth='w-80'
+      left={
+        <>
           <div className='space-y-2 border-b p-2'>
             <Button
               size='sm'
@@ -110,35 +108,33 @@ export function Permissions() {
               )}
             </div>
           </ScrollArea>
-        </div>
-
-        {/* 우: 상세 / 새 권한 */}
-        <div className='min-w-0 flex-1'>
-          {selected === null ? (
-            <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
-              왼쪽에서 권한을 선택하거나 "새 권한"을 만드세요.
-            </div>
-          ) : selected === 'new' ? (
-            <NewPermissionForm
-              onSaved={async (code) => {
-                await load();
-                setSelected(code);
-              }}
-            />
-          ) : current ? (
-            <PermissionDetail
-              key={current.code}
-              perm={current}
-              onChanged={load}
-              onDeleted={async () => {
-                await load();
-                setSelected(null);
-              }}
-            />
-          ) : null}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+      right={
+        selected === null ? (
+          <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
+            왼쪽에서 권한을 선택하거나 "새 권한"을 만드세요.
+          </div>
+        ) : selected === 'new' ? (
+          <NewPermissionForm
+            onSaved={async (code) => {
+              await load();
+              setSelected(code);
+            }}
+          />
+        ) : current ? (
+          <PermissionDetail
+            key={current.code}
+            perm={current}
+            onChanged={load}
+            onDeleted={async () => {
+              await load();
+              setSelected(null);
+            }}
+          />
+        ) : null
+      }
+    />
   );
 }
 

@@ -7,6 +7,7 @@ from sqlmodel import Session
 
 from src.core.db import get_session
 from src.core.response import ApiResponse
+from src.domains.access.schema import GrantResponse, GrantsSetRequest
 from src.domains.auth.dependencies import get_current_user
 from src.domains.skill.schema import SkillCreateRequest, SkillResponse, SkillUpdateRequest
 from src.domains.skill.service import SkillService
@@ -46,13 +47,44 @@ def list_skills(
     return ApiResponse.ok([SkillResponse.from_model(s) for s in rows])
 
 
+# 개인 공유 (ADR-0037 §C3) — 'Shared with me'. 정적 경로는 /{skill_id}보다 먼저 선언.
+@router.get("/shared", response_model=ApiResponse[list[SkillResponse]])
+def list_shared_skills(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[SkillResponse]]:
+    rows = SkillService(session).list_shared(user)
+    return ApiResponse.ok([SkillResponse.from_model(s) for s in rows])
+
+
+@router.get("/{skill_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+def list_skill_shares(
+    skill_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[GrantResponse]]:
+    rows = SkillService(session).list_shares(skill_id, user)
+    return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
+
+
+@router.put("/{skill_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+def set_skill_shares(
+    skill_id: str,
+    req: GrantsSetRequest,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[GrantResponse]]:
+    rows = SkillService(session).set_shares(skill_id, user, req.grants)
+    return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
+
+
 @router.get("/{skill_id}", response_model=ApiResponse[SkillResponse])
 def get_skill(
     skill_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[SkillResponse]:
-    s = SkillService(session).get_owned(skill_id, user)
+    s = SkillService(session).get_accessible(skill_id, user)
     return ApiResponse.ok(SkillResponse.from_model(s))
 
 

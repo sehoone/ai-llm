@@ -14,6 +14,7 @@ from sqlmodel import Session
 
 from src.core.db import get_session
 from src.core.response import ApiResponse
+from src.domains.access.schema import GrantResponse, GrantsSetRequest
 from src.domains.auth.dependencies import get_current_user, require_admin
 from src.domains.chat.schema import (
     ApprovalResumeRequest,
@@ -64,6 +65,37 @@ def list_sessions(
 ) -> ApiResponse[list[SessionResponse]]:
     rows = ChatService(session).list_sessions(user)
     return ApiResponse.ok([SessionResponse.from_model(s) for s in rows])
+
+
+# 개인 공유 (ADR-0037 §C3) — 'Shared with me'. 정적 경로는 /{session_id}보다 먼저 선언.
+@router.get("/sessions/shared", response_model=ApiResponse[list[SessionResponse]])
+def list_shared_sessions(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[SessionResponse]]:
+    rows = ChatService(session).list_shared_sessions(user)
+    return ApiResponse.ok([SessionResponse.from_model(s) for s in rows])
+
+
+@router.get("/sessions/{session_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+def list_session_shares(
+    session_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[GrantResponse]]:
+    rows = ChatService(session).list_shares(session_id, user)
+    return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
+
+
+@router.put("/sessions/{session_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+def set_session_shares(
+    session_id: int,
+    req: GrantsSetRequest,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[GrantResponse]]:
+    rows = ChatService(session).set_shares(session_id, user, req.grants)
+    return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
 
 
 @router.patch("/sessions/{session_id}", response_model=ApiResponse[SessionResponse])

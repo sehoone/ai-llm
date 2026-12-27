@@ -63,9 +63,9 @@ CREATE TABLE IF NOT EXISTS llmonl.llm_resource (
 );
 
 -- ─────────────────────────────────────────────────────────────
--- LLM 도메인 테이블 (chat·rag·agent·workflow·meeting)
+-- LLM 도메인 테이블 (chat·rag·agent·workflow)
 -- 해당 도메인을 V2 orchestrator에서 포팅할 때 V2 deploy/postgres/init.sql의
--- orchestrator 섹션(session, document, rag_embedding, workflow*, meeting* 등)을
+-- orchestrator 섹션(session, document, rag_embedding, workflow* 등)을
 -- 여기에 추가한다.
 -- ─────────────────────────────────────────────────────────────
 
@@ -224,52 +224,6 @@ CREATE TABLE IF NOT EXISTS llmonl.chat_attachment (
 );
 CREATE INDEX IF NOT EXISTS idx_chat_attachment_message_id ON llmonl.chat_attachment (message_id);
 CREATE INDEX IF NOT EXISTS idx_chat_attachment_session_id ON llmonl.chat_attachment (session_id);
-
--- meeting 도메인: 음성 회의록(업로드·전사·요약). 오디오 바이트는 객체 스토리지(core/storage),
--- 메타·전사·회의록만 DB. FK CASCADE 없음 — 회의 삭제 시 앱이 세그먼트·회의록·아티팩트를 정리.
-CREATE TABLE IF NOT EXISTS llmonl.meeting (
-    id                      TEXT         PRIMARY KEY,           -- uuid(hex)
-    user_id                 BIGINT       NOT NULL,
-    title                   TEXT         NOT NULL DEFAULT '',
-    status                  VARCHAR(20)  NOT NULL DEFAULT 'UPLOADED',  -- UPLOADED|TRANSCRIBING|TRANSCRIBED|SUMMARIZING|COMPLETED|SAVED|FAILED
-    audio_object_key        TEXT         NOT NULL,
-    audio_filename          TEXT         NOT NULL DEFAULT '',
-    audio_duration_sec      INTEGER,
-    language                VARCHAR(20)  NOT NULL DEFAULT 'ko-KR',
-    transcription_provider  VARCHAR(20),                        -- azure|whisper
-    artifact_id             TEXT,
-    public_token            TEXT,
-    error_message           TEXT,
-    created_at              TIMESTAMP    NOT NULL DEFAULT NOW(),
-    updated_at              TIMESTAMP    NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS idx_meeting_user_id      ON llmonl.meeting (user_id);
-CREATE INDEX IF NOT EXISTS idx_meeting_status       ON llmonl.meeting (status);
-CREATE INDEX IF NOT EXISTS idx_meeting_artifact_id  ON llmonl.meeting (artifact_id);
-CREATE INDEX IF NOT EXISTS idx_meeting_public_token ON llmonl.meeting (public_token);
-
-CREATE TABLE IF NOT EXISTS llmonl.meeting_segment (
-    id            BIGSERIAL    PRIMARY KEY,
-    meeting_id    TEXT         NOT NULL,
-    seq           INTEGER      NOT NULL,
-    speaker_label VARCHAR(50)  NOT NULL DEFAULT 'Speaker 1',  -- 공급자 할당 라벨
-    speaker_name  VARCHAR(255),                               -- 사용자 매핑 실명
-    start_ms      INTEGER      NOT NULL DEFAULT 0,
-    end_ms        INTEGER      NOT NULL DEFAULT 0,
-    text          TEXT         NOT NULL DEFAULT ''
-);
-CREATE INDEX IF NOT EXISTS idx_meeting_segment_meeting_id ON llmonl.meeting_segment (meeting_id);
-
-CREATE TABLE IF NOT EXISTS llmonl.meeting_minutes (
-    id           BIGSERIAL   PRIMARY KEY,
-    meeting_id   TEXT        NOT NULL,
-    summary      TEXT        NOT NULL DEFAULT '',
-    content_json TEXT        NOT NULL DEFAULT '{}',   -- 구조화 회의록(JSON 인코딩)
-    model_used   VARCHAR(255) NOT NULL DEFAULT '',
-    version      INT         NOT NULL DEFAULT 1,
-    created_at   TIMESTAMP   NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS idx_meeting_minutes_meeting_id ON llmonl.meeting_minutes (meeting_id);
 
 -- ─────────────────────────────────────────────────────────────
 -- workflow 도메인 (ADR-0019): 노드 그래프 DAG 실행 엔진.
@@ -475,7 +429,7 @@ CREATE INDEX IF NOT EXISTS longterm_memory_text_lemmatized_idx
 
 -- ─────────────────────────────────────────────────────────────
 -- 작업 큐 (ADR-0032 Phase 2) — Postgres SELECT … FOR UPDATE SKIP LOCKED 기반.
--- meeting 전사·요약 등 장기 작업을 API 프로세스에서 분리(재시작 내구·재시도·레플리카 분산).
+-- 장기 작업을 API 프로세스에서 분리(재시작 내구·재시도·레플리카 분산).
 -- status: queued|running|done|failed. 크래시 복구는 visibility timeout(locked_at)으로 재큐잉.
 -- ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS llmonl.job_queue (
@@ -813,7 +767,7 @@ END $$;
 -- ── 전 테넌트 소유 테이블에 tenant_id + backfill(기본 테넌트) + NOT NULL (최종형) ──
 -- 멱등: ADD COLUMN IF NOT EXISTS → 기본 테넌트로 backfill(NULL만) → SET NOT NULL.
 -- 쓰기 경로는 모두 테넌트 컨텍스트에서 스탬프된다: 요청 경로=get_current_user(§A4), 워커·스케줄러·
--- 웹훅=ensure_tenant_context(meeting/workflow 행의 tenant_id로 복원, §Consequences). 따라서 NOT NULL 안전.
+-- 웹훅=ensure_tenant_context(workflow 행의 tenant_id로 복원, §Consequences). 따라서 NOT NULL 안전.
 -- (audit_log는 제외 — 플랫폼 이벤트가 의도적 NULL. tenant_role_permission은 seed·set_permissions가 항상 채움.)
 DO $$
 DECLARE
@@ -824,7 +778,6 @@ DECLARE
     'chat_session','chat_message','chat_approval','chat_attachment',
     'rag_group_config','rag_key_config','document','rag_embedding',
     'artifact','artifact_version','artifact_data',
-    'meeting','meeting_segment','meeting_minutes',
     'workflow','workflow_execution','workflow_node_execution','workflow_schedule','workflow_endpoint',
     'project','project_skill','connector','skill',
     'plugin','plugin_category','plugin_item','plugin_installation',

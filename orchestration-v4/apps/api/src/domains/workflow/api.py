@@ -16,6 +16,7 @@ from sqlmodel import Session
 from src.core.db import get_session
 from src.core.response import ApiResponse
 from src.core.security import decode_access_token
+from src.domains.access.schema import GrantResponse, GrantsSetRequest
 from src.domains.auth.dependencies import get_current_user
 from src.domains.user.model import User
 from src.domains.user.repository import UserRepository
@@ -90,6 +91,37 @@ def create_workflow(
 ) -> ApiResponse[WorkflowResponse]:
     w = WorkflowService(session).create(user, req)
     return ApiResponse.ok(WorkflowResponse.from_model(w))
+
+
+# 개인 공유 (ADR-0037 §C3) — 'Shared with me'. 정적 경로는 /{workflow_id}보다 먼저 선언.
+@router.get("/shared", response_model=ApiResponse[list[WorkflowListItem]])
+def list_shared_workflows(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[WorkflowListItem]]:
+    rows = WorkflowService(session).list_shared(user)
+    return ApiResponse.ok([WorkflowListItem.from_model(w) for w in rows])
+
+
+@router.get("/{workflow_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+def list_workflow_shares(
+    workflow_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[GrantResponse]]:
+    rows = WorkflowService(session).list_shares(workflow_id, user)
+    return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
+
+
+@router.put("/{workflow_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+def set_workflow_shares(
+    workflow_id: str,
+    req: GrantsSetRequest,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[GrantResponse]]:
+    rows = WorkflowService(session).set_shares(workflow_id, user, req.grants)
+    return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
 
 
 @router.get("/{workflow_id}", response_model=ApiResponse[WorkflowResponse])

@@ -26,6 +26,9 @@ from starlette.concurrency import run_in_threadpool
 from src.core.config import settings
 from src.core.db import engine
 from src.core.storage import get_storage
+from src.domains.access.model import ResourceGrant, ResourceType
+from src.domains.access.schema import GrantInput
+from src.domains.access.sharing import PersonalSharing
 from src.domains.artifact.repository import ArtifactRepository
 from src.domains.assistant.model import Assistant
 from src.domains.assistant.service import AssistantService
@@ -279,6 +282,7 @@ class ChatService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.repo = ChatRepository(session)
+        self.sharing = PersonalSharing(session, ResourceType.CHAT)
 
     # ── 세션/메시지 조회 ──
     def create_session(
@@ -324,6 +328,7 @@ class ChatService:
                 storage.delete(att.storage_path)  # 오브젝트 정리 (메타는 repo가 삭제)
             except Exception:
                 logger.exception("attachment_delete_failed", extra={"key": att.storage_path})
+        self.sharing.purge(str(s.id))  # 공유 grant 정리(§C)
         self.repo.delete_session(s)
         # LangGraph 체크포인트 thread 정리 — DB/스토리지 정리 후, best-effort.
         await cleanup_session_threads(session_id, thread_rev)
@@ -335,9 +340,40 @@ class ChatService:
         assert_owner_or_admin(s.user_id, user, detail="Not your chat session")
         return s
 
+    def get_session_accessible(self, session_id: int, user: User) -> ChatSession:
+        """소유자·SYSADMIN 또는 공유받은(view+) 사용자면 열람 허용 (ADR-0037 §C, 대화는 읽기 공유)."""
+        s = self.repo.get_session(session_id)
+        if s is None:
+            raise HTTPException(status_code=404, detail="Chat session not found")
+        self.sharing.assert_read(user, str(session_id), s.user_id)
+        return s
+
     def messages(self, session_id: int, user: User) -> list:
-        self.get_session_owned(session_id, user)
+        self.get_session_accessible(session_id, user)
         return self.repo.list_messages(session_id)
+
+    # ── 개인 공유 (§C) — 대화는 view 공유만(편집 없음) ──
+    def list_shared_sessions(self, user: User) -> list[ChatSession]:
+        """나에게 공유된 대화(소유 제외) — 'Shared with me'."""
+        out: list[ChatSession] = []
+        for sid in self.sharing.shared_in_ids(user):
+            try:
+                s = self.repo.get_session(int(sid))
+            except (TypeError, ValueError):
+                continue
+            if s is not None and s.user_id != user.id:
+                out.append(s)
+        return out
+
+    def list_shares(self, session_id: int, user: User) -> list[ResourceGrant]:
+        self.get_session_owned(session_id, user)
+        return self.sharing.list_shares(str(session_id))
+
+    def set_shares(
+        self, session_id: int, user: User, grants: list[GrantInput]
+    ) -> list[ResourceGrant]:
+        self.get_session_owned(session_id, user)
+        return self.sharing.set_shares(user, str(session_id), grants)
 
     def attachments_for(self, message_ids: list[int]) -> dict:
         """메시지 id별 첨부 메타 (배치 조회)."""
@@ -383,7 +419,7 @@ class ChatService:
             raise HTTPException(status_code=404, detail="Attachment not found")
         if not user.role.is_admin:
             session = self.repo.get_session(att.session_id)
-            if session is None or session.user_id != user.id:
+            if session is None or not self.sharing.can_read(user, str(session.id), session.user_id):
                 raise HTTPException(status_code=403, detail="Access denied")
         storage = get_storage()
         if not storage.exists(att.storage_path):

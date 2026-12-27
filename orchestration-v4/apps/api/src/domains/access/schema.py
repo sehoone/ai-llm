@@ -47,6 +47,23 @@ class MemberSetRequest(BaseModel):
     user_ids: list[int] = Field(default_factory=list)
 
 
+# ── 테넌트 디렉터리 (개인 공유 picker용 — ADR-0037 §C3) ──
+# 관리 목록(user:manage)과 달리 **모든 인증 사용자**가 자기 테넌트의 공유 대상을 고를 수 있게
+# 최소 필드만 노출. 민감정보(역할·상태 등) 제외.
+
+
+class DirectoryUser(BaseModel):
+    id: int
+    username: str
+    email: str
+
+
+class DirectoryGroup(BaseModel):
+    id: str
+    name: str
+    member_count: int = 0
+
+
 # ── resource grant (소비 도메인이 재사용) ──
 
 
