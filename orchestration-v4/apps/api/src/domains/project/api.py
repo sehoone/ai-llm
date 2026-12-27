@@ -10,8 +10,10 @@ from sqlmodel import Session
 
 from src.core.db import get_session
 from src.core.response import ApiResponse
+from src.domains.access.schema import GrantResponse, GrantsSetRequest
 from src.domains.artifact.repository import ArtifactRepository
 from src.domains.auth.dependencies import get_current_user
+from src.domains.chat.schema import SessionCreateRequest
 from src.domains.project.schema import (
     KnowledgeUploadRequest,
     ProjectCreateRequest,
@@ -22,7 +24,6 @@ from src.domains.project.schema import (
     ProjectUpdateRequest,
 )
 from src.domains.project.service import ProjectService
-from src.domains.chat.schema import SessionCreateRequest
 from src.domains.user.model import User
 
 router = APIRouter()
@@ -48,14 +49,46 @@ def list_projects(
     return ApiResponse.ok([ProjectResponse.from_model(p) for p in rows])
 
 
+# 개인 공유 (ADR-0037 §C3) — 'Shared with me'. 정적 경로는 /{project_id}보다 먼저 선언.
+@router.get("/shared", response_model=ApiResponse[list[ProjectResponse]])
+def list_shared_projects(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[ProjectResponse]]:
+    rows = ProjectService(session).list_shared(user)
+    return ApiResponse.ok([ProjectResponse.from_model(p) for p in rows])
+
+
 @router.get("/{project_id}", response_model=ApiResponse[ProjectResponse])
 def get_project(
     project_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[ProjectResponse]:
-    p = ProjectService(session).get_owned(project_id, user)
+    # 소유자 또는 공유받은 사용자면 조회 가능(§C) — 편집은 여전히 소유자 전용.
+    p = ProjectService(session).get_accessible(project_id, user)
     return ApiResponse.ok(ProjectResponse.from_model(p))
+
+
+@router.get("/{project_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+def list_project_shares(
+    project_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[GrantResponse]]:
+    rows = ProjectService(session).list_shares(project_id, user)
+    return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
+
+
+@router.put("/{project_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+def set_project_shares(
+    project_id: str,
+    req: GrantsSetRequest,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[GrantResponse]]:
+    rows = ProjectService(session).set_shares(project_id, user, req.grants)
+    return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
 
 
 @router.put("/{project_id}", response_model=ApiResponse[ProjectResponse])

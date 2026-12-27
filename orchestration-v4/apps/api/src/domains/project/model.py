@@ -24,6 +24,7 @@ class Project(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
+    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     user_id: int = Field(index=True)
     name: str
     description: str | None = Field(default=None)
@@ -47,4 +48,5 @@ class ProjectSkill(SQLModel, table=True):
 
     project_id: str = Field(primary_key=True)
     skill_id: str = Field(primary_key=True)
+    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     sort_order: int = Field(default=0)

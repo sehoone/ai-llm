@@ -9,10 +9,13 @@ from __future__ import annotations
 import logging
 
 from fastapi import HTTPException
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from src.core.config import settings
 from src.core.security import hash_password, verify_password
+from src.core.tenant import DEFAULT_TENANT_SLUG, SYSTEM_TENANT_SLUG
+from src.domains.access.model import TenantRole
+from src.domains.tenant.model import Tenant
 from src.domains.user.model import User, UserRole
 from src.domains.user.repository import UserRepository
 
@@ -21,32 +24,51 @@ logger = logging.getLogger(__name__)
 _VALID_ROLES = {r.value for r in UserRole}
 
 
-def register(session: Session, username: str, email: str, password: str) -> User:
-    """사용자 셀프 가입 — role=USER로 생성 후 반환.
+def resolve_tenant_id(session: Session, slug: str | None) -> str | None:
+    """slug → 활성 테넌트 id (ADR-0037 §A3). slug 미지정이면 기본 테넌트. 없으면 None."""
+    target = slug or DEFAULT_TENANT_SLUG
+    tenant = session.exec(select(Tenant).where(Tenant.slug == target)).first()
+    if tenant is None or not tenant.is_active:
+        return None
+    return tenant.id
 
-    role은 요청에서 받지 않고 서버가 USER로 고정한다(권한 상승 방지 — 승격은 관리자 전용).
-    username/email 중복은 409. (이메일 인증·레이트리밋 등 남용 방지는 후속 과제.)
+
+def _builtin_role_id(session: Session, tenant_id: str, slug: str) -> str | None:
+    role = session.exec(
+        select(TenantRole).where(TenantRole.tenant_id == tenant_id, TenantRole.slug == slug)
+    ).first()
+    return role.id if role else None
+
+
+def register(
+    session: Session, tenant_id: str, username: str, email: str, password: str
+) -> User:
+    """사용자 셀프 가입 — role=USER로 생성(테넌트 스코프, ADR-0037 §A3).
+
+    role은 서버가 USER로 고정(권한 상승 방지). 중복은 테넌트 내 기준 409.
     """
     repo = UserRepository(session)
-    if repo.exists_username(username):
+    if repo.get_by_username_in_tenant(tenant_id, username) is not None:
         raise HTTPException(status_code=409, detail="이미 사용 중인 아이디입니다.")
-    if repo.exists_email(email):
-        raise HTTPException(status_code=409, detail="이미 사용 중인 이메일입니다.")
     user = User(
+        tenant_id=tenant_id,
         username=username,
         email=email,
         hashed_password=hash_password(password),
         role=UserRole.USER,
+        role_id=_builtin_role_id(session, tenant_id, "user"),
     )
     return repo.save(user)
 
 
-def authenticate(session: Session, username: str, password: str) -> User | None:
-    """username + 비밀번호로 사용자를 검증. 실패 시 None.
+def authenticate(
+    session: Session, tenant_id: str, username: str, password: str
+) -> User | None:
+    """테넌트 스코프 username + 비밀번호 검증 (§A3). 실패 시 None.
 
     (타이밍 공격 완화를 위해 사용자 부재 시에도 해시 비교를 수행.)
     """
-    user = UserRepository(session).get_by_username(username)
+    user = UserRepository(session).get_by_username_in_tenant(tenant_id, username)
     hashed = user.hashed_password if user and user.hashed_password else _DUMMY_HASH
     ok = verify_password(password, hashed)
     if not ok or user is None or not user.hashed_password:
@@ -60,21 +82,55 @@ def authenticate(session: Session, username: str, password: str) -> User | None:
 _DUMMY_HASH = hash_password("x")
 
 
-def ensure_seed_admin(session: Session) -> None:
-    """최초 로그인용 seed SYSADMIN을 보장. 비밀번호 미설정 시 건너뜀."""
-    if not settings.seed_admin_password:
+def _ensure_seed_user(
+    session: Session, *, tenant_slug: str, role: UserRole, role_slug: str,
+    username: str, email: str, password: str,
+) -> None:
+    if not password:
+        return
+    tenant_id = resolve_tenant_id(session, tenant_slug)
+    if tenant_id is None:
+        logger.warning("seed 건너뜀 — 테넌트 없음: %s", tenant_slug)
         return
     repo = UserRepository(session)
-    if repo.get_by_username(settings.seed_admin_username) is not None:
+    if repo.get_by_username_in_tenant(tenant_id, username) is not None:
         return
     user = User(
-        username=settings.seed_admin_username,
-        email=settings.seed_admin_email,
-        hashed_password=hash_password(settings.seed_admin_password),
-        role=UserRole.SYSADMIN,
+        tenant_id=tenant_id,
+        username=username,
+        email=email,
+        hashed_password=hash_password(password),
+        role=role,
+        role_id=_builtin_role_id(session, tenant_id, role_slug),
     )
     repo.save(user)
-    logger.info("seed 관리자 생성: %s", settings.seed_admin_username)
+    logger.info("seed 사용자 생성: %s (tenant=%s, role=%s)", username, tenant_slug, role.value)
+
+
+def ensure_seed_admin(session: Session) -> None:
+    """최초 로그인용 seed SYSADMIN(기본 테넌트)을 보장 (§D). 비밀번호 미설정 시 건너뜀."""
+    _ensure_seed_user(
+        session,
+        tenant_slug=settings.seed_tenant_slug,
+        role=UserRole.SYSADMIN,
+        role_slug="sysadmin",
+        username=settings.seed_admin_username,
+        email=settings.seed_admin_email,
+        password=settings.seed_admin_password,
+    )
+
+
+def ensure_seed_platform_admin(session: Session) -> None:
+    """교차 운영용 seed PLATFORM_ADMIN(시스템 테넌트)을 보장 (§F·§D). 비밀번호 미설정 시 건너뜀."""
+    _ensure_seed_user(
+        session,
+        tenant_slug=SYSTEM_TENANT_SLUG,
+        role=UserRole.PLATFORM_ADMIN,
+        role_slug="platform_admin",
+        username=settings.seed_platform_admin_username,
+        email=settings.seed_platform_admin_email,
+        password=settings.seed_platform_admin_password,
+    )
 
 
 def extract_role(claims: dict) -> UserRole:

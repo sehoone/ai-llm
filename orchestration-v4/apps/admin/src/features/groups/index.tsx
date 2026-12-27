@@ -1,29 +1,28 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { UsersRound, Plus, Trash2, Pencil, X, Check } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, Plus, Search, Trash2, UsersRound } from 'lucide-react';
 import { toast } from 'sonner';
-import { groupsApi, type Group, type CreateGroupData } from '@/api/groups';
+import { groupsApi, type Group } from '@/api/groups';
 import { usersApi } from '@/api/users';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import type { User } from '@/features/users/data/schema';
 
-// 사용자 그룹 (ADR-0034) — 공용 접근 제어 primitive(부서·팀). 어시스턴트 등 리소스 가시성 grant의 subject.
+// 사용자 그룹 (ADR-0034) — 좌우 분할(마스터-디테일), 팝업 없음.
+// 부서·팀 묶음. 어시스턴트 등 리소스 가시성 grant의 subject로 쓰인다.
 export function Groups() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [users, setUsers] = useState<User[]>([]);
-  const [creating, setCreating] = useState(false);
-  const [editId, setEditId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | 'new' | null>(null);
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
     try {
-      const [gs, us] = await Promise.all([
-        groupsApi.list(),
-        usersApi.list().catch(() => []),
-      ]);
+      const [gs, us] = await Promise.all([groupsApi.list(), usersApi.list().catch(() => [])]);
       setGroups(gs);
       setUsers(us);
     } catch {
@@ -31,135 +30,147 @@ export function Groups() {
     }
   }, []);
   useEffect(() => {
-    // 마운트 시 1회 로드 — 의도된 패턴(향후 react-query 전환 대상)
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
 
-  async function remove(g: Group) {
-    if (
-      !window.confirm(
-        `"${g.name}" 그룹을 삭제할까요? 멤버십·관련 가시성 grant도 정리됩니다.`
-      )
-    )
-      return;
-    try {
-      await groupsApi.remove(g.id);
-      setGroups((prev) => prev.filter((x) => x.id !== g.id));
-    } catch {
-      toast.error('삭제에 실패했습니다.');
-    }
-  }
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? groups.filter((g) => g.name.toLowerCase().includes(q)) : groups;
+  }, [groups, query]);
+
+  const current = selected && selected !== 'new' ? groups.find((g) => g.id === selected) : null;
 
   return (
-    <div className='mx-auto w-full max-w-3xl p-6'>
-      <div className='mb-6 flex items-center gap-2'>
+    <div className='p-6'>
+      <div className='mb-4 flex items-center gap-2'>
         <UsersRound className='size-5' />
         <h1 className='text-xl font-semibold'>사용자 그룹</h1>
       </div>
 
-      <div className='space-y-3'>
-        <div className='flex justify-end'>
-          <Button size='sm' onClick={() => setCreating((v) => !v)}>
-            <Plus /> 새 그룹
-          </Button>
+      <div className='flex h-[calc(100svh-11rem)] overflow-hidden rounded-xl border bg-card'>
+        <div className='flex w-72 shrink-0 flex-col border-r'>
+          <div className='space-y-2 border-b p-2'>
+            <Button
+              size='sm'
+              variant={selected === 'new' ? 'secondary' : 'outline'}
+              className='w-full'
+              onClick={() => setSelected('new')}
+            >
+              <Plus className='size-4' /> 새 그룹
+            </Button>
+            <div className='relative'>
+              <Search className='absolute top-2.5 left-2 size-4 text-muted-foreground' />
+              <Input
+                className='pl-8'
+                placeholder='그룹 검색…'
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+          </div>
+          <ScrollArea className='min-h-0 flex-1'>
+            <div className='p-2'>
+              {filtered.map((g) => (
+                <button
+                  key={g.id}
+                  onClick={() => setSelected(g.id)}
+                  className={`mb-1 flex w-full items-center gap-2 rounded-md px-2 py-2 text-start transition ${
+                    selected === g.id ? 'bg-accent' : 'hover:bg-accent/50'
+                  }`}
+                >
+                  <div className='min-w-0 flex-1'>
+                    <div className='truncate text-sm font-medium'>{g.name}</div>
+                    {g.description && (
+                      <div className='truncate text-xs text-muted-foreground'>{g.description}</div>
+                    )}
+                  </div>
+                  <Badge variant='outline' className='shrink-0'>
+                    {g.memberCount}명
+                  </Badge>
+                </button>
+              ))}
+              {filtered.length === 0 && (
+                <p className='py-8 text-center text-xs text-muted-foreground'>그룹이 없습니다.</p>
+              )}
+            </div>
+          </ScrollArea>
         </div>
 
-        {creating && (
-          <GroupForm
-            onCancel={() => setCreating(false)}
-            onSaved={async () => {
-              setCreating(false);
-              await load();
-            }}
-          />
-        )}
-
-        {groups.map((g) =>
-          editId === g.id ? (
-            <GroupForm
-              key={g.id}
-              group={g}
-              users={users}
-              onCancel={() => setEditId(null)}
-              onSaved={async () => {
-                setEditId(null);
+        <div className='min-w-0 flex-1'>
+          {selected === null ? (
+            <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
+              왼쪽에서 그룹을 선택하거나 "새 그룹"을 만드세요.
+            </div>
+          ) : selected === 'new' ? (
+            <NewGroupForm
+              onSaved={async (id) => {
                 await load();
+                setSelected(id);
               }}
             />
-          ) : (
-            <div key={g.id} className='rounded-xl border bg-card p-4'>
-              <div className='flex items-start gap-3'>
-                <UsersRound className='size-5 shrink-0 text-muted-foreground' />
-                <div className='min-w-0 flex-1'>
-                  <div className='flex items-center gap-2'>
-                    <span className='truncate font-medium'>{g.name}</span>
-                    <Badge variant='secondary'>멤버 {g.memberCount}명</Badge>
-                  </div>
-                  {g.description && (
-                    <div className='truncate text-xs text-muted-foreground'>
-                      {g.description}
-                    </div>
-                  )}
-                </div>
-                <Button
-                  size='sm'
-                  variant='ghost'
-                  onClick={() => setEditId(g.id)}
-                  aria-label='편집'
-                >
-                  <Pencil className='size-4' />
-                </Button>
-                <button
-                  onClick={() => remove(g)}
-                  className='text-muted-foreground transition hover:text-destructive'
-                  aria-label='삭제'
-                >
-                  <Trash2 className='size-4' />
-                </button>
-              </div>
-            </div>
-          )
-        )}
-
-        {groups.length === 0 && !creating && (
-          <p className='py-16 text-center text-sm text-muted-foreground'>
-            그룹이 없습니다. 그룹으로 부서·팀을 묶어 어시스턴트 가시성을 부여할
-            수 있습니다.
-          </p>
-        )}
+          ) : current ? (
+            <GroupDetail
+              key={current.id}
+              group={current}
+              users={users}
+              onChanged={load}
+              onDeleted={async () => {
+                await load();
+                setSelected(null);
+              }}
+            />
+          ) : null}
+        </div>
       </div>
     </div>
   );
 }
 
-// ── 그룹 생성/편집 폼 (메타 + 멤버십) ────────────────────────────────────────
-function GroupForm({
+function GroupDetail({
   group,
-  users = [],
-  onCancel,
-  onSaved,
+  users,
+  onChanged,
+  onDeleted,
 }: {
-  group?: Group;
-  users?: User[];
-  onCancel: () => void;
-  onSaved: () => Promise<void>;
+  group: Group;
+  users: User[];
+  onChanged: () => Promise<void>;
+  onDeleted: () => Promise<void>;
 }) {
-  const [name, setName] = useState(group?.name ?? '');
-  const [description, setDescription] = useState(group?.description ?? '');
+  const [name, setName] = useState(group.name);
+  const [description, setDescription] = useState(group.description ?? '');
   const [members, setMembers] = useState<Set<number>>(new Set());
+  const [initialMembers, setInitialMembers] = useState<Set<number>>(new Set());
+  const [memberQuery, setMemberQuery] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // 편집 시 기존 멤버 로드.
+  const loadMembers = useCallback(async () => {
+    try {
+      const ids = await groupsApi.getMembers(group.id);
+      setMembers(new Set(ids));
+      setInitialMembers(new Set(ids));
+    } catch {
+      /* 멤버 로드 실패는 무시 */
+    }
+  }, [group.id]);
   useEffect(() => {
-    if (!group) return;
-    groupsApi
-      .getMembers(group.id)
-      .then((ids) => setMembers(new Set(ids)))
-      .catch(() => {
-        /* 멤버 로드 실패는 무시 */
-      });
-  }, [group]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadMembers();
+  }, [loadMembers]);
+
+  const metaDirty = name !== group.name || description !== (group.description ?? '');
+  const membersDirty =
+    members.size !== initialMembers.size || [...members].some((m) => !initialMembers.has(m));
+
+  const filteredUsers = useMemo(() => {
+    const q = memberQuery.trim().toLowerCase();
+    return q
+      ? users.filter(
+          (u) => u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
+        )
+      : users;
+  }, [users, memberQuery]);
 
   function toggleMember(id: number) {
     setMembers((prev) => {
@@ -177,16 +188,18 @@ function GroupForm({
     }
     setSaving(true);
     try {
-      const payload: CreateGroupData = {
-        name: name.trim(),
-        description: description.trim() || undefined,
-      };
-      const saved = group
-        ? await groupsApi.update(group.id, payload)
-        : await groupsApi.create(payload);
-      await groupsApi.setMembers(saved.id, Array.from(members));
-      toast.success(group ? '수정했습니다.' : '그룹을 생성했습니다.');
-      await onSaved();
+      if (metaDirty) {
+        await groupsApi.update(group.id, {
+          name: name.trim(),
+          description: description.trim() || undefined,
+        });
+      }
+      if (membersDirty) {
+        await groupsApi.setMembers(group.id, [...members]);
+      }
+      toast.success('저장했습니다.');
+      await onChanged();
+      setInitialMembers(new Set(members));
     } catch {
       toast.error('저장에 실패했습니다.');
     } finally {
@@ -194,69 +207,147 @@ function GroupForm({
     }
   }
 
+  async function remove() {
+    if (!window.confirm(`"${group.name}" 그룹을 삭제할까요? 멤버십·관련 가시성 grant도 정리됩니다.`))
+      return;
+    setSaving(true);
+    try {
+      await groupsApi.remove(group.id);
+      toast.success('삭제했습니다.');
+      await onDeleted();
+    } catch {
+      toast.error('삭제 실패.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <div className='space-y-3 rounded-xl border bg-card p-4'>
-      <Input
-        placeholder='그룹 이름'
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <Textarea
-        placeholder='설명 (선택)'
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        rows={2}
-      />
-
-      {group && (
-        <div className='space-y-2 rounded-lg border border-dashed p-3'>
-          <span className='text-sm font-medium'>멤버 ({members.size}명)</span>
-          <div className='max-h-60 space-y-1 overflow-y-auto'>
-            {users.map((u) => {
-              const id = Number(u.id);
-              const on = members.has(id);
-              return (
-                <button
-                  key={String(u.id)}
-                  onClick={() => toggleMember(id)}
-                  className={`flex w-full items-center justify-between rounded-md border px-3 py-1.5 text-start text-sm transition ${
-                    on
-                      ? 'border-primary bg-primary/5'
-                      : 'border-border hover:bg-accent'
-                  }`}
-                >
-                  <span className='truncate'>
-                    {u.username}{' '}
-                    <span className='text-xs text-muted-foreground'>
-                      · {u.email}
-                    </span>
-                  </span>
-                  {on && <Check className='size-4 text-primary' />}
-                </button>
-              );
-            })}
-            {users.length === 0 && (
-              <p className='text-xs text-muted-foreground'>
-                사용자가 없습니다.
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-      {!group && (
-        <p className='text-xs text-muted-foreground'>
-          그룹을 먼저 생성한 뒤 편집에서 멤버를 추가하세요.
-        </p>
-      )}
-
-      <div className='flex justify-end gap-2'>
-        <Button variant='outline' onClick={onCancel} disabled={saving}>
-          <X className='size-4' /> 취소
+    <div className='flex h-full flex-col'>
+      <div className='flex items-center gap-2 border-b p-3'>
+        <Input
+          className='max-w-xs'
+          placeholder='그룹 이름'
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Badge variant='outline' className='ms-auto'>
+          멤버 {members.size}명
+        </Badge>
+        <Button size='sm' onClick={save} disabled={saving || (!metaDirty && !membersDirty)}>
+          저장
         </Button>
-        <Button onClick={save} disabled={saving}>
-          {group ? '저장' : '생성'}
+      </div>
+
+      <div className='border-b p-3'>
+        <Textarea
+          placeholder='설명 (선택)'
+          rows={2}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+      </div>
+
+      <div className='border-b p-3'>
+        <div className='relative'>
+          <Search className='absolute top-2.5 left-2 size-4 text-muted-foreground' />
+          <Input
+            className='pl-8'
+            placeholder='멤버 추가·검색…'
+            value={memberQuery}
+            onChange={(e) => setMemberQuery(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <ScrollArea className='min-h-0 flex-1'>
+        <div className='space-y-0.5 p-3'>
+          {filteredUsers.map((u) => {
+            const id = Number(u.id);
+            const on = members.has(id);
+            return (
+              <button
+                key={String(u.id)}
+                onClick={() => toggleMember(id)}
+                className={`flex w-full items-center justify-between rounded-md border px-3 py-2 text-start text-sm transition ${
+                  on ? 'border-primary bg-primary/5' : 'border-border hover:bg-accent'
+                }`}
+              >
+                <span className='truncate'>
+                  {u.username}
+                  <span className='ml-1 text-xs text-muted-foreground'>· {u.email}</span>
+                </span>
+                {on && <Check className='size-4 shrink-0 text-primary' />}
+              </button>
+            );
+          })}
+          {filteredUsers.length === 0 && (
+            <p className='py-8 text-center text-xs text-muted-foreground'>사용자가 없습니다.</p>
+          )}
+        </div>
+      </ScrollArea>
+
+      <div className='border-t p-3'>
+        <Button
+          size='sm'
+          variant='ghost'
+          className='text-destructive'
+          onClick={remove}
+          disabled={saving}
+        >
+          <Trash2 className='size-4' /> 그룹 삭제
         </Button>
       </div>
     </div>
+  );
+}
+
+function NewGroupForm({ onSaved }: { onSaved: (id: string) => Promise<void> }) {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    if (!name.trim()) {
+      toast.error('이름은 필수입니다.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const created = await groupsApi.create({
+        name: name.trim(),
+        description: description.trim() || undefined,
+      });
+      toast.success('그룹을 생성했습니다.');
+      await onSaved(created.id);
+    } catch {
+      toast.error('생성에 실패했습니다.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ScrollArea className='h-full'>
+      <div className='max-w-md space-y-4 p-5'>
+        <h2 className='text-sm font-semibold text-muted-foreground'>새 그룹</h2>
+        <div className='space-y-1'>
+          <label className='text-xs text-muted-foreground'>이름</label>
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className='space-y-1'>
+          <label className='text-xs text-muted-foreground'>설명 (선택)</label>
+          <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </div>
+        <p className='text-xs text-muted-foreground'>
+          생성 후 상세에서 멤버를 추가하세요.
+        </p>
+        <div className='flex justify-end'>
+          <Button size='sm' onClick={save} disabled={saving}>
+            생성
+          </Button>
+        </div>
+      </div>
+    </ScrollArea>
   );
 }

@@ -4,12 +4,22 @@ from __future__ import annotations
 
 from sqlmodel import Session, select
 
+from src.core.tenant import current_tenant_id_optional
 from src.domains.assistant.model import Assistant, AssistantItem
 
 
 class AssistantRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
+
+    def _scoped(self, stmt):
+        """요청 테넌트 컨텍스트가 있으면 tenant_id로 필터(ADR-0037 §A5) — 카탈로그 교차 노출 차단.
+
+        어시스턴트는 user_id 소유가 아니라 발행·grant 모델이라, SYSADMIN 전체접근(access_scope=ALL)이
+        테넌트를 넘지 않도록 테이블 자체도 테넌트로 스코프한다.
+        """
+        tid = current_tenant_id_optional()
+        return stmt.where(Assistant.tenant_id == tid) if tid is not None else stmt
 
     def create(self, a: Assistant) -> Assistant:
         self.session.add(a)
@@ -18,12 +28,18 @@ class AssistantRepository:
         return a
 
     def get(self, assistant_id: str) -> Assistant | None:
-        return self.session.get(Assistant, assistant_id)
+        a = self.session.get(Assistant, assistant_id)
+        tid = current_tenant_id_optional()
+        if a is None or (tid is not None and a.tenant_id != tid):
+            return None
+        return a
 
     def list_all(self) -> list[Assistant]:
         return list(
             self.session.exec(
-                select(Assistant).order_by(Assistant.sort_order, Assistant.created_at.desc())
+                self._scoped(select(Assistant)).order_by(
+                    Assistant.sort_order, Assistant.created_at.desc()
+                )
             ).all()
         )
 
@@ -33,19 +49,21 @@ class AssistantRepository:
             return []
         return list(
             self.session.exec(
-                select(Assistant)
-                .where(Assistant.status == "published", Assistant.id.in_(ids))
-                .order_by(Assistant.sort_order, Assistant.created_at.desc())
+                self._scoped(
+                    select(Assistant).where(
+                        Assistant.status == "published", Assistant.id.in_(ids)
+                    )
+                ).order_by(Assistant.sort_order, Assistant.created_at.desc())
             ).all()
         )
 
     def list_published_all(self) -> list[Assistant]:
-        """발행된 전체 — 전체접근(SYSADMIN·wildcard) 사용자 카탈로그용."""
+        """발행된 전체 — 전체접근(SYSADMIN·wildcard) 사용자 카탈로그용(테넌트 스코프)."""
         return list(
             self.session.exec(
-                select(Assistant)
-                .where(Assistant.status == "published")
-                .order_by(Assistant.sort_order, Assistant.created_at.desc())
+                self._scoped(select(Assistant).where(Assistant.status == "published")).order_by(
+                    Assistant.sort_order, Assistant.created_at.desc()
+                )
             ).all()
         )
 

@@ -9,6 +9,7 @@ class LlmResource(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: int | None = Field(default=None, primary_key=True)
+    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5 (회사별 모델/키)
     name: str
     resource_type: str = Field(default="chat")  # "chat" | "embedding"
     model_name: str | None = Field(default=None)

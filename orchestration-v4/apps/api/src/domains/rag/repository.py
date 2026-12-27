@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlmodel import Session, select
 
+from src.core.tenant import current_tenant_id
 from src.domains.rag.model import Document, RagGroupConfig, RagKeyConfig
 
 
@@ -125,16 +126,20 @@ class RagRepository:
         vectors: list[list[float]],
         start_index: int = 0,
     ) -> int:
+        # rag_embedding은 ORM 모델이 없어 before_flush 스탬프 대상이 아니다(raw SQL). tenant_id를
+        # 명시 주입한다(ADR-0037 §A5 — tenant_id NOT NULL). ingest는 요청 경로라 컨텍스트 존재.
+        tenant_id = current_tenant_id()
         inserted = 0
         for i, (chunk, vec) in enumerate(zip(chunks, vectors, strict=False)):
             self.session.execute(
                 text(
                     "INSERT INTO llmonl.rag_embedding "
-                    "(doc_id, rag_key, rag_group, rag_type, chunk_index, content, embedding, created_at) "
-                    "VALUES (:doc_id, :rag_key, :rag_group, :rag_type, :chunk_index, :content, "
+                    "(tenant_id, doc_id, rag_key, rag_group, rag_type, chunk_index, content, embedding, created_at) "
+                    "VALUES (:tenant_id, :doc_id, :rag_key, :rag_group, :rag_type, :chunk_index, :content, "
                     "CAST(:embedding AS vector), NOW())"
                 ),
                 {
+                    "tenant_id": tenant_id,
                     "doc_id": doc_id,
                     "rag_key": rag_key,
                     "rag_group": rag_group,

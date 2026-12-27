@@ -12,6 +12,9 @@ class UserResponse(BaseModel):
     role: UserRole
     status: str
     created_at: datetime
+    # 멀티테넌시 (ADR-0037). role_id=권한 원천(tenant_role), role=builtin slug 캐시.
+    tenant_id: str | None = None
+    role_id: str | None = None
 
     model_config = {"from_attributes": True}
 

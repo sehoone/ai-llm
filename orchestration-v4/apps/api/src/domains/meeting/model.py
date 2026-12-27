@@ -39,6 +39,7 @@ class Meeting(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
+    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     user_id: int = Field(index=True)
     title: str = Field(default="")
     status: str = Field(default=MeetingStatus.UPLOADED, index=True)
@@ -61,6 +62,7 @@ class MeetingSegment(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: int | None = Field(default=None, primary_key=True)
+    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     meeting_id: str = Field(index=True)
     seq: int
     speaker_label: str = Field(default="Speaker 1")  # 공급자 할당 라벨
@@ -77,6 +79,7 @@ class MeetingMinutes(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: int | None = Field(default=None, primary_key=True)
+    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     meeting_id: str = Field(index=True)
     summary: str = Field(default="")
     content_json: str = Field(default="{}")  # 구조화 회의록, JSON 인코딩

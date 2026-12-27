@@ -37,11 +37,21 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24  # 24h
 
-    # 최초 로그인용 seed 관리자 — 앱 기동 시 없으면 생성.
+    # 최초 로그인용 seed 관리자 — 앱 기동 시 없으면 생성(기본 테넌트의 SYSADMIN 역할).
     # 비밀번호가 비어 있으면 seed 생성을 건너뛴다.
     seed_admin_username: str = "admin"
     seed_admin_email: str = "admin@example.com"
     seed_admin_password: str = ""
+
+    # 멀티테넌시 (ADR-0037). 기본 테넌트 = seed_admin 소속. 시스템 테넌트 = PLATFORM_ADMIN 소속.
+    seed_tenant_slug: str = "default"
+    seed_tenant_name: str = "Default"
+    # 플랫폼 운영자(PLATFORM_ADMIN) seed — 시스템 테넌트(slug=platform)에 생성. 비번 비면 생략.
+    seed_platform_admin_username: str = "platform-admin"
+    seed_platform_admin_email: str = "platform-admin@example.com"
+    seed_platform_admin_password: str = ""
+    # 테넌트 소프트 삭제 후 하드 purge 유예 기간(일) — 유지보수 배치가 경과분을 연쇄 삭제(§A6).
+    tenant_purge_grace_days: int = 30
 
     # 사내 IdP (OIDC) — 비활성(코드 보존). 자체 ID/PW 인증으로 전환됨.
     # 아래 설정은 OIDC 복귀 시 재사용(현재 미사용).

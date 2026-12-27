@@ -20,6 +20,7 @@ from sqlmodel import Session
 from src.core.config import settings
 from src.core.db import engine as _db_engine
 from src.core.storage import get_storage
+from src.core.tenant import ensure_tenant_context
 from src.domains.artifact.repository import ArtifactRepository
 from src.domains.llm_resource.model import LlmResource
 from src.domains.llm_resource.repository import LlmResourceRepository
@@ -289,9 +290,16 @@ class MeetingService:
 
 
 async def run_process_meeting(meeting_id: str) -> None:
-    """BackgroundTask 진입점 — 요청 세션과 분리된 자체 세션을 연다."""
+    """BackgroundTask 진입점 — 요청 세션과 분리된 자체 세션을 연다.
+
+    워커는 요청 테넌트 컨텍스트가 없으므로(ADR-0037 §A4), meeting 행의 tenant_id로 복원해
+    세그먼트·회의록 삽입이 테넌트로 스탬프되게 한다.
+    """
     with Session(_db_engine) as session:
-        await MeetingService(session).process(meeting_id)
+        svc = MeetingService(session)
+        meeting = svc.repo.get(meeting_id)
+        with ensure_tenant_context(meeting.tenant_id if meeting else None):
+            await svc.process(meeting_id)
 
 
 def fail_stuck_meetings() -> int:

@@ -1,5 +1,6 @@
 from sqlmodel import Session, select
 
+from src.core.tenant import current_tenant_id
 from src.domains.user.model import User
 
 
@@ -18,16 +19,39 @@ class UserRepository:
     def get_by_username(self, username: str) -> User | None:
         return self.session.exec(select(User).where(User.username == username)).first()
 
+    def get_by_username_in_tenant(self, tenant_id: str, username: str) -> User | None:
+        """테넌트 스코프 username 조회 — 로그인·seed용(컨텍스트 미설정 시점)."""
+        return self.session.exec(
+            select(User).where(User.tenant_id == tenant_id, User.username == username)
+        ).first()
+
     def list(self, limit: int = 20, offset: int = 0) -> list[User]:
+        # 현재 테넌트로 스코프 (ADR-0037 §A4) — 관리자는 자기 테넌트 사용자만 본다.
         return list(
-            self.session.exec(select(User).order_by(User.id).offset(offset).limit(limit)).all()
+            self.session.exec(
+                select(User)
+                .where(User.tenant_id == current_tenant_id())
+                .order_by(User.id)
+                .offset(offset)
+                .limit(limit)
+            ).all()
         )
 
-    def exists_username(self, username: str) -> bool:
-        return self.session.exec(select(User.id).where(User.username == username)).first() is not None
+    def exists_username_in_tenant(self, tenant_id: str, username: str) -> bool:
+        return (
+            self.session.exec(
+                select(User.id).where(User.tenant_id == tenant_id, User.username == username)
+            ).first()
+            is not None
+        )
 
-    def exists_email(self, email: str) -> bool:
-        return self.session.exec(select(User.id).where(User.email == email)).first() is not None
+    def exists_email_in_tenant(self, tenant_id: str, email: str) -> bool:
+        return (
+            self.session.exec(
+                select(User.id).where(User.tenant_id == tenant_id, User.email == email)
+            ).first()
+            is not None
+        )
 
     def save(self, user: User) -> User:
         self.session.add(user)

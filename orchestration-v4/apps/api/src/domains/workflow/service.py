@@ -21,6 +21,7 @@ from fastapi import HTTPException
 from sqlmodel import Session
 
 from src.core.config import settings
+from src.core.tenant import ensure_tenant_context
 from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.llm_resource.model import LlmResource
 from src.domains.llm_resource.repository import LlmResourceRepository
@@ -255,32 +256,35 @@ class WorkflowService:
     async def execute(
         self, workflow: Workflow, input_data: dict[str, Any], user_id: int
     ) -> WorkflowExecution:
-        execution = self.repo.create_execution(
-            WorkflowExecution(
-                workflow_id=workflow.id,
-                user_id=user_id,
-                status=ExecutionStatus.RUNNING,
-                input_data=input_data,
+        # 스케줄러·웹훅(요청 밖) 호출도 workflow 테넌트로 컨텍스트 복원 — 실행/노드 행 스탬프(§A4).
+        with ensure_tenant_context(workflow.tenant_id):
+            execution = self.repo.create_execution(
+                WorkflowExecution(
+                    workflow_id=workflow.id,
+                    user_id=user_id,
+                    status=ExecutionStatus.RUNNING,
+                    input_data=input_data,
+                )
             )
-        )
-        async for _event in self._run_and_persist(workflow, execution, user_id):
-            pass
-        self.session.refresh(execution)
-        return execution
+            async for _event in self._run_and_persist(workflow, execution, user_id):
+                pass
+            self.session.refresh(execution)
+            return execution
 
     async def execute_stream(
         self, workflow: Workflow, input_data: dict[str, Any], user_id: int
     ) -> AsyncGenerator[str, None]:
-        execution = self.repo.create_execution(
-            WorkflowExecution(
-                workflow_id=workflow.id,
-                user_id=user_id,
-                status=ExecutionStatus.RUNNING,
-                input_data=input_data,
+        with ensure_tenant_context(workflow.tenant_id):
+            execution = self.repo.create_execution(
+                WorkflowExecution(
+                    workflow_id=workflow.id,
+                    user_id=user_id,
+                    status=ExecutionStatus.RUNNING,
+                    input_data=input_data,
+                )
             )
-        )
-        async for event in self._run_and_persist(workflow, execution, user_id):
-            yield _sse(event)
+            async for event in self._run_and_persist(workflow, execution, user_id):
+                yield _sse(event)
 
     def node_executions(self, execution_id: str) -> list[NodeExecution]:
         return self.repo.list_node_executions(execution_id)

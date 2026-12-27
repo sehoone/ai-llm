@@ -7,6 +7,9 @@ const BASE = 'v1/projects';
 export type Project = Camel<Schemas['ProjectResponse']>;
 export type ProjectSession = Camel<Schemas['ProjectSessionResponse']>;
 export type ProjectKnowledge = Camel<Schemas['ProjectKnowledgeItem']>;
+// 개인 공유 (ADR-0037 §C) — 소유자가 동료에게 view/edit 공유.
+export type ProjectShare = Camel<Schemas['GrantResponse']>;
+export type ShareInput = Camel<Schemas['GrantInput']>;
 
 // 프로젝트 스코프 아티팩트 투영 — 전용 명명 스키마가 없어 수기 유지(ArtifactSummary의 부분집합). camelCase.
 export interface ProjectArtifact {
@@ -38,6 +41,14 @@ export const projectsApi = {
   remove: async (id: string): Promise<void> => {
     await api.delete(`${BASE}/${id}`);
   },
+
+  // 개인 공유 (ADR-0037 §C3)
+  listShared: async (): Promise<Project[]> =>
+    (await api.get<Project[]>(`${BASE}/shared`)).data,
+  listShares: async (id: string): Promise<ProjectShare[]> =>
+    (await api.get<ProjectShare[]>(`${BASE}/${id}/shares`)).data,
+  setShares: async (id: string, grants: ShareInput[]): Promise<ProjectShare[]> =>
+    (await api.put<ProjectShare[]>(`${BASE}/${id}/shares`, { grants })).data,
 
   // 소속 대화
   listSessions: async (id: string): Promise<ProjectSession[]> =>

@@ -13,7 +13,9 @@ export const userSchema = z.object({
   username: z.string(),
   email: z.string(),
   status: userStatusSchema,
-  role: z.string(), // platform-server returns uppercase (USER, ADMIN, etc.)
+  role: z.string(), // builtin slug 캐시(대문자 USER/MANAGER/SYSADMIN). 권한 원천은 roleId(ADR-0037).
+  roleId: z.string().nullish(),
+  tenantId: z.string().nullish(),
   createdAt: z.coerce.date().optional(),
 });
 export type User = z.infer<typeof userSchema>;
