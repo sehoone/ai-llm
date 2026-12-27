@@ -7,6 +7,7 @@ import {
   Plug,
   Plus,
   Search,
+  Share2,
   Sparkles,
   Trash2,
   Upload,
@@ -39,6 +40,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { ShareDialog } from '@/components/share-dialog';
 import { AddConnectorForm } from '@/components/plugins/add-connector-form';
 import { PluginDetailSheet } from '@/components/plugins/plugin-detail-sheet';
 import { SkillForm } from '@/components/plugins/skill-form';
@@ -75,18 +77,22 @@ export default function PluginsPage() {
   // 삭제 확인 + 상세 시트
   const [delConn, setDelConn] = React.useState<Connector | null>(null);
   const [delSkill, setDelSkill] = React.useState<Skill | null>(null);
+  const [shareSkill, setShareSkill] = React.useState<Skill | null>(null);
+  const [sharedSkills, setSharedSkills] = React.useState<Skill[]>([]);
   const [detail, setDetail] = React.useState<Plugin | null>(null);
 
   const load = React.useCallback(async () => {
     try {
-      const [secs, conns, sks] = await Promise.all([
+      const [secs, conns, sks, sharedSks] = await Promise.all([
         pluginsApi.marketplace(),
         connectorsApi.list(),
         skillsApi.list(),
+        skillsApi.listShared().catch(() => [] as Skill[]),
       ]);
       setSections(secs);
       setConnectors(conns);
       setSkills(sks);
+      setSharedSkills(sharedSks);
     } catch {
       toast.error('플러그인 정보를 불러오지 못했습니다.');
     }
@@ -196,6 +202,14 @@ export default function PluginsPage() {
           <Button
             size='sm'
             variant='ghost'
+            onClick={() => setShareSkill(s)}
+            aria-label='공유'
+          >
+            <Share2 className='size-4' />
+          </Button>
+          <Button
+            size='sm'
+            variant='ghost'
             onClick={() => setDelSkill(s)}
             aria-label='삭제'
           >
@@ -203,6 +217,17 @@ export default function PluginsPage() {
           </Button>
         </>
       }
+    />
+  );
+
+  // 공유됨 스킬 행 — 열람만(편집·삭제·재공유 불가).
+  const sharedSkillRow = (s: Skill) => (
+    <Row
+      key={s.id}
+      icon={skillIconEl(s.icon, s.color)}
+      color={s.color}
+      name={s.name}
+      desc={s.description || '지침 프리셋'}
     />
   );
 
@@ -407,6 +432,13 @@ export default function PluginsPage() {
             )}
           </Section>
         )}
+
+        {/* 공유됨 (Shared with me) — 동료가 공유한 스킬(열람) */}
+        {showSkills && sharedSkills.length > 0 && (
+          <Section title='공유됨 (Shared with me)'>
+            <Grid>{sharedSkills.map(sharedSkillRow)}</Grid>
+          </Section>
+        )}
       </div>
 
       {/* 상세 시트 */}
@@ -467,6 +499,20 @@ export default function PluginsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* 스킬 공유 (ADR-0037 §C) — 팀 공용 지침. view 공유만. */}
+      {shareSkill && (
+        <ShareDialog
+          open={shareSkill !== null}
+          title={shareSkill.name}
+          allowEdit={false}
+          onClose={() => setShareSkill(null)}
+          load={() => skillsApi.listShares(shareSkill.id)}
+          save={(grants) =>
+            skillsApi.setShares(shareSkill.id, grants).then(() => {})
+          }
+        />
+      )}
     </div>
   );
 }

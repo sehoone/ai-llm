@@ -1,5 +1,6 @@
 import type { Camel, Schemas } from '@/types/contracts';
 import api from '@/api/axios';
+import type { Share, ShareInput } from '@/api/directory';
 
 // 음성 회의록 (V2 포팅). DTO는 생성 스키마 파생(ADR-0003) + axios 경계 camelCase 변환.
 // 백엔드 status는 str — 진행 단계 표시(StatusBadge·ProgressView)에 쓰려 리터럴 union으로 좁힌다.
@@ -139,4 +140,14 @@ export const meetingApi = {
   remove: async (id: string) => {
     await api.delete(`v1/meetings/${id}`);
   },
+
+  // 개인 공유 (ADR-0037 §C3)
+  listShared: async (): Promise<MeetingSummary[]> => {
+    const res = await api.get<{ items: MeetingSummary[] }>('v1/meetings/shared');
+    return res.data.items;
+  },
+  listShares: async (id: string): Promise<Share[]> =>
+    (await api.get<Share[]>(`v1/meetings/${id}/shares`)).data,
+  setShares: async (id: string, grants: ShareInput[]): Promise<Share[]> =>
+    (await api.put<Share[]>(`v1/meetings/${id}/shares`, { grants })).data,
 };

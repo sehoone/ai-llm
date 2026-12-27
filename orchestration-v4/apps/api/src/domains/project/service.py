@@ -16,7 +16,7 @@ from sqlmodel import Session
 
 from src.domains.access.model import ResourceGrant, ResourceType
 from src.domains.access.schema import GrantInput
-from src.domains.access.service import GrantService
+from src.domains.access.sharing import PersonalSharing
 from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.chat.model import ChatSession
 from src.domains.chat.service import ChatService
@@ -37,6 +37,7 @@ class ProjectService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.repo = ProjectRepository(session)
+        self.sharing = PersonalSharing(session, ResourceType.PROJECT)
 
     # ── CRUD ──
     def create(self, user: User, req: ProjectCreateRequest) -> Project:
@@ -67,35 +68,31 @@ class ProjectService:
 
     # ── 개인 공유 (ADR-0037 §C) — 소유자 자동 접근 + resource_grant 공유 ──
     def get_accessible(self, project_id: str, user: User) -> Project:
-        """소유자 또는 공유받은 사용자(grant)면 조회 허용 — 상세·열람용(IDOR 가드)."""
+        """소유자 또는 공유받은(view+) 사용자면 조회 허용 — 상세·지식·세션 열람(IDOR 가드)."""
         p = self.repo.get(project_id)
         if p is None:
             raise HTTPException(status_code=404, detail="Project not found")
-        if p.user_id == user.id or user.role.is_admin:
-            return p
-        if GrantService(self.session).can_access(user, ResourceType.PROJECT, project_id):
-            return p
-        raise HTTPException(status_code=403, detail="Not shared with you")
+        self.sharing.assert_read(user, project_id, p.user_id)
+        return p
 
     def list_shared(self, user: User) -> list[Project]:
         """나에게 공유된 프로젝트(소유 제외) — 'Shared with me'."""
-        ids = GrantService(self.session).visible_ids(user, ResourceType.PROJECT)
         out: list[Project] = []
-        for pid in ids:
+        for pid in self.sharing.shared_in_ids(user):
             p = self.repo.get(pid)
             if p is not None and p.user_id != user.id:
                 out.append(p)
         return out
 
     def list_shares(self, project_id: str, user: User) -> list[ResourceGrant]:
-        self.get_owned(project_id, user)  # 소유자만 공유 편집·조회
-        return GrantService(self.session).list_grants(ResourceType.PROJECT, project_id)
+        self.get_owned(project_id, user)  # 소유자·SYSADMIN만 공유 편집·조회
+        return self.sharing.list_shares(project_id)
 
     def set_shares(
         self, project_id: str, user: User, grants: list[GrantInput]
     ) -> list[ResourceGrant]:
         self.get_owned(project_id, user)
-        return GrantService(self.session).set_grants(ResourceType.PROJECT, project_id, grants)
+        return self.sharing.set_shares(user, project_id, grants)
 
     def update(self, project_id: str, user: User, req: ProjectUpdateRequest) -> Project:
         p = self.get_owned(project_id, user)
@@ -115,6 +112,7 @@ class ProjectService:
             rag.delete_document(user, doc.id)
         # 기본 활성 스킬 매핑 정리 — 스킬 자체는 공유 자원이라 보존.
         self.repo.set_skill_ids(p.id, [])
+        self.sharing.purge(p.id)  # 공유 grant 정리(§C)
         self.repo.delete(p)
 
     # ── 기본 활성 스킬 (ADR-0024 §4) ──

@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { FolderKanban, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { FolderKanban, MoreHorizontal, Pencil, Share2, Trash2 } from 'lucide-react';
 import type { ChatSession } from '@/api/chat';
 import { cn } from '@/lib/utils';
 import {
@@ -19,6 +19,7 @@ export function ConversationItem({
   onSelect,
   onRename,
   onRequestDelete,
+  onRequestShare,
 }: {
   session: ChatSession;
   active: boolean;
@@ -27,6 +28,7 @@ export function ConversationItem({
   onSelect: () => void;
   onRename: (id: number, title: string) => void;
   onRequestDelete: (session: ChatSession) => void;
+  onRequestShare?: (session: ChatSession) => void;
 }) {
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(session.title);
@@ -95,6 +97,11 @@ export function ConversationItem({
           <DropdownMenuItem onClick={() => setEditing(true)}>
             <Pencil /> 이름 변경
           </DropdownMenuItem>
+          {onRequestShare && (
+            <DropdownMenuItem onClick={() => onRequestShare(session)}>
+              <Share2 /> 공유
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             variant='destructive'
             onClick={() => onRequestDelete(session)}

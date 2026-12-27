@@ -1,5 +1,6 @@
 import type { Camel, Schemas } from '@/types/contracts';
 import api from '@/api/axios';
+import type { Share, ShareInput } from '@/api/directory';
 import { keysToCamel, keysToSnake } from '@/lib/case';
 import { postStream } from '@/lib/sse';
 
@@ -53,6 +54,14 @@ export const chatApi = {
   },
   getMessages: async (id: number): Promise<ChatMessage[]> =>
     (await api.get<ChatMessage[]>(`${BASE}/sessions/${id}/messages`)).data,
+
+  // 개인 공유 (ADR-0037 §C3) — 대화는 view 공유(읽기)
+  listSharedSessions: async (): Promise<ChatSession[]> =>
+    (await api.get<ChatSession[]>(`${BASE}/sessions/shared`)).data,
+  listShares: async (id: number): Promise<Share[]> =>
+    (await api.get<Share[]>(`${BASE}/sessions/${id}/shares`)).data,
+  setShares: async (id: number, grants: ShareInput[]): Promise<Share[]> =>
+    (await api.put<Share[]>(`${BASE}/sessions/${id}/shares`, { grants })).data,
 
   /** 현재 사용자의 장기 메모리 전체 삭제. */
   deleteMemory: async (): Promise<void> => {

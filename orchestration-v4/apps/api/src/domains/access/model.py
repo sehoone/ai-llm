@@ -130,7 +130,11 @@ class ResourceType(StrEnum):
     ASSISTANT = "assistant"
     # 개인 리소스 공유 (ADR-0037 §C) — 소유자 자동 접근 + 동료 공유(access_level).
     PROJECT = "project"
-    RAG_GROUP = "rag_group"
+    RAG_GROUP = "rag_group"  # 지식베이스(프로젝트/개인)
+    MEETING = "meeting"
+    CHAT = "chat"
+    WORKFLOW = "workflow"
+    SKILL = "skill"
 
 
 class AccessLevel(StrEnum):

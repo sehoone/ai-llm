@@ -21,6 +21,9 @@ from src.core.config import settings
 from src.core.db import engine as _db_engine
 from src.core.storage import get_storage
 from src.core.tenant import ensure_tenant_context
+from src.domains.access.model import ResourceGrant, ResourceType
+from src.domains.access.schema import GrantInput
+from src.domains.access.sharing import PersonalSharing
 from src.domains.artifact.repository import ArtifactRepository
 from src.domains.llm_resource.model import LlmResource
 from src.domains.llm_resource.repository import LlmResourceRepository
@@ -79,6 +82,7 @@ class MeetingService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.repo = MeetingRepository(session)
+        self.sharing = PersonalSharing(session, ResourceType.MEETING)
 
     # ── 설정 해석 ──
     def _chat_config(self) -> LlmConfig | None:
@@ -94,9 +98,9 @@ class MeetingService:
             stt_model=settings.openai_stt_model,
         )
 
-    # ── 인가 ──
+    # ── 인가 (ADR-0037 §C) — 소유자·SYSADMIN ∪ 공유. 읽기/편집/소유자전용 3단계 ──
     def get_owned(self, meeting_id: str, user: User) -> Meeting:
-        """회의 조회 + 소유권 강제(관리자는 전체 접근)."""
+        """회의 조회 + 소유권 강제(관리자는 전체 접근). 발행·삭제·공유설정 등 소유자 전용."""
         meeting = self.repo.get(meeting_id)
         if meeting is None:
             raise HTTPException(status_code=404, detail="Meeting not found")
@@ -104,6 +108,42 @@ class MeetingService:
         if not is_admin and meeting.user_id != user.id:
             raise HTTPException(status_code=403, detail="Access denied")
         return meeting
+
+    def get_accessible(self, meeting_id: str, user: User) -> Meeting:
+        """소유자·SYSADMIN 또는 공유받은(view+) 사용자면 열람 허용(IDOR 가드)."""
+        meeting = self.repo.get(meeting_id)
+        if meeting is None:
+            raise HTTPException(status_code=404, detail="Meeting not found")
+        self.sharing.assert_read(user, meeting_id, meeting.user_id)
+        return meeting
+
+    def get_editable(self, meeting_id: str, user: User) -> Meeting:
+        """소유자·SYSADMIN 또는 edit 공유 사용자면 편집 허용(화자·회의록 수정·재생성)."""
+        meeting = self.repo.get(meeting_id)
+        if meeting is None:
+            raise HTTPException(status_code=404, detail="Meeting not found")
+        self.sharing.assert_edit(user, meeting_id, meeting.user_id)
+        return meeting
+
+    # ── 개인 공유 (§C) ──
+    def list_shared(self, user: User) -> list[Meeting]:
+        """나에게 공유된 회의(소유 제외) — 'Shared with me'."""
+        out: list[Meeting] = []
+        for mid in self.sharing.shared_in_ids(user):
+            m = self.repo.get(mid)
+            if m is not None and m.user_id != user.id:
+                out.append(m)
+        return out
+
+    def list_shares(self, meeting_id: str, user: User) -> list[ResourceGrant]:
+        self.get_owned(meeting_id, user)
+        return self.sharing.list_shares(meeting_id)
+
+    def set_shares(
+        self, meeting_id: str, user: User, grants: list[GrantInput]
+    ) -> list[ResourceGrant]:
+        self.get_owned(meeting_id, user)
+        return self.sharing.set_shares(user, meeting_id, grants)
 
     # ── CRUD ──
     async def create_meeting(
@@ -141,6 +181,7 @@ class MeetingService:
     def delete_meeting(self, meeting: Meeting) -> None:
         artifact_id = meeting.artifact_id
         object_key = meeting.audio_object_key
+        self.sharing.purge(meeting.id)  # 공유 grant 정리(§C)
         self.repo.delete(meeting.id)
         if artifact_id:
             art_repo = ArtifactRepository(self.session)

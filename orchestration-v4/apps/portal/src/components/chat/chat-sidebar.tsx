@@ -17,7 +17,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { assistantsApi } from '@/api/assistants';
-import { type ChatSession } from '@/api/chat';
+import { chatApi, type ChatSession } from '@/api/chat';
 import { projectsApi } from '@/api/projects';
 import { useAuthStore } from '@/stores/auth-store';
 import { useChatStore } from '@/stores/chat-store';
@@ -43,6 +43,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { ShareDialog } from '@/components/share-dialog';
 import { ConversationItem } from '@/components/chat/conversation-item';
 
 const NAV = [
@@ -76,6 +77,9 @@ export function ChatSidebar({
 
   const [q, setQ] = React.useState('');
   const [deleteTarget, setDeleteTarget] = React.useState<ChatSession | null>(
+    null
+  );
+  const [shareTarget, setShareTarget] = React.useState<ChatSession | null>(
     null
   );
   // 프로젝트 메타(id→이름·색) — 대화 항목에 배지로 일반 대화와 구분.
@@ -257,6 +261,7 @@ export function ChatSidebar({
                     }}
                     onRename={onRename}
                     onRequestDelete={setDeleteTarget}
+                    onRequestShare={setShareTarget}
                   />
                 ))}
               </div>
@@ -288,6 +293,7 @@ export function ChatSidebar({
                     }}
                     onRename={onRename}
                     onRequestDelete={setDeleteTarget}
+                    onRequestShare={setShareTarget}
                   />
                 ))}
               </div>
@@ -365,6 +371,17 @@ export function ChatSidebar({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {shareTarget && (
+        <ShareDialog
+          open={shareTarget !== null}
+          title={shareTarget.title || '대화'}
+          allowEdit={false}
+          onClose={() => setShareTarget(null)}
+          load={() => chatApi.listShares(shareTarget.id)}
+          save={(grants) => chatApi.setShares(shareTarget.id, grants).then(() => {})}
+        />
+      )}
 
       <AlertDialog
         open={deleteTarget !== null}

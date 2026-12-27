@@ -4,12 +4,9 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { FolderKanban, Plus, Share2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-  projectsApi,
-  type Project,
-  type ShareInput,
-} from '@/api/projects';
+import { projectsApi, type Project } from '@/api/projects';
 import { usePageHeader } from '@/hooks/use-page-header';
+import { ShareDialog } from '@/components/share-dialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -225,9 +222,12 @@ export default function ProjectsPage() {
         )}
 
         {shareTarget && (
-          <ShareEditor
-            project={shareTarget}
+          <ShareDialog
+            open={shareTarget !== null}
+            title={shareTarget.name}
             onClose={() => setShareTarget(null)}
+            load={() => projectsApi.listShares(shareTarget.id)}
+            save={(grants) => projectsApi.setShares(shareTarget.id, grants).then(() => {})}
           />
         )}
 
@@ -261,116 +261,3 @@ export default function ProjectsPage() {
   );
 }
 
-// 공유 편집 (ADR-0037 §C3) — 같은 테넌트 동료에게 view/edit 공유. 소유자 전용.
-function ShareEditor({
-  project,
-  onClose,
-}: {
-  project: Project;
-  onClose: () => void;
-}) {
-  const [rows, setRows] = React.useState<ShareInput[]>([]);
-  const [saving, setSaving] = React.useState(false);
-
-  React.useEffect(() => {
-    projectsApi
-      .listShares(project.id)
-      .then((gs) =>
-        setRows(
-          gs.map((g) => ({
-            subjectType: g.subjectType,
-            subjectId: g.subjectId ?? '',
-            accessLevel: g.accessLevel ?? 'view',
-          }))
-        )
-      )
-      .catch(() => {});
-  }, [project.id]);
-
-  function addRow() {
-    setRows((p) => [
-      ...p,
-      { subjectType: 'user', subjectId: '', accessLevel: 'view' },
-    ]);
-  }
-  function update(i: number, patch: Partial<ShareInput>) {
-    setRows((p) => p.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
-  }
-  function removeRow(i: number) {
-    setRows((p) => p.filter((_, idx) => idx !== i));
-  }
-
-  async function save() {
-    setSaving(true);
-    try {
-      const valid = rows.filter((r) => (r.subjectId ?? '').toString().trim());
-      await projectsApi.setShares(project.id, valid);
-      toast.success('공유 설정을 저장했습니다.');
-      onClose();
-    } catch {
-      toast.error('저장에 실패했습니다.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div
-      className='fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4'
-      onClick={onClose}
-    >
-      <div
-        className='w-full max-w-md space-y-3 rounded-xl border bg-card p-5 shadow-lg'
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className='flex items-center gap-2'>
-          <Share2 className='size-4' />
-          <h3 className='font-semibold'>&ldquo;{project.name}&rdquo; 공유</h3>
-        </div>
-        <p className='text-xs text-muted-foreground'>
-          같은 회사 동료의 사용자 ID로 공유합니다. edit는 협업(열람+사용), view는 열람.
-        </p>
-
-        <div className='space-y-2'>
-          {rows.map((r, i) => (
-            <div key={i} className='flex items-center gap-2'>
-              <Input
-                className='flex-1'
-                placeholder='사용자 ID'
-                value={(r.subjectId ?? '').toString()}
-                onChange={(e) => update(i, { subjectId: e.target.value })}
-              />
-              <select
-                className='rounded-md border bg-background px-2 py-1.5 text-sm'
-                value={r.accessLevel ?? 'view'}
-                onChange={(e) => update(i, { accessLevel: e.target.value })}
-              >
-                <option value='view'>view</option>
-                <option value='edit'>edit</option>
-              </select>
-              <button
-                onClick={() => removeRow(i)}
-                className='text-muted-foreground hover:text-destructive'
-                aria-label='제거'
-              >
-                <Trash2 className='size-4' />
-              </button>
-            </div>
-          ))}
-          <Button variant='outline' size='sm' onClick={addRow}>
-            <Plus className='size-4' /> 동료 추가
-          </Button>
-        </div>
-
-        <div className='flex justify-end gap-2 pt-2'>
-          <Button variant='outline' onClick={onClose} disabled={saving}>
-            닫기
-          </Button>
-          <Button onClick={save} disabled={saving}>
-            저장
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}

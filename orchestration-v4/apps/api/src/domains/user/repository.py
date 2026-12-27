@@ -37,6 +37,16 @@ class UserRepository:
             ).all()
         )
 
+    def list_directory(self) -> list[User]:
+        """현재 테넌트의 활성 사용자 전체(공유 picker용, 최소 필드) — ADR-0037 §C3."""
+        return list(
+            self.session.exec(
+                select(User)
+                .where(User.tenant_id == current_tenant_id(), User.status == "active")
+                .order_by(User.username)
+            ).all()
+        )
+
     def exists_username_in_tenant(self, tenant_id: str, username: str) -> bool:
         return (
             self.session.exec(

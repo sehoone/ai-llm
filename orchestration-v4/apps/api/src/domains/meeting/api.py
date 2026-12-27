@@ -24,6 +24,7 @@ from src.core.config import settings
 from src.core.db import get_session
 from src.core.jobqueue import enqueue
 from src.core.response import ApiResponse
+from src.domains.access.schema import GrantResponse, GrantsSetRequest
 from src.domains.auth.dependencies import get_current_user
 from src.domains.meeting.model import MeetingStatus
 from src.domains.meeting.schema import (
@@ -115,12 +116,21 @@ def list_meetings(
     return ApiResponse.ok(MeetingListResponse(items=[MeetingSummary.from_model(m) for m in meetings]))
 
 
+# 개인 공유 (ADR-0037 §C3) — 'Shared with me'. 정적 경로는 /{meeting_id}보다 먼저 선언.
+@router.get("/shared", response_model=ApiResponse[MeetingListResponse])
+def list_shared_meetings(
+    user: User = Depends(get_current_user), session: Session = Depends(get_session)
+) -> ApiResponse[MeetingListResponse]:
+    meetings = MeetingService(session).list_shared(user)
+    return ApiResponse.ok(MeetingListResponse(items=[MeetingSummary.from_model(m) for m in meetings]))
+
+
 @router.get("/{meeting_id}", response_model=ApiResponse[MeetingDetailResponse])
 def get_meeting(
     meeting_id: str, user: User = Depends(get_current_user), session: Session = Depends(get_session)
 ) -> ApiResponse[MeetingDetailResponse]:
     svc = MeetingService(session)
-    meeting = svc.get_owned(meeting_id, user)
+    meeting = svc.get_accessible(meeting_id, user)
     detail = MeetingDetailResponse(
         **MeetingSummary.from_model(meeting).model_dump(), minutes=_minutes_response(svc, meeting_id)
     )
@@ -135,7 +145,7 @@ def get_meeting_audio(
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
     """저장된 오디오를 재생(인라인)/다운로드(첨부)용으로 스트리밍."""
-    meeting = MeetingService(session).get_owned(meeting_id, user)
+    meeting = MeetingService(session).get_accessible(meeting_id, user)
     storage = meeting_storage()
     key = meeting.audio_object_key
     if not storage.exists(key):
@@ -154,7 +164,7 @@ def get_transcript(
     meeting_id: str, user: User = Depends(get_current_user), session: Session = Depends(get_session)
 ) -> ApiResponse[TranscriptResponse]:
     svc = MeetingService(session)
-    svc.get_owned(meeting_id, user)
+    svc.get_accessible(meeting_id, user)
     segments = svc.get_segments(meeting_id)
     return ApiResponse.ok(
         TranscriptResponse(
@@ -171,7 +181,7 @@ def update_speakers(
     session: Session = Depends(get_session),
 ) -> ApiResponse[dict]:
     svc = MeetingService(session)
-    svc.get_owned(meeting_id, user)
+    svc.get_editable(meeting_id, user)
     svc.update_speaker_names(meeting_id, body.mapping)
     return ApiResponse.ok({"message": "화자 매핑이 저장되었습니다."})
 
@@ -184,7 +194,7 @@ def update_minutes(
     session: Session = Depends(get_session),
 ) -> ApiResponse[MinutesResponse]:
     svc = MeetingService(session)
-    svc.get_owned(meeting_id, user)
+    svc.get_editable(meeting_id, user)
     summary = body.summary if body.summary is not None else body.content.get("summary", "")
     row = svc.save_minutes_manual(meeting_id, summary=summary, content=body.content)
     return ApiResponse.ok(
@@ -199,7 +209,7 @@ async def regenerate_minutes(
     meeting_id: str, user: User = Depends(get_current_user), session: Session = Depends(get_session)
 ) -> ApiResponse[MinutesResponse]:
     svc = MeetingService(session)
-    meeting = svc.get_owned(meeting_id, user)
+    meeting = svc.get_editable(meeting_id, user)
     if meeting.status not in (MeetingStatus.COMPLETED, MeetingStatus.TRANSCRIBED):
         raise HTTPException(status_code=409, detail="전사가 완료된 후에 재생성할 수 있습니다.")
     row = await svc.regenerate_minutes(meeting_id)
@@ -226,6 +236,26 @@ def publish_meeting(
     return ApiResponse.ok(
         PublishResponse(public_token=result["public_token"], artifact_id=result["artifact_id"])
     )
+
+
+# ── 개인 공유 설정 (ADR-0037 §C3) — 소유자·SYSADMIN 전용 ──
+@router.get("/{meeting_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+def list_meeting_shares(
+    meeting_id: str, user: User = Depends(get_current_user), session: Session = Depends(get_session)
+) -> ApiResponse[list[GrantResponse]]:
+    rows = MeetingService(session).list_shares(meeting_id, user)
+    return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
+
+
+@router.put("/{meeting_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+def set_meeting_shares(
+    meeting_id: str,
+    req: GrantsSetRequest,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[GrantResponse]]:
+    rows = MeetingService(session).set_shares(meeting_id, user, req.grants)
+    return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
 
 
 @router.delete("/{meeting_id}", response_model=ApiResponse[dict])
