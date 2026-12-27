@@ -8,18 +8,54 @@
 from __future__ import annotations
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from src.core.db import get_session
 from src.core.security import decode_access_token
+from src.core.tenant import (
+    PLATFORM_SCOPE_ALL,
+    PLATFORM_SCOPE_NONE,
+    has_capability,
+    set_request_context,
+)
+from src.domains.access.permissions import PermissionService
 from src.domains.api_key.repository import ApiKeyRepository
 from src.domains.auth.repository import RevokedTokenRepository
+from src.domains.tenant.model import Tenant
 from src.domains.user.model import User
 from src.domains.user.repository import UserRepository
 
 _bearer = HTTPBearer()
+
+
+def _establish_context(session: Session, user: User, request: Request | None) -> None:
+    """사용자의 테넌트·권한·교차범위를 1회 해석해 요청 컨텍스트(core/tenant)에 주입 (§A4·§F2).
+
+    일반 사용자는 소속 테넌트로 스코프. 교차 주체(§F)가 `X-Act-As-Tenant`를 보내면 범위를
+    검증하고 그 대상 테넌트로 전환(capability도 대상 기준). 범위 밖이면 403.
+    """
+    psvc = PermissionService(session)
+    home = user.tenant_id
+    scope = psvc.platform_scope(user)
+    target = home
+    caps = psvc.effective_capabilities(user)
+
+    act_as = request.headers.get("x-act-as-tenant") if request is not None else None
+    if act_as and scope != PLATFORM_SCOPE_NONE:
+        allowed = scope == PLATFORM_SCOPE_ALL or (isinstance(scope, frozenset) and act_as in scope)
+        if not allowed:
+            raise HTTPException(status_code=403, detail="해당 테넌트에 대한 교차 권한이 없습니다.")
+        tenant = session.exec(select(Tenant).where(Tenant.id == act_as)).first()
+        if tenant is None or not tenant.is_active:
+            raise HTTPException(status_code=404, detail="대상 테넌트를 찾을 수 없습니다.")
+        target = act_as
+        caps = psvc.platform_capabilities_for(user, act_as)
+
+    set_request_context(
+        tenant_id=target, home_tenant_id=home, platform_scope=scope, capabilities=caps
+    )
 
 _INVALID_CREDS = HTTPException(
     status_code=401,
@@ -28,9 +64,8 @@ _INVALID_CREDS = HTTPException(
 )
 
 
-# sync 유지 — 동기 Session으로 블로킹 DB를 호출하므로 FastAPI 스레드풀에서 돌려 이벤트 루프를
-# 막지 않는다. (로그의 user_id는 async 전환 대신 미들웨어가 JWT sub로 best-effort 주입.)
-def get_current_user(
+# 사용자 자격 해석(sync) — 동기 Session으로 블로킹 DB 호출. 컨텍스트 세팅은 async 래퍼가 수행.
+def _resolve_user(
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
     session: Session = Depends(get_session),
 ) -> User:
@@ -64,6 +99,21 @@ def get_current_user(
     return user
 
 
+async def get_current_user(
+    request: Request,
+    user: User = Depends(_resolve_user),
+    session: Session = Depends(get_session),
+) -> User:
+    """인증된 사용자 + 테넌트·권한 컨텍스트 주입 (§A4·§F2).
+
+    **async 래퍼가 핵심**: 컨텍스트를 요청 태스크 프레임에서 세팅해야 contextvar가 sync
+    엔드포인트(스레드풀 실행)와 그 안의 쓰기 스탬프(before_flush)·읽기 스코프(_scoped)·
+    require_permission까지 전파된다. sync 의존성에서 세팅하면 스레드풀 복사본에 갇혀 안 보인다.
+    """
+    _establish_context(session, user, request)
+    return user
+
+
 def require_admin(user: User = Depends(get_current_user)) -> User:
     if not user.role.is_admin:
         raise HTTPException(status_code=403, detail="Admin privileges required")
@@ -74,6 +124,22 @@ def require_superadmin(user: User = Depends(get_current_user)) -> User:
     if not user.role.is_admin:
         raise HTTPException(status_code=403, detail="Superadmin privileges required")
     return user
+
+
+def require_permission(capability: str):
+    """capability 게이트 의존성 팩토리 (ADR-0037 §B4).
+
+    작업 대상 테넌트에서 해당 capability(역할 또는 교차 위임) 보유 시 통과. SYSADMIN 암묵
+    전체권·교차 범위는 get_current_user가 contextvar에 전개해 두므로 여기선 보유 여부만 본다.
+    `require_admin`에서 세밀 권한으로 점진 이관할 때 이 팩토리를 쓴다.
+    """
+
+    def _dep(user: User = Depends(get_current_user)) -> User:
+        if not has_capability(capability):
+            raise HTTPException(status_code=403, detail=f"'{capability}' 권한이 필요합니다.")
+        return user
+
+    return _dep
 
 
 def assert_owner_or_admin(owner_id: int, user: User, detail: str = "Access denied") -> None:

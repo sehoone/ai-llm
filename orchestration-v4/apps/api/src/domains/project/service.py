@@ -14,6 +14,9 @@ import uuid
 from fastapi import HTTPException
 from sqlmodel import Session
 
+from src.domains.access.model import ResourceGrant, ResourceType
+from src.domains.access.schema import GrantInput
+from src.domains.access.service import GrantService
 from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.chat.model import ChatSession
 from src.domains.chat.service import ChatService
@@ -61,6 +64,38 @@ class ProjectService:
             raise HTTPException(status_code=404, detail="Project not found")
         assert_owner_or_admin(p.user_id, user, detail="Not your project")
         return p
+
+    # ── 개인 공유 (ADR-0037 §C) — 소유자 자동 접근 + resource_grant 공유 ──
+    def get_accessible(self, project_id: str, user: User) -> Project:
+        """소유자 또는 공유받은 사용자(grant)면 조회 허용 — 상세·열람용(IDOR 가드)."""
+        p = self.repo.get(project_id)
+        if p is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        if p.user_id == user.id or user.role.is_admin:
+            return p
+        if GrantService(self.session).can_access(user, ResourceType.PROJECT, project_id):
+            return p
+        raise HTTPException(status_code=403, detail="Not shared with you")
+
+    def list_shared(self, user: User) -> list[Project]:
+        """나에게 공유된 프로젝트(소유 제외) — 'Shared with me'."""
+        ids = GrantService(self.session).visible_ids(user, ResourceType.PROJECT)
+        out: list[Project] = []
+        for pid in ids:
+            p = self.repo.get(pid)
+            if p is not None and p.user_id != user.id:
+                out.append(p)
+        return out
+
+    def list_shares(self, project_id: str, user: User) -> list[ResourceGrant]:
+        self.get_owned(project_id, user)  # 소유자만 공유 편집·조회
+        return GrantService(self.session).list_grants(ResourceType.PROJECT, project_id)
+
+    def set_shares(
+        self, project_id: str, user: User, grants: list[GrantInput]
+    ) -> list[ResourceGrant]:
+        self.get_owned(project_id, user)
+        return GrantService(self.session).set_grants(ResourceType.PROJECT, project_id, grants)
 
     def update(self, project_id: str, user: User, req: ProjectUpdateRequest) -> Project:
         p = self.get_owned(project_id, user)

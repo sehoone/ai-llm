@@ -37,6 +37,7 @@ class Workflow(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
+    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     user_id: int = Field(index=True)
     name: str = Field(max_length=200)
     description: str = Field(default="", sa_column=Column(Text))
@@ -53,6 +54,7 @@ class WorkflowExecution(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
+    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     workflow_id: str = Field(index=True)
     user_id: int = Field(index=True)
     # VARCHAR(20) — ExecutionStatus 값(str-enum)을 저장. 다른 도메인(meeting)과 동일한 str 컬럼 관례.
@@ -69,6 +71,7 @@ class NodeExecution(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
+    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     execution_id: str = Field(index=True)
     node_id: str
     node_type: str
@@ -86,6 +89,7 @@ class WorkflowSchedule(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)  # APScheduler job_id
+    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     workflow_id: str = Field(index=True)
     user_id: int = Field(index=True)
     label: str = Field(default="", max_length=200)
@@ -104,6 +108,7 @@ class WorkflowEndpoint(SQLModel, table=True):
     )
 
     id: str = Field(default_factory=_uuid, primary_key=True)
+    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     workflow_id: str = Field(index=True)
     user_id: int = Field(index=True)
     path: str = Field(max_length=500, index=True)  # /api/v1/run/ 뒤 접미사

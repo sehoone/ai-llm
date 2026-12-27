@@ -7,7 +7,7 @@
 from datetime import UTC, datetime
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlmodel import Session
 
@@ -19,15 +19,24 @@ from src.core.security import (
     hash_password,
     verify_password,
 )
+from src.core.tenant import (
+    PLATFORM_SCOPE_ALL,
+    PLATFORM_SCOPE_NONE,
+    capabilities_var,
+    platform_scope_var,
+    tenant_id_var,
+)
 from src.domains.auth.dependencies import get_current_user
 from src.domains.auth.repository import RevokedTokenRepository
 from src.domains.auth.schema import (
     LoginRequest,
     LoginResponse,
+    MeResponse,
     PasswordChangeRequest,
     RegisterRequest,
 )
-from src.domains.auth.service import authenticate, register
+from src.domains.auth.service import authenticate, register, resolve_tenant_id
+from src.domains.tenant.model import Tenant
 from src.domains.user.model import User
 from src.domains.user.repository import UserRepository
 from src.domains.user.schema import UserResponse
@@ -36,14 +45,24 @@ router = APIRouter()
 _bearer = HTTPBearer()
 
 
-def _issue_login(user: User) -> ApiResponse[LoginResponse]:
-    """user → JWT 발급 + LoginResponse. 토큰 subject는 로컬 user id, 클레임은 프론트 표시용."""
+def _tenant_slug(session: Session, tenant_id: str | None) -> str | None:
+    if tenant_id is None:
+        return None
+    t = session.get(Tenant, tenant_id)
+    return t.slug if t else None
+
+
+def _issue_login(session: Session, user: User) -> ApiResponse[LoginResponse]:
+    """user → JWT 발급 + LoginResponse. subject=user id, 클레임에 테넌트·역할(프론트 표시·라우팅)."""
     token = create_access_token(
         subject=str(user.id),
         claims={
             "preferred_username": user.username,
             "email": user.email,
             "roles": [user.role.value],
+            "tid": user.tenant_id,
+            "tenant_slug": _tenant_slug(session, user.tenant_id),
+            "role_slug": user.role.value.lower(),
         },
     )
     return ApiResponse.ok(LoginResponse(access_token=token, user=UserResponse.model_validate(user)))
@@ -53,12 +72,17 @@ def _issue_login(user: User) -> ApiResponse[LoginResponse]:
 @router.post("/login", response_model=ApiResponse[LoginResponse])
 def login(
     req: LoginRequest,
+    request: Request,
     session: Session = Depends(get_session),
 ) -> ApiResponse[LoginResponse]:
-    user = authenticate(session, req.username, req.password)
+    slug = req.tenant_slug or request.headers.get("x-tenant-slug")
+    tenant_id = resolve_tenant_id(session, slug)
+    if tenant_id is None:
+        raise HTTPException(status_code=401, detail="아이디 또는 비밀번호가 올바르지 않습니다.")
+    user = authenticate(session, tenant_id, req.username, req.password)
     if user is None:
         raise HTTPException(status_code=401, detail="아이디 또는 비밀번호가 올바르지 않습니다.")
-    return _issue_login(user)
+    return _issue_login(session, user)
 
 
 # 레이트리밋은 nginx limit_req(zone=register)로 이전
@@ -69,11 +93,46 @@ def login(
 )
 def register_user(
     req: RegisterRequest,
+    request: Request,
     session: Session = Depends(get_session),
 ) -> ApiResponse[LoginResponse]:
-    """사용자 셀프 가입 — role=USER 생성 후 즉시 로그인 토큰 발급."""
-    user = register(session, req.username, req.email, req.password)
-    return _issue_login(user)
+    """사용자 셀프 가입 — role=USER 생성 후 즉시 로그인 토큰 발급(테넌트 스코프)."""
+    slug = req.tenant_slug or request.headers.get("x-tenant-slug")
+    tenant_id = resolve_tenant_id(session, slug)
+    if tenant_id is None:
+        raise HTTPException(status_code=400, detail="유효하지 않은 테넌트입니다.")
+    user = register(session, tenant_id, req.username, req.email, req.password)
+    return _issue_login(session, user)
+
+
+@router.get("/me", response_model=ApiResponse[MeResponse])
+def me(
+    current: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[MeResponse]:
+    """현재 사용자 + 테넌트·권한·교차범위 (ADR-0037 §G2). 프론트 메뉴·게이트 원천.
+
+    get_current_user가 세팅한 contextvar를 그대로 노출 — 역할 특수규칙(SYSADMIN 암묵전권 등)은
+    서버가 전개했으므로 프론트는 capabilities[]만 보면 된다.
+    """
+    scope = platform_scope_var.get()
+    if scope == PLATFORM_SCOPE_ALL:
+        scope_out: str | list[str] = PLATFORM_SCOPE_ALL
+    elif isinstance(scope, frozenset):
+        scope_out = sorted(scope)
+    else:
+        scope_out = PLATFORM_SCOPE_NONE
+    target_tid = tenant_id_var.get()
+    return ApiResponse.ok(
+        MeResponse(
+            user=UserResponse.model_validate(current),
+            tenant_id=target_tid,
+            tenant_slug=_tenant_slug(session, target_tid),
+            role_slug=current.role.value.lower(),
+            capabilities=sorted(capabilities_var.get()),
+            platform_scope=scope_out,
+        )
+    )
 
 
 @router.post("/password", response_model=ApiResponse[None])

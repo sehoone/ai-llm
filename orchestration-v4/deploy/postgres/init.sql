@@ -652,3 +652,215 @@ CREATE INDEX IF NOT EXISTS idx_assistant_item_assistant ON llmonl.assistant_item
 -- 세션↔어시스턴트 바인딩 (ADR-0033 §5). NULL = 일반/프로젝트 대화. project_id와 상호 배타.
 ALTER TABLE llmonl.chat_session ADD COLUMN IF NOT EXISTS assistant_id TEXT;
 CREATE INDEX IF NOT EXISTS idx_chat_session_assistant_id ON llmonl.chat_session (assistant_id);
+
+-- ─────────────────────────────────────────────────────────────
+-- 멀티테넌시 + 테넌트 RBAC (ADR-0037): 회사 단위 격리·커스텀 역할·권한·교차위임·메뉴·감사.
+-- Phase 1(가산적): 신규 테이블 + 전 테넌트 소유 테이블 tenant_id(nullable) backfill + 시드.
+-- tenant_id NOT NULL 승격·RLS는 Phase 2(§A4·§D). 멱등 — 유지 볼륨 재실행 안전.
+-- ─────────────────────────────────────────────────────────────
+
+-- 테넌트(회사). slug로 로그인·서브도메인 식별. deleted_at=소프트 삭제(§A6).
+CREATE TABLE IF NOT EXISTS llmonl.tenant (
+    id          TEXT         PRIMARY KEY,                  -- uuid
+    slug        TEXT         NOT NULL UNIQUE,              -- 소문자 kebab, 불변 권장
+    name        TEXT         NOT NULL,
+    status      VARCHAR(50)  NOT NULL DEFAULT 'active',    -- active | suspended
+    deleted_at  TIMESTAMP,                                 -- NULL=live. 설정 시 삭제 예정(유예 후 purge)
+    created_at  TIMESTAMP    NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMP
+);
+
+-- 테넌트 커스텀 역할 (§B2). slug=sysadmin|manager|user|platform_admin|<custom>.
+CREATE TABLE IF NOT EXISTS llmonl.tenant_role (
+    id          TEXT         PRIMARY KEY,                  -- uuid
+    tenant_id   TEXT         NOT NULL,
+    slug        TEXT         NOT NULL,
+    name        TEXT         NOT NULL,
+    is_builtin  BOOLEAN      NOT NULL DEFAULT false,       -- 삭제·slug 변경 금지
+    created_at  TIMESTAMP    NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMP,
+    CONSTRAINT uq_tenant_role_tenant_slug UNIQUE (tenant_id, slug)
+);
+CREATE INDEX IF NOT EXISTS idx_tenant_role_tenant ON llmonl.tenant_role (tenant_id);
+
+-- 역할↔capability (§B2). PK(role_id, capability). tenant_id는 스코프·RLS 대비.
+CREATE TABLE IF NOT EXISTS llmonl.tenant_role_permission (
+    role_id     TEXT         NOT NULL,
+    capability  TEXT         NOT NULL,                     -- Capability(§B1)
+    tenant_id   TEXT,
+    created_at  TIMESTAMP    NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (role_id, capability)
+);
+CREATE INDEX IF NOT EXISTS idx_tenant_role_permission_tenant ON llmonl.tenant_role_permission (tenant_id);
+
+-- 교차 테넌트 위임 (§F1). tenant_scope '*'=전체, capability '*'=전체. 플랫폼 전역.
+CREATE TABLE IF NOT EXISTS llmonl.platform_grant (
+    id            TEXT       PRIMARY KEY,                  -- uuid
+    user_id       BIGINT     NOT NULL,
+    tenant_scope  TEXT       NOT NULL,                     -- '*' | tenant.id
+    capability    TEXT       NOT NULL,                     -- '*' | Capability
+    created_at    TIMESTAMP  NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_platform_grant UNIQUE (user_id, tenant_scope, capability)
+);
+CREATE INDEX IF NOT EXISTS idx_platform_grant_user ON llmonl.platform_grant (user_id);
+
+-- 메뉴 공통 템플릿 (§H1). 플랫폼 전역(tenant_id 없음). required_capability→Capability.
+CREATE TABLE IF NOT EXISTS llmonl.menu (
+    id                  TEXT      PRIMARY KEY,             -- uuid
+    parent_id           TEXT,                              -- 자기참조. NULL=최상위 그룹
+    title               TEXT      NOT NULL,
+    path                TEXT,                              -- 라우트 경로(그룹이면 NULL)
+    icon                TEXT,                              -- lucide 아이콘 이름
+    sort_order          INT       NOT NULL DEFAULT 0,
+    required_capability TEXT,                              -- NULL=전원
+    is_system           BOOLEAN   NOT NULL DEFAULT false,
+    enabled             BOOLEAN   NOT NULL DEFAULT true,
+    created_at          TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_menu_parent ON llmonl.menu (parent_id);
+
+-- 권한 변경 감사 (§J). append-only. 플랫폼 전역(tenant_id=대상 표시용).
+CREATE TABLE IF NOT EXISTS llmonl.audit_log (
+    id               BIGSERIAL  PRIMARY KEY,
+    tenant_id        TEXT,                                 -- 대상 테넌트(플랫폼 이벤트는 NULL)
+    actor_user_id    BIGINT     NOT NULL,
+    acting_as_tenant TEXT,                                 -- act-as 대상(§F)
+    action           TEXT       NOT NULL,                  -- role.update | user.role_change | …
+    target_type      TEXT,
+    target_id        TEXT,
+    before           JSONB,
+    after            JSONB,
+    request_id       TEXT,
+    created_at       TIMESTAMP  NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_audit_log_tenant ON llmonl.audit_log (tenant_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_audit_log_actor  ON llmonl.audit_log (actor_user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_audit_log_action ON llmonl.audit_log (action);
+
+-- 동적 권한 카탈로그 (§B1 개정). 플랫폼 공용(테넌트 스코프 아님). 내장(is_system)은 기동 시 시드.
+-- 커스텀 권한은 PLATFORM_ADMIN이 CRUD. 역할 부여는 tenant_role_permission(이미 자유 TEXT).
+CREATE TABLE IF NOT EXISTS llmonl.permission (
+    code         TEXT      PRIMARY KEY,                -- 'assistant:author' | 'custom:report'
+    label        TEXT      NOT NULL,
+    description  TEXT,
+    domain_group TEXT      NOT NULL DEFAULT 'custom',
+    scope        TEXT      NOT NULL DEFAULT 'tenant',   -- tenant | platform
+    is_system    BOOLEAN   NOT NULL DEFAULT false,      -- 내장(코드 참조) — 삭제·code 변경 금지
+    sort_order   INT       NOT NULL DEFAULT 0,
+    created_at   TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMP
+);
+
+-- ── 시드: 시스템·기본 테넌트 + builtin 역할 + manager 기본 권한 ──
+INSERT INTO llmonl.tenant (id, slug, name, status) VALUES
+    (gen_random_uuid(), 'platform', 'Platform', 'active'),
+    (gen_random_uuid(), 'default',  'Default',  'active')
+ON CONFLICT (slug) DO NOTHING;
+
+-- builtin 역할: 전 테넌트에 sysadmin/manager/user, 시스템 테넌트엔 platform_admin 추가.
+INSERT INTO llmonl.tenant_role (id, tenant_id, slug, name, is_builtin)
+SELECT gen_random_uuid(), t.id, r.slug, r.name, true
+FROM llmonl.tenant t
+CROSS JOIN (VALUES ('sysadmin','System Admin'), ('manager','Manager'), ('user','User')) AS r(slug, name)
+ON CONFLICT (tenant_id, slug) DO NOTHING;
+
+INSERT INTO llmonl.tenant_role (id, tenant_id, slug, name, is_builtin)
+SELECT gen_random_uuid(), t.id, 'platform_admin', 'Platform Admin', true
+FROM llmonl.tenant t WHERE t.slug = 'platform'
+ON CONFLICT (tenant_id, slug) DO NOTHING;
+
+-- manager 기본 capability(편집 가능): 어시스턴트 저작·지식·스킬.
+INSERT INTO llmonl.tenant_role_permission (role_id, capability, tenant_id)
+SELECT r.id, c.capability, r.tenant_id
+FROM llmonl.tenant_role r
+CROSS JOIN (VALUES ('assistant:author'), ('rag:manage'), ('skill:manage')) AS c(capability)
+WHERE r.slug = 'manager'
+ON CONFLICT (role_id, capability) DO NOTHING;
+
+-- ── 시드: 메뉴 템플릿 (§G1·§H4) — 비어있을 때만 ──
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM llmonl.menu) THEN
+    INSERT INTO llmonl.menu (id, parent_id, title, path, icon, sort_order, required_capability, is_system, enabled) VALUES
+      -- General
+      ('a0000000-0000-0000-0000-000000000001', NULL, 'Dashboard', '/', 'LayoutDashboard', 10, NULL, true, true),
+      -- Workspace 그룹
+      ('b0000000-0000-0000-0000-000000000000', NULL, 'Workspace', NULL, NULL, 20, NULL, true, true),
+      ('b0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000000', 'Assistants', '/assistants', 'Bot', 21, 'assistant:author', true, true),
+      ('b0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000000', 'Plugins', '/plugins', 'Puzzle', 22, 'plugin:author', true, true),
+      ('b0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000000', 'RAG Documents', '/rag-documents', 'FileText', 23, 'rag:manage', true, true),
+      ('b0000000-0000-0000-0000-000000000004', 'b0000000-0000-0000-0000-000000000000', 'Workflows', '/workflows', 'Zap', 24, 'workflow:manage', true, true),
+      ('b0000000-0000-0000-0000-000000000005', 'b0000000-0000-0000-0000-000000000000', 'Chat History', '/chat-history', 'ListTodo', 25, 'user:manage', true, true),
+      -- Access 그룹(인가)
+      ('c0000000-0000-0000-0000-000000000000', NULL, 'Access', NULL, NULL, 30, NULL, true, true),
+      ('c0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000000', 'User Management', '/users', 'Users', 31, 'user:manage', true, true),
+      ('c0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000000', 'User Groups', '/groups', 'UsersRound', 32, 'group:manage', true, true),
+      ('c0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000000', 'Roles & Permissions', '/roles', 'ShieldCheck', 33, 'role:manage', true, true),
+      -- Configuration 그룹
+      ('d0000000-0000-0000-0000-000000000000', NULL, 'Configuration', NULL, NULL, 40, NULL, true, true),
+      ('d0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000000', 'LLM Resources', '/llm-resources', 'Settings', 41, 'llm_resource:manage', true, true),
+      ('d0000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0000-000000000000', 'Auth Keys', '/api-keys', 'Key', 42, 'user:manage', true, true),
+      -- Platform 그룹(교차·플랫폼 스코프)
+      ('e0000000-0000-0000-0000-000000000000', NULL, 'Platform', NULL, NULL, 50, NULL, true, true),
+      ('e0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000000', 'Tenants', '/tenants', 'Building2', 51, 'tenant:manage', true, true),
+      ('e0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000000', 'Cross-tenant Grants', '/platform/grants', 'KeyRound', 52, 'tenant:provision', true, true),
+      ('e0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000000', 'Menus', '/menus', 'Menu', 53, 'menu:manage', true, true),
+      ('e0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000000', 'Permissions', '/permissions', 'ShieldCheck', 54, 'permission:manage', true, true);
+  END IF;
+END $$;
+
+-- ── 전 테넌트 소유 테이블에 tenant_id + backfill(기본 테넌트) + NOT NULL (최종형) ──
+-- 멱등: ADD COLUMN IF NOT EXISTS → 기본 테넌트로 backfill(NULL만) → SET NOT NULL.
+-- 쓰기 경로는 모두 테넌트 컨텍스트에서 스탬프된다: 요청 경로=get_current_user(§A4), 워커·스케줄러·
+-- 웹훅=ensure_tenant_context(meeting/workflow 행의 tenant_id로 복원, §Consequences). 따라서 NOT NULL 안전.
+-- (audit_log는 제외 — 플랫폼 이벤트가 의도적 NULL. tenant_role_permission은 seed·set_permissions가 항상 채움.)
+DO $$
+DECLARE
+  t   TEXT;
+  did TEXT := (SELECT id FROM llmonl.tenant WHERE slug = 'default');
+  tables TEXT[] := ARRAY[
+    'users','api_key','llm_resource',
+    'chat_session','chat_message','chat_approval','chat_attachment',
+    'rag_group_config','rag_key_config','document','rag_embedding',
+    'artifact','artifact_version','artifact_data',
+    'meeting','meeting_segment','meeting_minutes',
+    'workflow','workflow_execution','workflow_node_execution','workflow_schedule','workflow_endpoint',
+    'project','project_skill','connector','skill',
+    'plugin','plugin_category','plugin_item','plugin_installation',
+    'assistant','assistant_item',
+    'user_group','user_group_member','resource_grant'
+  ];
+BEGIN
+  FOREACH t IN ARRAY tables LOOP
+    EXECUTE format('ALTER TABLE llmonl.%I ADD COLUMN IF NOT EXISTS tenant_id TEXT', t);
+    EXECUTE format('CREATE INDEX IF NOT EXISTS idx_%I_tenant ON llmonl.%I (tenant_id)', t, t);
+    EXECUTE format('UPDATE llmonl.%I SET tenant_id = %L WHERE tenant_id IS NULL', t, did);
+    EXECUTE format('ALTER TABLE llmonl.%I ALTER COLUMN tenant_id SET NOT NULL', t);
+  END LOOP;
+END $$;
+
+-- resource_grant.access_level (§C2) — 가시성 grant는 view, 개인 공유는 view|edit.
+ALTER TABLE llmonl.resource_grant ADD COLUMN IF NOT EXISTS access_level TEXT NOT NULL DEFAULT 'view';
+
+-- users.role_id (§B2) + 현재 role 문자열 → 동(同)테넌트 builtin 역할 매핑 backfill.
+ALTER TABLE llmonl.users ADD COLUMN IF NOT EXISTS role_id TEXT;
+UPDATE llmonl.users u
+SET role_id = r.id
+FROM llmonl.tenant_role r
+WHERE r.tenant_id = u.tenant_id
+  AND r.slug = lower(u.role)
+  AND u.role_id IS NULL;
+
+-- users 전역 UNIQUE → 테넌트 스코프 UNIQUE (§A2). 멱등(제약 존재 확인).
+DO $$
+BEGIN
+  ALTER TABLE llmonl.users DROP CONSTRAINT IF EXISTS users_username_key;
+  ALTER TABLE llmonl.users DROP CONSTRAINT IF EXISTS users_email_key;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_users_tenant_username') THEN
+    ALTER TABLE llmonl.users ADD CONSTRAINT uq_users_tenant_username UNIQUE (tenant_id, username);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_users_tenant_email') THEN
+    ALTER TABLE llmonl.users ADD CONSTRAINT uq_users_tenant_email UNIQUE (tenant_id, email);
+  END IF;
+END $$;

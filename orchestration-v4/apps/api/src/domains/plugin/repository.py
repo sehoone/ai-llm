@@ -7,12 +7,22 @@ from __future__ import annotations
 
 from sqlmodel import Session, select
 
+from src.core.tenant import current_tenant_id_optional
 from src.domains.plugin.model import Plugin, PluginCategory, PluginInstallation, PluginItem
 
 
 class PluginRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
+
+    def _scope_plugin(self, stmt):
+        """카탈로그 교차 노출 차단 (ADR-0037 §A5) — 요청 컨텍스트 있을 때만."""
+        tid = current_tenant_id_optional()
+        return stmt.where(Plugin.tenant_id == tid) if tid is not None else stmt
+
+    def _scope_category(self, stmt):
+        tid = current_tenant_id_optional()
+        return stmt.where(PluginCategory.tenant_id == tid) if tid is not None else stmt
 
     # ── category ──
 
@@ -23,10 +33,14 @@ class PluginRepository:
         return c
 
     def get_category(self, category_id: str) -> PluginCategory | None:
-        return self.session.get(PluginCategory, category_id)
+        c = self.session.get(PluginCategory, category_id)
+        tid = current_tenant_id_optional()
+        if c is None or (tid is not None and c.tenant_id != tid):
+            return None
+        return c
 
     def list_categories(self) -> list[PluginCategory]:
-        stmt = select(PluginCategory).order_by(
+        stmt = self._scope_category(select(PluginCategory)).order_by(
             PluginCategory.sort_order, PluginCategory.created_at
         )
         return list(self.session.exec(stmt).all())
@@ -54,17 +68,21 @@ class PluginRepository:
         return p
 
     def get_plugin(self, plugin_id: str) -> Plugin | None:
-        return self.session.get(Plugin, plugin_id)
+        p = self.session.get(Plugin, plugin_id)
+        tid = current_tenant_id_optional()
+        if p is None or (tid is not None and p.tenant_id != tid):
+            return None
+        return p
 
     def list_plugins(self) -> list[Plugin]:
-        stmt = select(Plugin).order_by(Plugin.sort_order, Plugin.created_at.desc())
+        stmt = self._scope_plugin(select(Plugin)).order_by(
+            Plugin.sort_order, Plugin.created_at.desc()
+        )
         return list(self.session.exec(stmt).all())
 
     def list_published(self) -> list[Plugin]:
-        stmt = (
-            select(Plugin)
-            .where(Plugin.status == "published")
-            .order_by(Plugin.sort_order, Plugin.created_at.desc())
+        stmt = self._scope_plugin(select(Plugin).where(Plugin.status == "published")).order_by(
+            Plugin.sort_order, Plugin.created_at.desc()
         )
         return list(self.session.exec(stmt).all())
 

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/stores/auth-store';
+import { useTenantStore } from '@/stores/tenant-store';
 import { keysToCamel, keysToSnake } from '@/lib/case';
 
 // 단일 백엔드(ADR-0003) — 모든 호출은 /api 로. next.config rewrite가 API_URL로 프록시.
@@ -32,6 +33,11 @@ api.interceptors.request.use((config) => {
   const token = useAuthStore.getState().auth.accessToken;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  // 교차 테넌트 주체의 작업 대상 전환 (ADR-0037 §F2·§G3) — 선택 시 X-Act-As-Tenant 첨부.
+  const actAs = useTenantStore.getState().actAsTenant;
+  if (actAs) {
+    config.headers['X-Act-As-Tenant'] = actAs;
   }
   if (config.data && !(config.data instanceof FormData)) {
     config.data = keysToSnake(config.data);

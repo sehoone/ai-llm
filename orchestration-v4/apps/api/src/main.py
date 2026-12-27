@@ -14,12 +14,15 @@ from src.core.logging import configure_logging
 from src.core.middleware import RequestLoggingMiddleware
 from src.core.storage import check_storage
 from src.domains.access.api import router as access_router
+from src.domains.access.roles_api import permissions_router
+from src.domains.access.roles_api import router as roles_router
+from src.domains.access.service import PermissionCatalogService
 from src.domains.api_key.api import router as api_key_router
-from src.domains.assistant.api import router as assistant_router
 from src.domains.artifact.api import public_router as artifact_public_router
 from src.domains.artifact.api import router as artifact_router
+from src.domains.assistant.api import router as assistant_router
 from src.domains.auth.api import router as auth_router
-from src.domains.auth.service import ensure_seed_admin
+from src.domains.auth.service import ensure_seed_admin, ensure_seed_platform_admin
 from src.domains.chat.api import router as chat_router
 from src.domains.chat.maintenance import chat_maintenance_scheduler
 from src.domains.chat.service import start_checkpointer, stop_checkpointer
@@ -27,10 +30,13 @@ from src.domains.connector.api import router as connector_router
 from src.domains.dashboard.api import router as dashboard_router
 from src.domains.llm_resource.api import router as llm_resource_router
 from src.domains.meeting.api import router as meeting_router
+from src.domains.menu.api import router as menu_router
 from src.domains.plugin.api import router as plugin_router
 from src.domains.project.api import router as project_router
 from src.domains.rag.api import router as rag_router
 from src.domains.skill.api import router as skill_router
+from src.domains.tenant.api import platform_router
+from src.domains.tenant.api import router as tenant_router
 from src.domains.user.api import router as user_router
 from src.domains.workflow.api import router as workflow_router
 from src.domains.workflow.api import trigger_router as workflow_trigger_router
@@ -46,9 +52,13 @@ configure_logging()
 async def lifespan(app: FastAPI):
     # 기동 시 DB 연결을 먼저 점검 — 끊겼으면 좌표·사유를 로깅하고 즉시 중단(요청 수신 전 fail-fast).
     check_connection()
-    # 기동 시 seed 관리자 보장 (최초 로그인용 — SEED_ADMIN_PASSWORD 설정 시).
+    # 기동 시 seed 관리자 보장 (최초 로그인용). 기본 테넌트 SYSADMIN + 시스템 테넌트 PLATFORM_ADMIN.
+    # 테넌트·builtin 역할 행은 init.sql이 보장(ADR-0037 §D).
     with Session(engine) as session:
         ensure_seed_admin(session)
+        ensure_seed_platform_admin(session)
+        # 내장 권한 카탈로그 보장(동적 권한 §B1) — 코드 CAPABILITY_CATALOG를 DB에 upsert.
+        PermissionCatalogService(session).ensure_builtins()
     # chat 체크포인터: postgres 모드면 AsyncPostgresSaver 풀을 열고 그래프를 교체(내구화).
     # memory 모드(기본)면 no-op. 풀 open 실패 시 기동 실패(내구성 상실을 숨기지 않음).
     await start_checkpointer()
@@ -127,6 +137,17 @@ app.include_router(dashboard_router, prefix="/api/v1/dashboard", tags=["dashboar
 
 # access: 사용자 그룹·멤버십 (공용 접근 제어 primitive) — grant는 소비 도메인이 위임
 app.include_router(access_router, prefix="/api/v1/groups", tags=["groups"])
+
+# 테넌트 RBAC (ADR-0037): 역할·권한·capability 카탈로그
+app.include_router(roles_router, prefix="/api/v1/roles", tags=["roles"])
+app.include_router(permissions_router, prefix="/api/v1/permissions", tags=["permissions"])
+
+# 멀티테넌시 (ADR-0037): 테넌트 CRUD·프로비저닝(플랫폼) + 교차 테넌트 위임
+app.include_router(tenant_router, prefix="/api/v1/tenants", tags=["tenants"])
+app.include_router(platform_router, prefix="/api/v1/platform", tags=["platform"])
+
+# 메뉴 (ADR-0037 §H): capability 바인딩 공통 템플릿 — 트리 조회 + 관리
+app.include_router(menu_router, prefix="/api/v1/menus", tags=["menus"])
 
 # ── LLM 도메인 라우터 ──
 # chat: 메시지 전송·승인(HITL) — SSE
