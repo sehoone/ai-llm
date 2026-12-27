@@ -49,7 +49,6 @@ Browser → Nginx :8060 ─┬─ /        → portal :3000   (Next.js — 사�
 | `connector` | `/api/v1/connectors` | ✅ 구현 — 사내 MCP 서버 도구 확장 | [0022](adr/0022-connectors-mcp.md) |
 | `rag` | `/api/v1/rag` | ✅ 구현 — 지식베이스 그룹·문서·검색 | [0012](adr/0012-engine-rag.md) |
 | `artifact` | `/api/v1/artifacts` (+ `/public/artifacts` 미인증) | ✅ 구현 — 스트리밍 산출물·버전관리·공개 링크 | [0013](adr/0013-artifacts.md) |
-| `meeting` | `/api/v1/meetings` | ✅ 구현 — 음성 회의록(업로드·STT·요약·발행) | — |
 | `workflow` | `/api/v1/workflows` (+ trigger) | ✅ 구현 — 노드 그래프 실행 + 스케줄러 | [0019](adr/0019-workflow-engine.md) |
 | `agent` | — | ⬜ 골격만(`__init__.py`) — 이식 대기 | — |
 
@@ -69,7 +68,6 @@ Browser → Nginx :8060 ─┬─ /        → portal :3000   (Next.js — 사�
 | `memory` | 장기 메모리(mem0 + pgvector, opt-in) | [0015](adr/0015-long-term-memory.md) |
 | `artifact` | 스트림 파서 | [0013](adr/0013-artifacts.md) |
 | `extraction` | 문서 본문 추출(markitdown) | [0016](adr/0016-document-text-extraction.md) |
-| `transcription` | STT·회의록 요약 | — |
 | `observability` | Langfuse 계측(context·runconfig) | [0007](adr/0007-llm-observability-langfuse.md) |
 | `workflow` | 노드 그래프 실행 엔진 | [0019](adr/0019-workflow-engine.md) |
 
@@ -77,7 +75,7 @@ Browser → Nginx :8060 ─┬─ /        → portal :3000   (Next.js — 사�
 
 - **인증** ([ADR-0009](adr/0009-self-id-password-auth.md)): 백엔드가 ID/PW 검증 + HS256 JWT 발급을 소유. 비밀번호는 bcrypt. `get_current_user`가 ① `sk-` API 키 ② 자체 JWT 두 경로 처리. **OIDC/JWKS 코드는 보존·비활성**(IdP 복귀용) — [ADR-0003](adr/0003-single-python-backend.md)·[ADR-0006](adr/0006-web-structure-and-oidc.md).
 - **관측** ([ADR-0007](adr/0007-llm-observability-langfuse.md)): Langfuse(self-host)에 위임. 계측은 `engine/observability`, 컨텍스트 값은 도메인이 주입. lifespan 종료 시 flush.
-- **저장** ([ADR-0017](adr/0017-attachment-object-storage-minio.md)): 첨부는 MinIO(S3 호환, `core/storage`), 로컬 디스크 폴백. 회의 녹음은 전용 버킷 격리.
+- **저장** ([ADR-0017](adr/0017-attachment-object-storage-minio.md)): 첨부는 MinIO(S3 호환, `core/storage`), 로컬 디스크 폴백.
 - **env 단일 소스** ([ADR-0018](adr/0018-env-config-layout.md)): `deploy/environments/<env>/{compose.env, api.env}`에만. app-level `.env*` 금지. api.env는 bare-metal(localhost) 기준, docker는 compose가 네트워크 좌표 override.
 - **DB**: PostgreSQL `llmonl` 스키마 + pgvector. `ddl-auto` 없이 `init.sql`로 테이블 선관리. 체크포인터는 InMemory 기본, Postgres는 후속([ADR-0028](adr/0028-langgraph-postgres-checkpointer.md)·[0029](adr/0029-chat-checkpointer-operations.md)).
 

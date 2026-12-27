@@ -17,13 +17,12 @@ domains  ──>  engine  ──>  core(config·db)
 
 | 모듈 | 책임 | 사용 도메인 |
 |------|------|-------------|
-| `llm/`     | 모델 호출 추상화 (provider·chat·stream), 프로바이더 중립 | chat·agent·rag·workflow·meeting |
-| `prompts/` | 프롬프트 템플릿 (Git 버전관리, 로직 분리) + 로더 | chat·agent·rag·meeting |
+| `llm/`     | 모델 호출 추상화 (provider·chat·stream), 프로바이더 중립 | chat·agent·rag·workflow |
+| `prompts/` | 프롬프트 템플릿 (Git 버전관리, 로직 분리) + 로더 | chat·agent·rag |
 | `rag/`     | ingestion·chunking·embedding·retrieval + 벡터스토어 어댑터 | rag |
 | `agent/`   | tool 정의·레지스트리·tool calling 실행 | agent |
 | `graph/`   | LangGraph 워크플로 그래프·노드 정의 | workflow |
 | `memory/`  | 대화 메모리 | chat·agent |
-| `transcription/` | 음성 전사 (Whisper 등) | meeting |
 
 ## 설정 주입 (llm_resource 역의존 회피)
 

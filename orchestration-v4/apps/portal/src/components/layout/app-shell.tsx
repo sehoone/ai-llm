@@ -8,8 +8,6 @@ import { useChat } from '@/hooks/use-chat';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { ChatSidebar } from '@/components/chat/chat-sidebar';
 import { AppHeader } from '@/components/layout/app-header';
-import { RecordingBar } from '@/components/meeting/recording-bar';
-import { SaveRecordingDialog } from '@/components/meeting/save-recording-dialog';
 import { SettingsDialog } from '@/components/settings/settings-dialog';
 
 // 인증 구역 공통 앱 셸(ADR-0020 포털). claude.ai식 고정 사이드바 — 모든 화면에서 유지되고
@@ -78,9 +76,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </Sheet>
 
       <SettingsDialog />
-      {/* 전역 녹음 바·저장 다이얼로그 — 메뉴 이동 중에도 녹음 유지 (meeting-minutes) */}
-      <RecordingBar />
-      <SaveRecordingDialog />
     </div>
   );
 }

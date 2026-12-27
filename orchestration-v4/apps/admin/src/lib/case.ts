@@ -2,11 +2,10 @@
 // 단일 소스는 생성 스키마(snake). 프론트는 camel을 쓰고, 변환은 여기 한 곳에 모은다.
 //
 // 자유형 dict(사용자 임의 키를 담는 값)는 키를 변환하지 않고 값을 그대로 보존한다 —
-// 예: workflow input_data/output_data, artifact data, minutes content, plugin config,
-//     tool_calls/args, speaker mapping. 이들 키의 "값"은 DTO가 아니라 사용자 데이터이므로
+// 예: workflow input_data/output_data, artifact data, plugin config,
+//     tool_calls/args. 이들 키의 "값"은 DTO가 아니라 사용자 데이터이므로
 //     재귀 변환하면 손상된다. OPAQUE_KEYS에 해당하는 키는 값을 opaque로 둔다.
-// 주의: 'content'는 제외 — meetings MinutesResponse.content는 구조화 객체(변환 필요)이고
-// artifact/chat의 content는 문자열이라 애초에 변환 대상이 아니다.
+// 주의: 'content'는 OPAQUE에 넣지 않는다 — artifact/chat의 content는 문자열이라 변환 대상이 아니다.
 const OPAQUE_KEYS = new Set([
   'data',
   'mapping',

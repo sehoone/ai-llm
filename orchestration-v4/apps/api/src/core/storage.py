@@ -95,8 +95,8 @@ class LocalFileStorage:
 class MinioFileStorage:
     """MinIO(S3 호환) 객체 스토리지. 최초 사용 시 버킷 보장.
 
-    `bucket`을 지정하면 그 버킷을 쓴다(없으면 `settings.minio_bucket` 기본 — 첨부용). meeting 녹음은
-    전용 버킷(`settings.meeting_audio_bucket`)을 주입해 첨부와 분리 저장한다.
+    `bucket`을 지정하면 그 버킷을 쓴다(없으면 `settings.minio_bucket` 기본 — 첨부용).
+    전용 버킷을 주입하면 용도별로 분리 저장할 수 있다.
     """
 
     def __init__(self, bucket: str | None = None) -> None:
@@ -154,7 +154,7 @@ _storage_cache: dict[str | None, FileStorage] = {}
 def get_storage(bucket: str | None = None) -> FileStorage:
     """설정에 따른 스토리지 어댑터(버킷별 프로세스 싱글턴). 클라이언트는 최초 호출 시 지연 생성.
 
-    `bucket=None`이면 기본 첨부 버킷(`settings.minio_bucket`). meeting 녹음 등은 전용 버킷을 넘긴다.
+    `bucket=None`이면 기본 첨부 버킷(`settings.minio_bucket`). 용도별 분리는 전용 버킷을 넘긴다.
     local 백엔드는 버킷 개념이 없어 동일 디스크 루트를 쓴다(오브젝트 키 프리픽스로 분리).
     """
     if bucket not in _storage_cache:

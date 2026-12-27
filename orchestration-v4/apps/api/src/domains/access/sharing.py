@@ -1,7 +1,7 @@
 """개인 리소스 공유 공통 헬퍼 (ADR-0037 §C).
 
 소유자 자동 접근 + resource_grant(view/edit) 공유를 리소스 종류와 무관하게 한 곳에서 처리한다.
-소비 도메인(project·meeting·chat·workflow·skill·rag)은 `(repo.get, user_id)`만 제공하고
+소비 도메인(project·chat·workflow·skill·rag)은 `(repo.get, user_id)`만 제공하고
 이 헬퍼에 위임 — 20줄 공유 로직을 도메인마다 재구현하지 않는다(ADR-0034 grant 재사용 원칙).
 
 - 접근 판정은 `GrantService`(중앙 IDOR 가드·레벨). 소유자·SYSADMIN은 full.

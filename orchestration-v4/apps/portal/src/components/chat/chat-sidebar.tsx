@@ -8,7 +8,6 @@ import {
   FolderKanban,
   LogOut,
   MessageSquare,
-  Mic,
   PanelLeft,
   Plus,
   Puzzle,
@@ -49,7 +48,6 @@ import { ConversationItem } from '@/components/chat/conversation-item';
 const NAV = [
   { href: '/projects', label: '프로젝트', icon: FolderKanban },
   { href: '/chat', label: '일반 대화', icon: MessageSquare },
-  { href: '/meeting-minutes', label: '회의록', icon: Mic },
   { href: '/plugins', label: '플러그인', icon: Puzzle },
 ];
 
@@ -74,6 +72,11 @@ export function ChatSidebar({
   const openSettings = useSettingsStore((s) => s.setOpen);
   const router = useRouter();
   const pathname = usePathname();
+
+  // 인증 스토어는 쿠키에서 클라이언트에서만 시드된다 → SSR(user=null)과 첫 클라이언트 페인트가
+  // 어긋나 hydration 불일치(계정 이니셜 '사' vs 'P')가 난다. mount 이후에만 사용자 식별을 채운다.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
 
   const [q, setQ] = React.useState('');
   const [deleteTarget, setDeleteTarget] = React.useState<ChatSession | null>(
@@ -145,8 +148,10 @@ export function ChatSidebar({
     }
   }
 
-  const name = auth.user?.username || auth.user?.email || '사용자';
-  const email = auth.user?.email ?? '';
+  // mount 전에는 null로 고정 — SSR과 동일한 '사용자' 폴백을 그려 hydration 일치.
+  const user = mounted ? auth.user : null;
+  const name = user?.username || user?.email || '사용자';
+  const email = user?.email ?? '';
   const initial = name.trim().charAt(0).toUpperCase() || '?';
 
   function logout() {

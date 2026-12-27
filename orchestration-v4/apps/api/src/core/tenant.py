@@ -89,7 +89,7 @@ def ensure_tenant_context(tenant_id: str | None) -> Iterator[None]:
 
     이미 컨텍스트가 있으면(요청 경로) 그대로 둔다. 없고 tenant_id가 주어지면 그 테넌트로
     세팅해 before_flush 쓰기 스탬프가 동작하게 한다(tenant_id NOT NULL 보장). 도메인 행
-    (meeting·workflow 등)의 `tenant_id`에서 복원한다.
+    (workflow 등)의 `tenant_id`에서 복원한다.
     """
     if current_tenant_id_optional() is not None or not tenant_id:
         yield

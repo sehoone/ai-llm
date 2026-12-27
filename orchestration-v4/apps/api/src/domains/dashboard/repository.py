@@ -14,7 +14,6 @@ from src.domains.api_key.model import ApiKey
 from src.domains.artifact.model import Artifact
 from src.domains.chat.model import ChatMessage, ChatSession
 from src.domains.llm_resource.model import LlmResource
-from src.domains.meeting.model import Meeting
 from src.domains.rag.model import Document, RagGroupConfig
 from src.domains.user.model import User
 from src.domains.workflow.model import WorkflowExecution
@@ -51,9 +50,6 @@ class DashboardRepository:
         )
 
     # ── 상태/라벨 분포 (GROUP BY) ──
-    def meetings_by_status(self) -> list[tuple[str, int]]:
-        return self._grouped(Meeting.status, Meeting)
-
     def llm_by_provider(self) -> list[tuple[str, int]]:
         return self._grouped(LlmResource.provider, LlmResource)
 
@@ -121,13 +117,6 @@ class DashboardRepository:
         return list(
             self.session.exec(
                 select(ChatSession).order_by(ChatSession.created_at.desc()).limit(limit)
-            ).all()
-        )
-
-    def recent_meetings(self, limit: int) -> list[Meeting]:
-        return list(
-            self.session.exec(
-                select(Meeting).order_by(Meeting.created_at.desc()).limit(limit)
             ).all()
         )
 

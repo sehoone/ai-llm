@@ -23,17 +23,9 @@ from src.core.logging import configure_logging
 logger = logging.getLogger(__name__)
 
 
-async def _handle_meeting_process(payload: dict) -> None:
-    # 도메인 핸들러는 지연 import(레이어상 worker가 domains 위 — 순환·기동비용 회피).
-    from src.domains.meeting.service import run_process_meeting
-
-    await run_process_meeting(payload["meeting_id"])
-
-
-# job_type → 핸들러. 새 장기작업은 여기에 등록.
-HANDLERS: dict[str, Callable[[dict], Awaitable[None]]] = {
-    "meeting_process": _handle_meeting_process,
-}
+# job_type → 핸들러. 새 장기작업은 여기에 등록(지연 import로 레이어 경계 유지).
+# 현재 등록된 장기작업 없음 — 알 수 없는 job_type은 _run_job이 force_fail 처리.
+HANDLERS: dict[str, Callable[[dict], Awaitable[None]]] = {}
 
 
 async def _run_job(job: Job) -> None:

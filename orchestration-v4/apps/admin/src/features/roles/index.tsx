@@ -30,7 +30,6 @@ const GROUP_LABELS: Record<string, string> = {
   skill: '스킬',
   plugin: '플러그인',
   workflow: '워크플로우',
-  meeting: '회의록',
   custom: '커스텀',
 };
 

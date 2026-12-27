@@ -39,7 +39,6 @@ class DashboardService:
             usage_trend=self._trend(range_start, days),
             recent=self._recent(),
             providers=[CountSlice(label=p, count=c) for p, c in self.repo.llm_by_provider()],
-            meetings=self._status(self.repo.meetings_by_status()),
             user_roles=[CountSlice(label=r, count=c) for r, c in self.repo.users_by_role()],
             top_users=[
                 CountSlice(label=u, count=c)
@@ -132,16 +131,6 @@ class DashboardService:
                     title=s.title or "New chat",
                     user_id=s.user_id,
                     created_at=s.created_at.isoformat(),
-                )
-            )
-        for m in self.repo.recent_meetings(RECENT_LIMIT):
-            items.append(
-                ActivityItem(
-                    type="meeting",
-                    title=m.title or m.audio_filename or "회의록",
-                    status=m.status,
-                    user_id=m.user_id,
-                    created_at=m.created_at.isoformat(),
                 )
             )
         for e in self.repo.recent_executions(RECENT_LIMIT):

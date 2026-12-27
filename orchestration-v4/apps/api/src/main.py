@@ -30,7 +30,6 @@ from src.domains.chat.service import start_checkpointer, stop_checkpointer
 from src.domains.connector.api import router as connector_router
 from src.domains.dashboard.api import router as dashboard_router
 from src.domains.llm_resource.api import router as llm_resource_router
-from src.domains.meeting.api import router as meeting_router
 from src.domains.menu.api import router as menu_router
 from src.domains.plugin.api import router as plugin_router
 from src.domains.project.api import router as project_router
@@ -178,8 +177,6 @@ app.include_router(rag_router, prefix="/api/v1/rag", tags=["rag"])
 app.include_router(artifact_router, prefix="/api/v1/artifacts", tags=["artifacts"])
 app.include_router(artifact_public_router, prefix="/api/v1/public/artifacts", tags=["artifacts-public"])
 
-# meeting: 음성 회의록 — 업로드·전사(STT)·요약·화자매핑·발행 (V2 포팅)
-app.include_router(meeting_router, prefix="/api/v1/meetings", tags=["meetings"])
 
 # workflow: 노드 그래프 DAG — CRUD·node-types·실행(동기/SSE)·스케줄·웹훅·동적 엔드포인트
 app.include_router(workflow_router, prefix="/api/v1/workflows", tags=["workflows"])

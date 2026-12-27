@@ -2,7 +2,7 @@ import type { Camel, Schemas } from '@/types/contracts';
 import api from '@/api/axios';
 
 // 개인 공유 (ADR-0037 §C) — 공용 타입 + 공유 대상 picker(테넌트 디렉터리).
-// 모든 리소스(프로젝트·회의·대화·스킬)가 같은 grant 모델을 재사용한다.
+// 모든 리소스(프로젝트·대화·스킬)가 같은 grant 모델을 재사용한다.
 export type Share = Camel<Schemas['GrantResponse']>;
 export type ShareInput = Camel<Schemas['GrantInput']>;
 export type DirectoryUser = Camel<Schemas['DirectoryUser']>;
