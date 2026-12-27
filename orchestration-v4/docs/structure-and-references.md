@@ -84,7 +84,7 @@ HTTP(검증)는 `api.py`, 유스케이스는 `service.py`, 데이터 접근은 `
 
 **근거 ADR**: [0005](adr/0005-ai-engine-layer.md) · [`engine/README.md`](../apps/api/src/engine/README.md)
 
-AI 실행 능력(LLM·프롬프트·RAG·그래프·전사)을 HTTP 도메인에서 분리한다. `engine`은 `domains`·FastAPI를 **import하지 않으며**, `import-linter` 계약([`pyproject.toml`](../apps/api/pyproject.toml))이 `poe lint`에서 강제한다. 단방향: `domains → engine → core`.
+AI 실행 능력(LLM·프롬프트·RAG·그래프)을 HTTP 도메인에서 분리한다. `engine`은 `domains`·FastAPI를 **import하지 않으며**, `import-linter` 계약([`pyproject.toml`](../apps/api/pyproject.toml))이 `poe lint`에서 강제한다. 단방향: `domains → engine → core`.
 
 **참조 소스**
 - [FastAPI Architecture Best Practices (zyneto)](https://zyneto.com/blog/best-practices-in-fastapi-architecture) — "services know nothing about HTTP". v4는 이 원칙을 AI 레이어에 더 엄격히(정적 강제) 적용.

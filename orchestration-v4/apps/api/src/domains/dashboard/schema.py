@@ -25,7 +25,7 @@ class TrendPoint(BaseModel):
 class ActivityItem(BaseModel):
     """최근 활동 피드 항목 (여러 도메인 혼합)."""
 
-    type: str  # "chat" | "workflow"
+    type: str  # "chat"
     title: str
     status: str | None = None
     user_id: int

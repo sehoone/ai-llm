@@ -29,7 +29,6 @@ const GROUP_LABELS: Record<string, string> = {
   llm: 'LLM 리소스',
   skill: '스킬',
   plugin: '플러그인',
-  workflow: '워크플로우',
   custom: '커스텀',
 };
 

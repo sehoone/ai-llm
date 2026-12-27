@@ -40,7 +40,6 @@ class Capability(StrEnum):
     LLM_RESOURCE_MANAGE = "llm_resource:manage"
     SKILL_MANAGE = "skill:manage"
     PLUGIN_AUTHOR = "plugin:author"
-    WORKFLOW_MANAGE = "workflow:manage"
     # 플랫폼 스코프 — tenant_role 부여 불가. PLATFORM_ADMIN/platform_grant(§F)로만.
     TENANT_MANAGE = "tenant:manage"
     TENANT_PROVISION = "tenant:provision"
@@ -76,7 +75,6 @@ _CATALOG_ROWS: list[tuple[str, str, str, str]] = [
     (Capability.LLM_RESOURCE_MANAGE, "llm", "tenant", "LLM 리소스 관리"),
     (Capability.SKILL_MANAGE, "skill", "tenant", "스킬 관리"),
     (Capability.PLUGIN_AUTHOR, "plugin", "tenant", "플러그인 저작"),
-    (Capability.WORKFLOW_MANAGE, "workflow", "tenant", "워크플로우 관리"),
     (Capability.TENANT_MANAGE, "platform", "platform", "테넌트 관리"),
     (Capability.TENANT_PROVISION, "platform", "platform", "테넌트 프로비저닝·교차위임"),
     (Capability.TENANT_READ, "platform", "platform", "테넌트 조회"),
@@ -130,7 +128,6 @@ class ResourceType(StrEnum):
     PROJECT = "project"
     RAG_GROUP = "rag_group"  # 지식베이스(프로젝트/개인)
     CHAT = "chat"
-    WORKFLOW = "workflow"
     SKILL = "skill"
 
 

@@ -38,9 +38,6 @@ from src.domains.skill.api import router as skill_router
 from src.domains.tenant.api import platform_router
 from src.domains.tenant.api import router as tenant_router
 from src.domains.user.api import router as user_router
-from src.domains.workflow.api import router as workflow_router
-from src.domains.workflow.api import trigger_router as workflow_trigger_router
-from src.domains.workflow.scheduler import workflow_scheduler
 from src.engine.observability import shutdown as observability_shutdown
 
 # 루트 로깅 설정 — console/json 포맷 + 요청 상관관계 contextvar 주입.
@@ -62,8 +59,6 @@ async def lifespan(app: FastAPI):
     # chat 체크포인터: postgres 모드면 AsyncPostgresSaver 풀을 열고 그래프를 교체(내구화).
     # memory 모드(기본)면 no-op. 풀 open 실패 시 기동 실패(내구성 상실을 숨기지 않음).
     await start_checkpointer()
-    # 워크플로우 cron 스케줄러 기동 + 활성 스케줄 복원. 비활성/미설치면 no-op.
-    workflow_scheduler.start()
     # chat 유지보수 스윕 — 만료 승인 정리. 비활성/미설치면 no-op.
     chat_maintenance_scheduler.start()
     # 작업 큐 워커 — in-process면 asyncio 태스크로 기동(bare-metal·단일 인스턴스).
@@ -79,7 +74,6 @@ async def lifespan(app: FastAPI):
     if worker_task is not None:
         worker_stop.set()
         await worker_task
-    workflow_scheduler.shutdown()
     chat_maintenance_scheduler.shutdown()
     await stop_checkpointer()
     observability_shutdown()
@@ -176,9 +170,3 @@ app.include_router(rag_router, prefix="/api/v1/rag", tags=["rag"])
 # artifact: 스트리밍 산출물 + 버전관리 + 공개 링크
 app.include_router(artifact_router, prefix="/api/v1/artifacts", tags=["artifacts"])
 app.include_router(artifact_public_router, prefix="/api/v1/public/artifacts", tags=["artifacts-public"])
-
-
-# workflow: 노드 그래프 DAG — CRUD·node-types·실행(동기/SSE)·스케줄·웹훅·동적 엔드포인트
-app.include_router(workflow_router, prefix="/api/v1/workflows", tags=["workflows"])
-# 공개 트리거(미인증): 웹훅 POST /api/v1/webhooks/{token}, 동적 ANY /api/v1/run/{path}
-app.include_router(workflow_trigger_router, prefix="/api/v1", tags=["workflows-trigger"])

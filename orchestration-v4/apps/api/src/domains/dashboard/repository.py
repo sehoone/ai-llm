@@ -16,7 +16,6 @@ from src.domains.chat.model import ChatMessage, ChatSession
 from src.domains.llm_resource.model import LlmResource
 from src.domains.rag.model import Document, RagGroupConfig
 from src.domains.user.model import User
-from src.domains.workflow.model import WorkflowExecution
 
 
 class DashboardRepository:
@@ -117,13 +116,6 @@ class DashboardRepository:
         return list(
             self.session.exec(
                 select(ChatSession).order_by(ChatSession.created_at.desc()).limit(limit)
-            ).all()
-        )
-
-    def recent_executions(self, limit: int) -> list[WorkflowExecution]:
-        return list(
-            self.session.exec(
-                select(WorkflowExecution).order_by(WorkflowExecution.created_at.desc()).limit(limit)
             ).all()
         )
 

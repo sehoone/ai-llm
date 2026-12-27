@@ -17,11 +17,11 @@ domains  ──>  engine  ──>  core(config·db)
 
 | 모듈 | 책임 | 사용 도메인 |
 |------|------|-------------|
-| `llm/`     | 모델 호출 추상화 (provider·chat·stream), 프로바이더 중립 | chat·agent·rag·workflow |
+| `llm/`     | 모델 호출 추상화 (provider·chat·stream), 프로바이더 중립 | chat·agent·rag |
 | `prompts/` | 프롬프트 템플릿 (Git 버전관리, 로직 분리) + 로더 | chat·agent·rag |
 | `rag/`     | ingestion·chunking·embedding·retrieval + 벡터스토어 어댑터 | rag |
 | `agent/`   | tool 정의·레지스트리·tool calling 실행 | agent |
-| `graph/`   | LangGraph 워크플로 그래프·노드 정의 | workflow |
+| `graph/`   | LangGraph 대화 그래프·HITL 노드 정의 | chat |
 | `memory/`  | 대화 메모리 | chat·agent |
 
 ## 설정 주입 (llm_resource 역의존 회피)
@@ -32,6 +32,6 @@ engine은 모델 설정 테이블을 읽지 않는다. 도메인 서비스가 `l
 ## 위치
 
 현재 소비자는 `apps/api` 하나라 앱 내부(`src/engine/`)에 둔다. `apps/worker`가 engine 능력
-(전사·ingestion)을 쓰게 되면 `packages/engine` 공유 라이브러리로 승격한다(ADR-0005 §6).
+(RAG ingestion 등)을 쓰게 되면 `packages/engine` 공유 라이브러리로 승격한다(ADR-0005 §6).
 
 > 현재는 골격 — 각 모듈은 빈 패키지입니다. 도메인 이식 단계에서 채웁니다.

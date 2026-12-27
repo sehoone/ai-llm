@@ -63,9 +63,9 @@ CREATE TABLE IF NOT EXISTS llmonl.llm_resource (
 );
 
 -- ─────────────────────────────────────────────────────────────
--- LLM 도메인 테이블 (chat·rag·agent·workflow)
+-- LLM 도메인 테이블 (chat·rag·agent)
 -- 해당 도메인을 V2 orchestrator에서 포팅할 때 V2 deploy/postgres/init.sql의
--- orchestrator 섹션(session, document, rag_embedding, workflow* 등)을
+-- orchestrator 섹션(session, document, rag_embedding 등)을
 -- 여기에 추가한다.
 -- ─────────────────────────────────────────────────────────────
 
@@ -224,80 +224,6 @@ CREATE TABLE IF NOT EXISTS llmonl.chat_attachment (
 );
 CREATE INDEX IF NOT EXISTS idx_chat_attachment_message_id ON llmonl.chat_attachment (message_id);
 CREATE INDEX IF NOT EXISTS idx_chat_attachment_session_id ON llmonl.chat_attachment (session_id);
-
--- ─────────────────────────────────────────────────────────────
--- workflow 도메인 (ADR-0019): 노드 그래프 DAG 실행 엔진.
--- definition은 React Flow {nodes,edges} JSON. FK CASCADE 없음 — 앱(repository)이 연쇄 정리.
--- ─────────────────────────────────────────────────────────────
-CREATE TABLE IF NOT EXISTS llmonl.workflow (
-    id            TEXT         PRIMARY KEY,
-    user_id       BIGINT       NOT NULL,
-    name          VARCHAR(200) NOT NULL,
-    description   TEXT         NOT NULL DEFAULT '',
-    definition    JSONB        NOT NULL DEFAULT '{}'::jsonb,  -- {nodes:[...], edges:[...]}
-    is_published  BOOLEAN      NOT NULL DEFAULT false,
-    webhook_token TEXT,                                       -- NULL = 웹훅 비활성
-    created_at    TIMESTAMP    NOT NULL DEFAULT NOW(),
-    updated_at    TIMESTAMP    NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS idx_workflow_user_id       ON llmonl.workflow (user_id);
-CREATE INDEX IF NOT EXISTS idx_workflow_webhook_token ON llmonl.workflow (webhook_token);
-
-CREATE TABLE IF NOT EXISTS llmonl.workflow_execution (
-    id           TEXT        PRIMARY KEY,
-    workflow_id  TEXT        NOT NULL,
-    user_id      BIGINT      NOT NULL,
-    status       VARCHAR(20) NOT NULL DEFAULT 'pending',  -- pending|running|completed|failed|skipped
-    input_data   JSONB       NOT NULL DEFAULT '{}'::jsonb,
-    output_data  JSONB,
-    error        TEXT,
-    created_at   TIMESTAMP   NOT NULL DEFAULT NOW(),
-    completed_at TIMESTAMP
-);
-CREATE INDEX IF NOT EXISTS idx_workflow_execution_workflow_id ON llmonl.workflow_execution (workflow_id);
-CREATE INDEX IF NOT EXISTS idx_workflow_execution_user_id     ON llmonl.workflow_execution (user_id);
-
-CREATE TABLE IF NOT EXISTS llmonl.workflow_node_execution (
-    id           TEXT        PRIMARY KEY,
-    execution_id TEXT        NOT NULL,
-    node_id      TEXT        NOT NULL,   -- 프론트 캔버스 node id
-    node_type    TEXT        NOT NULL,
-    status       VARCHAR(20) NOT NULL DEFAULT 'pending',
-    input_data   JSONB       NOT NULL DEFAULT '{}'::jsonb,
-    output_data  JSONB,
-    error        TEXT,
-    created_at   TIMESTAMP   NOT NULL DEFAULT NOW(),
-    completed_at TIMESTAMP
-);
-CREATE INDEX IF NOT EXISTS idx_workflow_node_execution_execution_id ON llmonl.workflow_node_execution (execution_id);
-
-CREATE TABLE IF NOT EXISTS llmonl.workflow_schedule (
-    id           TEXT         PRIMARY KEY,   -- APScheduler job_id
-    workflow_id  TEXT         NOT NULL,
-    user_id      BIGINT       NOT NULL,
-    label        VARCHAR(200) NOT NULL DEFAULT '',
-    cron_expr    VARCHAR(100) NOT NULL,
-    input_data   JSONB        NOT NULL DEFAULT '{}'::jsonb,
-    is_active    BOOLEAN      NOT NULL DEFAULT true,
-    created_at   TIMESTAMP    NOT NULL DEFAULT NOW(),
-    next_run_at  TIMESTAMP
-);
-CREATE INDEX IF NOT EXISTS idx_workflow_schedule_workflow_id ON llmonl.workflow_schedule (workflow_id);
-
-CREATE TABLE IF NOT EXISTS llmonl.workflow_endpoint (
-    id           TEXT         PRIMARY KEY,
-    workflow_id  TEXT         NOT NULL,
-    user_id      BIGINT       NOT NULL,
-    path         VARCHAR(500) NOT NULL,   -- /api/v1/run/ 뒤 접미사
-    method       VARCHAR(10)  NOT NULL DEFAULT 'POST',
-    is_active    BOOLEAN      NOT NULL DEFAULT true,
-    description  TEXT         NOT NULL DEFAULT '',
-    created_at   TIMESTAMP    NOT NULL DEFAULT NOW(),
-    updated_at   TIMESTAMP    NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_endpoint_path_method UNIQUE (path, method)
-);
-CREATE INDEX IF NOT EXISTS idx_workflow_endpoint_workflow_id ON llmonl.workflow_endpoint (workflow_id);
-CREATE INDEX IF NOT EXISTS idx_workflow_endpoint_path        ON llmonl.workflow_endpoint (path);
 
 -- ─────────────────────────────────────────────────────────────
 -- project 도메인 (ADR-0021): 대화·지침·지식을 묶는 작업공간.
@@ -744,7 +670,6 @@ BEGIN
       ('b0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000000', 'Assistants', '/assistants', 'Bot', 21, 'assistant:author', true, true),
       ('b0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000000', 'Plugins', '/plugins', 'Puzzle', 22, 'plugin:author', true, true),
       ('b0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000000', 'RAG Documents', '/rag-documents', 'FileText', 23, 'rag:manage', true, true),
-      ('b0000000-0000-0000-0000-000000000004', 'b0000000-0000-0000-0000-000000000000', 'Workflows', '/workflows', 'Zap', 24, 'workflow:manage', true, true),
       ('b0000000-0000-0000-0000-000000000005', 'b0000000-0000-0000-0000-000000000000', 'Chat History', '/chat-history', 'ListTodo', 25, 'user:manage', true, true),
       -- Access 그룹(인가)
       ('c0000000-0000-0000-0000-000000000000', NULL, 'Access', NULL, NULL, 30, NULL, true, true),
@@ -766,8 +691,8 @@ END $$;
 
 -- ── 전 테넌트 소유 테이블에 tenant_id + backfill(기본 테넌트) + NOT NULL (최종형) ──
 -- 멱등: ADD COLUMN IF NOT EXISTS → 기본 테넌트로 backfill(NULL만) → SET NOT NULL.
--- 쓰기 경로는 모두 테넌트 컨텍스트에서 스탬프된다: 요청 경로=get_current_user(§A4), 워커·스케줄러·
--- 웹훅=ensure_tenant_context(workflow 행의 tenant_id로 복원, §Consequences). 따라서 NOT NULL 안전.
+-- 쓰기 경로는 모두 테넌트 컨텍스트에서 스탬프된다: 요청 경로=get_current_user(§A4), 워커·스케줄러
+-- =ensure_tenant_context(삽입 대상 행의 tenant_id로 복원, §Consequences). 따라서 NOT NULL 안전.
 -- (audit_log는 제외 — 플랫폼 이벤트가 의도적 NULL. tenant_role_permission은 seed·set_permissions가 항상 채움.)
 DO $$
 DECLARE
@@ -778,7 +703,6 @@ DECLARE
     'chat_session','chat_message','chat_approval','chat_attachment',
     'rag_group_config','rag_key_config','document','rag_embedding',
     'artifact','artifact_version','artifact_data',
-    'workflow','workflow_execution','workflow_node_execution','workflow_schedule','workflow_endpoint',
     'project','project_skill','connector','skill',
     'plugin','plugin_category','plugin_item','plugin_installation',
     'assistant','assistant_item',

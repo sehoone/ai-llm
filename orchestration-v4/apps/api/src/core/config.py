@@ -70,10 +70,6 @@ class Settings(BaseSettings):
     chat_maintenance_enabled: bool = True
     chat_maintenance_cron: str = "0 * * * *"  # 기본 매시 정각(UTC)
 
-    # 워크플로우 엔진
-    workflow_scheduler_enabled: bool = True  # cron 스케줄(APScheduler) 기동 on/off
-    workflow_http_timeout: int = 30          # http/loop 노드 기본 타임아웃(초)
-
     # 작업 큐 — Postgres SKIP LOCKED. 장기작업을 API에서 분리.
     # worker_in_process: api 프로세스 안에서 워커 루프를 돌릴지(bare-metal/단일 인스턴스 기본 on).
     #   docker는 전용 worker 컨테이너를 쓰므로 compose가 api에 WORKER_IN_PROCESS=false override.
