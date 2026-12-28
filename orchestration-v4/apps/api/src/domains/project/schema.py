@@ -32,7 +32,7 @@ class ProjectResponse(BaseModel):
     description: str | None
     instructions: str
     rag_key: str
-    rag_group: str
+    rag_group_id: str | None  # ADR-0039 — 전용 그룹 id (이름 컬럼 드롭)
     icon: str
     color: str
     created_at: datetime
@@ -47,7 +47,7 @@ class ProjectResponse(BaseModel):
             description=p.description,
             instructions=p.instructions,
             rag_key=p.rag_key,
-            rag_group=p.rag_group,
+            rag_group_id=p.rag_group_id,
             icon=p.icon,
             color=p.color,
             created_at=p.created_at,

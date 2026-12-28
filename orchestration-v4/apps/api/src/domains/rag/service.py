@@ -96,7 +96,7 @@ class RagService:
     def group_counts_for(self, g: RagGroupConfig) -> tuple[int, int]:
         """그룹 카운트 — doc_count는 group_id 정밀 집계(ADR-0039 §D). 동명 충돌 없음."""
         return (
-            self.repo.count_keys_in_group(g.user_id, g.name),
+            self.repo.count_keys_in_group(g.user_id, g.id),
             self.repo.count_docs_in_group_id(g.id),
         )
 
@@ -117,7 +117,7 @@ class RagService:
         description: str | None = None,
     ) -> RagKeyConfig:
         k = RagKeyConfig(
-            user_id=user.id, rag_key=rag_key, rag_group=group.name,
+            user_id=user.id, rag_key=rag_key, group_id=group.id,
             description=description, rag_type=rag_type,
         )
         return self.repo.create_key(k)
@@ -160,18 +160,19 @@ class RagService:
         return self.sharing.set_shares(user, group_id, grants)
 
     # ── 키 ──
-    def list_keys(self, user: User, rag_group: str | None = None) -> list[tuple[RagKeyConfig, int]]:
-        return [(k, self.repo.count_docs_in_key(k.rag_key)) for k in self.repo.list_keys(user.id, rag_group)]
+    def list_keys(self, user: User, group_id: str | None = None) -> list[tuple[RagKeyConfig, int]]:
+        return [(k, self.repo.count_docs_in_key(k.rag_key)) for k in self.repo.list_keys(user.id, group_id)]
 
     def list_group_keys(self, user: User, group_id: str) -> list[tuple[RagKeyConfig, int]]:
         g = self._owned_group(group_id, user)
-        return self.list_keys(user, rag_group=g.name)
+        return self.list_keys(user, group_id=g.id)
 
     def create_key(self, user: User, req: KeyCreateRequest) -> RagKeyConfig:
+        self._owned_group(req.group_id, user)  # 그룹 소유·테넌트 검증 (ADR-0039)
         k = RagKeyConfig(
             user_id=user.id,
             rag_key=req.rag_key,
-            rag_group=req.rag_group,
+            group_id=req.group_id,
             description=req.description,
             rag_type=req.rag_type or _DEFAULT_RAG_TYPE,
         )
@@ -179,8 +180,9 @@ class RagService:
 
     def update_key(self, user: User, key_id: str, req: KeyUpdateRequest) -> RagKeyConfig:
         k = self._owned_key(key_id, user)
-        if req.rag_group is not None:
-            k.rag_group = req.rag_group
+        if req.group_id is not None:
+            self._owned_group(req.group_id, user)
+            k.group_id = req.group_id
         if req.description is not None:
             k.description = req.description
         if req.rag_type is not None:
@@ -209,15 +211,14 @@ class RagService:
                 status_code=403, detail="공유 지식 업로드에는 'rag:manage' 권한이 필요합니다."
             )
         cfg = self._embedding_config()  # 임베딩 리소스 없으면 400 (수집 전 검증)
-        # 그룹 config를 소유자+이름으로 해석해 group_id를 스탬프(ADR-0039). 없으면 None(A2에서 강화).
-        grp = self.repo.find_group(user.id, req.rag_group)
-        group_id = grp.id if grp is not None else None
+        # 그룹은 id로 식별(ADR-0039 A4). 존재·테넌트 검증 후 스탬프.
+        if self.repo.get_group(req.group_id) is None:
+            raise HTTPException(status_code=404, detail="RAG group not found")
         doc = self.repo.create_document(
             Document(
                 user_id=user.id if rag_type == RagType.USER_ISOLATED else None,
                 rag_key=req.rag_key,
-                rag_group=req.rag_group,
-                rag_group_id=group_id,
+                rag_group_id=req.group_id,
                 rag_type=rag_type,
                 filename=req.filename,
                 content=req.content,
@@ -231,8 +232,7 @@ class RagService:
             indexed += self.repo.insert_embeddings(
                 doc_id=doc.id,
                 rag_key=req.rag_key,
-                rag_group=req.rag_group,
-                rag_group_id=group_id,
+                rag_group_id=req.group_id,
                 rag_type=rag_type,
                 chunks=batch,
                 vectors=vectors,
@@ -240,11 +240,11 @@ class RagService:
             )
         return doc, indexed
 
-    def list_documents(self, user: User, rag_group: str | None, rag_key: str | None) -> list[Document]:
+    def list_documents(self, user: User, group_id: str | None, rag_key: str | None) -> list[Document]:
         # 데이터 스코핑: 일반 사용자는 본인 문서만, 관리자는 전체.
         # 공유 문서(user_id NULL)는 관리자 영역 — 일반 사용자 관리 목록엔 노출하지 않는다.
         scope = None if user.role.is_admin else user.id
-        return self.repo.list_documents(rag_group=rag_group, rag_key=rag_key, user_id=scope)
+        return self.repo.list_documents(group_id=group_id, rag_key=rag_key, user_id=scope)
 
     def list_group_documents(self, group_id: str) -> list[Document]:
         """상위 인가가 끝난 호출자(프로젝트 공유 멤버 등)용 그룹 문서 목록 (ADR-0039 §D).
@@ -273,9 +273,28 @@ class RagService:
     def search(self, user: User, req: SearchRequest) -> list[dict]:
         cfg = self._embedding_config()
         qv = embed_query(req.query, cfg)
-        # group_id 기준 검색(ADR-0039 §E). user_isolated는 소유자만, chatbot_shared는 전역(ADR-0038 §B).
+        # group_id 기준 검색(ADR-0039 §E). user_isolated는 소유자만(ADR-0038 §B).
         return self.repo.vector_search_group(
             group_id=req.group_id, query_vector=qv, limit=req.limit, visible_to=user.id
+        )
+
+    def accessible_group_ids(self, user: User) -> list[str]:
+        """사용자가 접근 가능한 그룹 id — 소유(managed) ∪ 공유받은 그룹 (ADR-0039 A4b)."""
+        owned = {g.id for g in self.repo.list_groups(user.id)}
+        return list(owned | self.sharing.shared_in_ids(user))
+
+    def search_accessible(self, user: User, query: str, *, limit: int = 5) -> list[dict]:
+        """접근 가능한 모든 그룹을 가로질러 검색 (ADR-0039 A4b / ADR-0038 §F 교차-그룹).
+
+        rag_type 가시성(visible_to)·테넌트 스코프는 유지. 소비처(포털 UI)는 후속.
+        """
+        gids = self.accessible_group_ids(user)
+        if not gids:
+            return []
+        cfg = self._embedding_config()
+        qv = embed_query(query, cfg)
+        return self.repo.vector_search_group(
+            group_ids=gids, query_vector=qv, limit=limit, visible_to=user.id
         )
 
     def rag_context(self, user: User, group_id: str, query: str, *, limit: int = 3) -> str:

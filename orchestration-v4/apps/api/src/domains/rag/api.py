@@ -139,11 +139,11 @@ def list_group_documents(
 # ── 키 ──
 @router.get("/keys", response_model=ApiResponse[list[KeyResponse]])
 def list_keys(
-    rag_group: str | None = Query(default=None),
+    group_id: str | None = Query(default=None),
     user: User = _require_rag_manage,
     session: Session = Depends(get_session),
 ) -> ApiResponse[list[KeyResponse]]:
-    rows = RagService(session).list_keys(user, rag_group)
+    rows = RagService(session).list_keys(user, group_id)
     return ApiResponse.ok([KeyResponse.from_model(k, doc_count=dc) for (k, dc) in rows])
 
 
@@ -196,12 +196,12 @@ def upload_document(
 
 @router.get("/documents", response_model=ApiResponse[list[DocumentResponse]])
 def list_documents(
-    rag_group: str | None = Query(default=None),
+    group_id: str | None = Query(default=None),
     rag_key: str | None = Query(default=None),
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[list[DocumentResponse]]:
-    docs = RagService(session).list_documents(user, rag_group, rag_key)
+    docs = RagService(session).list_documents(user, group_id, rag_key)
     return ApiResponse.ok([DocumentResponse.from_model(d) for d in docs])
 
 

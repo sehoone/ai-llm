@@ -52,17 +52,15 @@ def _ctx(tenant: str, caps: frozenset[str] = frozenset()) -> None:
 def _doc(
     svc: RagService,
     *,
-    group: str,
     key: str,
     rag_type: RagType,
     owner: int | None,
-    group_id: str | None = None,
+    group_id: str,
 ) -> Document:
     return svc.repo.create_document(
         Document(
             user_id=owner,
             rag_key=key,
-            rag_group=group,
             rag_group_id=group_id,
             rag_type=rag_type,
             filename=f"{key}.txt",
@@ -132,9 +130,9 @@ def test_group_id_isolates_same_named_groups(db: Session, tenants: tuple[str, st
     svc = RagService(db)
     ga = svc.create_group(ua, GroupCreateRequest(name="dup"))
     gb = svc.create_group(ub, GroupCreateRequest(name="dup"))
-    _doc(svc, group="dup", key="a", rag_type=_UISO, owner=ua.id, group_id=ga.id)
-    _doc(svc, group="dup", key="shared", rag_type=_CSHARE, owner=None, group_id=ga.id)
-    _doc(svc, group="dup", key="b", rag_type=_UISO, owner=ub.id, group_id=gb.id)
+    _doc(svc, key="a", rag_type=_UISO, owner=ua.id, group_id=ga.id)
+    _doc(svc, key="shared", rag_type=_CSHARE, owner=None, group_id=ga.id)
+    _doc(svc, key="b", rag_type=_UISO, owner=ub.id, group_id=gb.id)
 
     # group_id 정밀 분리: ga는 a·shared, gb는 b. 이름이 같아도 안 섞인다.
     assert {d.rag_key for d in svc.repo.list_documents_in_group(ga.id)} == {"a", "shared"}
@@ -149,7 +147,7 @@ def test_shared_upload_requires_rag_manage(db: Session, tenants: tuple[str, str]
     ua = _user(90005, ta)
     _ctx(ta, frozenset())  # rag:manage 없음
     req = DocumentUploadRequest(
-        rag_key="k", rag_group="g", rag_type=_CSHARE, filename="f", content="c"
+        rag_key="k", group_id="g", rag_type=_CSHARE, filename="f", content="c"
     )
     with pytest.raises(HTTPException) as ei:
         RagService(db).ingest_document(ua, req)
@@ -164,7 +162,7 @@ def test_group_sharing_grants_access(db: Session, tenants: tuple[str, str]) -> N
     _ctx(ta, _RAG_MANAGE)
     svc = RagService(db)
     g = svc.create_group(owner, GroupCreateRequest(name="team-kb"))
-    _doc(svc, group="team-kb", key="doc1", rag_type=_UISO, owner=owner.id, group_id=g.id)
+    _doc(svc, key="doc1", rag_type=_UISO, owner=owner.id, group_id=g.id)
     svc.set_group_shares(
         g.id,
         owner,
@@ -192,9 +190,9 @@ def test_search_visibility_branch(db: Session, tenants: tuple[str, str]) -> None
     _ctx(ta, _RAG_MANAGE)
     svc = RagService(db)
     g = svc.create_group(ua, GroupCreateRequest(name="kb"))
-    d_shared = _doc(svc, group="kb", key="s", rag_type=_CSHARE, owner=None, group_id=g.id)
-    d_mine = _doc(svc, group="kb", key="m", rag_type=_UISO, owner=ua.id, group_id=g.id)
-    d_other = _doc(svc, group="kb", key="o", rag_type=_UISO, owner=ub.id, group_id=g.id)
+    d_shared = _doc(svc, key="s", rag_type=_CSHARE, owner=None, group_id=g.id)
+    d_mine = _doc(svc, key="m", rag_type=_UISO, owner=ua.id, group_id=g.id)
+    d_other = _doc(svc, key="o", rag_type=_UISO, owner=ub.id, group_id=g.id)
     pairs = (
         (d_shared, "chatbot_shared"),
         (d_mine, "user_isolated"),
@@ -204,7 +202,6 @@ def test_search_visibility_branch(db: Session, tenants: tuple[str, str]) -> None
         svc.repo.insert_embeddings(
             doc_id=d.id,
             rag_key=d.rag_key,
-            rag_group="kb",
             rag_group_id=g.id,
             rag_type=rt,
             chunks=["hello"],
@@ -218,3 +215,40 @@ def test_search_visibility_branch(db: Session, tenants: tuple[str, str]) -> None
     # 다른 테넌트 컨텍스트에서는 아무것도 안 보인다(§A·§B tenant 필터).
     _ctx(tb, _RAG_MANAGE)
     assert RagService(db).repo.vector_search_group(group_id=g.id, query_vector=vec) == []
+
+
+# ── ADR-0039 A4b: 교차-그룹 검색 (접근 가능 그룹 가로지름) ──────────────────────
+def test_cross_group_search_spans_accessible(db: Session, tenants: tuple[str, str]) -> None:
+    ta, _tb = tenants
+    owner, me = _user(90012, ta), _user(90013, ta)
+    vec = [0.1] * _DIM
+
+    _ctx(ta, _RAG_MANAGE)
+    svc = RagService(db)
+    g_mine = svc.create_group(me, GroupCreateRequest(name="mine"))
+    g_shared = svc.create_group(owner, GroupCreateRequest(name="shared"))
+    g_secret = svc.create_group(owner, GroupCreateRequest(name="secret"))
+    docs = {
+        g_mine.id: _doc(svc, key="k1", rag_type=_CSHARE, owner=None, group_id=g_mine.id),
+        g_shared.id: _doc(svc, key="k2", rag_type=_CSHARE, owner=None, group_id=g_shared.id),
+        g_secret.id: _doc(svc, key="k3", rag_type=_CSHARE, owner=None, group_id=g_secret.id),
+    }
+    for gid, d in docs.items():
+        svc.repo.insert_embeddings(
+            doc_id=d.id, rag_key=d.rag_key, rag_group_id=gid,
+            rag_type="chatbot_shared", chunks=["hello"], vectors=[vec],
+        )
+    svc.set_group_shares(
+        g_shared.id, owner,
+        [GrantInput(subject_type="user", subject_id=str(me.id), access_level="view")],
+    )
+
+    # me의 접근 가능 그룹 = 소유(mine) ∪ 공유(shared), secret 제외.
+    _ctx(ta, frozenset())
+    svc_me = RagService(db)
+    assert set(svc_me.accessible_group_ids(me)) == {g_mine.id, g_shared.id}
+    # 교차-그룹 검색이 두 그룹만 가로지른다(secret 비노출).
+    hits = svc_me.repo.vector_search_group(
+        group_ids=svc_me.accessible_group_ids(me), query_vector=vec, visible_to=me.id
+    )
+    assert {h["doc_id"] for h in hits} == {docs[g_mine.id].id, docs[g_shared.id].id}

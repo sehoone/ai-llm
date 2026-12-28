@@ -14,8 +14,8 @@ interface UploadConfigurationProps {
   setRagType: (value: RagType) => void;
   ragKey: string;
   setRagKey: (value: string) => void;
-  ragGroup: string;
-  setRagGroup: (value: string) => void;
+  groupId: string;
+  setGroupId: (value: string) => void;
   tags: string;
   setTags: (value: string) => void;
   groups: RagGroup[];
@@ -27,20 +27,20 @@ export function UploadConfiguration({
   setRagType,
   ragKey,
   setRagKey,
-  ragGroup,
-  setRagGroup,
+  groupId,
+  setGroupId,
   tags,
   setTags,
   groups,
   keys,
 }: UploadConfigurationProps) {
   const filteredKeys = useMemo(
-    () => (ragGroup ? keys.filter((k) => k.ragGroup === ragGroup) : keys),
-    [keys, ragGroup]
+    () => (groupId ? keys.filter((k) => k.groupId === groupId) : keys),
+    [keys, groupId]
   );
 
   const handleGroupChange = (value: string) => {
-    setRagGroup(value);
+    setGroupId(value);
     setRagKey('');
   };
 
@@ -50,7 +50,7 @@ export function UploadConfiguration({
     if (found) setRagType(found.ragType as RagType);
   };
 
-  const selectedGroup = groups.find((g) => g.name === ragGroup);
+  const selectedGroup = groups.find((g) => g.id === groupId);
 
   return (
     <div className='grid gap-4 md:grid-cols-2'>
@@ -58,13 +58,13 @@ export function UploadConfiguration({
       <div className='space-y-2'>
         <Label>그룹 *</Label>
         {groups.length > 0 ? (
-          <Select value={ragGroup} onValueChange={handleGroupChange}>
+          <Select value={groupId} onValueChange={handleGroupChange}>
             <SelectTrigger>
               <SelectValue placeholder='그룹 선택' />
             </SelectTrigger>
             <SelectContent>
               {groups.map((g) => (
-                <SelectItem key={g.id} value={g.name}>
+                <SelectItem key={g.id} value={g.id}>
                   <span className='flex items-center gap-2'>
                     <span
                       className='inline-block h-2.5 w-2.5 rounded-full'
@@ -80,12 +80,9 @@ export function UploadConfiguration({
             </SelectContent>
           </Select>
         ) : (
-          <input
-            placeholder='그룹 이름 입력'
-            value={ragGroup}
-            onChange={(e) => setRagGroup(e.target.value)}
-            className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
-          />
+          <p className='text-sm text-muted-foreground'>
+            그룹이 없습니다 — 그룹을 먼저 생성하세요.
+          </p>
         )}
         <p className='text-xs text-muted-foreground'>
           {groups.length === 0
@@ -101,12 +98,12 @@ export function UploadConfiguration({
           <Select
             value={ragKey}
             onValueChange={handleKeyChange}
-            disabled={!ragGroup}
+            disabled={!groupId}
           >
             <SelectTrigger>
               <SelectValue
                 placeholder={
-                  ragGroup ? 'RAG 키 선택' : '그룹을 먼저 선택하세요'
+                  groupId ? 'RAG 키 선택' : '그룹을 먼저 선택하세요'
                 }
               />
             </SelectTrigger>
@@ -126,11 +123,11 @@ export function UploadConfiguration({
         ) : (
           <input
             placeholder={
-              ragGroup ? '인덱스 ID 입력 (신규 생성)' : '그룹을 먼저 선택하세요'
+              groupId ? '인덱스 ID 입력 (신규 생성)' : '그룹을 먼저 선택하세요'
             }
             value={ragKey}
             onChange={(e) => setRagKey(e.target.value)}
-            disabled={!ragGroup}
+            disabled={!groupId}
             required
             className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50'
           />

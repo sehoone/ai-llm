@@ -29,13 +29,13 @@ export interface UpdateGroupData {
 
 export interface CreateKeyData {
   ragKey: string;
-  ragGroup: string;
+  groupId: string; // ADR-0039 A4 — 소속 그룹 id
   description?: string;
   ragType?: string;
 }
 
 export interface UpdateKeyData {
-  ragGroup?: string;
+  groupId?: string;
   description?: string;
   ragType?: string;
 }
@@ -44,7 +44,7 @@ export interface UpdateKeyData {
 export interface DocumentUploadParams {
   file: File;
   ragKey: string;
-  ragGroup: string;
+  groupId: string; // ADR-0039 A4 — 소속 그룹 id
   ragType: RagType;
   tags?: string;
 }
@@ -84,8 +84,8 @@ export const ragApi = {
     (await api.get<DocumentResponse[]>(`${BASE}/groups/${groupId}/documents`)).data,
 
   // ── Keys ────────────────────────────────────────────────────────────────
-  listKeys: async (ragGroup?: string): Promise<RagKey[]> => {
-    const params = ragGroup ? `?rag_group=${encodeURIComponent(ragGroup)}` : '';
+  listKeys: async (groupId?: string): Promise<RagKey[]> => {
+    const params = groupId ? `?group_id=${encodeURIComponent(groupId)}` : '';
     return (await api.get<RagKey[]>(`${BASE}/keys${params}`)).data;
   },
 
@@ -104,7 +104,7 @@ export const ragApi = {
     const formData = new FormData();
     formData.append('file', params.file);
     formData.append('rag_key', params.ragKey);
-    formData.append('rag_group', params.ragGroup);
+    formData.append('group_id', params.groupId);
     formData.append('rag_type', params.ragType);
     if (params.tags) formData.append('tags', params.tags);
 

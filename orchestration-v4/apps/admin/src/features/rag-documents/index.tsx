@@ -86,7 +86,7 @@ export default function RagDocuments() {
   const filteredDocuments = useMemo(() => {
     let docs = documents;
     if (selected.type === 'group')
-      docs = docs.filter((d) => d.ragGroup === selected.groupName);
+      docs = docs.filter((d) => d.ragGroupId === selected.groupId);
     if (selected.type === 'index')
       docs = docs.filter((d) => d.ragKey === selected.indexKey);
     if (search)
@@ -136,14 +136,19 @@ export default function RagDocuments() {
   };
 
   const uploadDefaults = useMemo(() => {
-    if (selected.type === 'group') return { defaultGroup: selected.groupName };
+    if (selected.type === 'group') return { defaultGroup: selected.groupId };
     if (selected.type === 'index')
       return {
-        defaultGroup: selected.groupName,
+        defaultGroup: selected.groupId,
         defaultKey: selected.indexKey,
       };
     return {};
   }, [selected]);
+
+  const groupNames = useMemo(
+    () => Object.fromEntries(groups.map((g) => [g.id, g.name])),
+    [groups]
+  );
 
   if (capsLoaded && !canManage) {
     return (
@@ -215,6 +220,7 @@ export default function RagDocuments() {
             deletingId={deletingId}
             onDelete={handleDelete}
             onView={handleView}
+            groupNames={groupNames}
           />
         </div>
       </div>
@@ -227,6 +233,7 @@ export default function RagDocuments() {
         }}
         viewDoc={viewDoc}
         viewLoading={viewLoading}
+        groupNames={groupNames}
       />
 
       <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>

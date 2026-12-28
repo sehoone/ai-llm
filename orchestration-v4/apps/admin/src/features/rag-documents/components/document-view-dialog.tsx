@@ -14,6 +14,7 @@ interface DocumentViewDialogProps {
   onOpenChange: (open: boolean) => void;
   viewDoc: DocumentDetailResponse | null;
   viewLoading: boolean;
+  groupNames: Record<string, string>; // group_id → name (ADR-0039)
 }
 
 export function DocumentViewDialog({
@@ -21,6 +22,7 @@ export function DocumentViewDialog({
   onOpenChange,
   viewDoc,
   viewLoading,
+  groupNames,
 }: DocumentViewDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -32,7 +34,7 @@ export function DocumentViewDialog({
           </DialogTitle>
           <DialogDescription>
             {viewDoc
-              ? `${viewDoc.ragGroup} / ${viewDoc.ragKey}`
+              ? `${groupNames[viewDoc.ragGroupId] ?? viewDoc.ragGroupId} / ${viewDoc.ragKey}`
               : 'Fetching content...'}
           </DialogDescription>
         </DialogHeader>

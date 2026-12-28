@@ -42,12 +42,13 @@ class ProjectService:
     # ── CRUD ──
     def create(self, user: User, req: ProjectCreateRequest) -> Project:
         pid = str(uuid.uuid4())
-        # 전용 지식베이스 프로비저닝(프로젝트당 1:1, 고유). config-backed(ADR-0039 §B) — group_id로 묶는다.
+        # 전용 지식베이스 프로비저닝(프로젝트당 1:1). config-backed(ADR-0039 §B) — group_id로 묶음.
         # managed=false라 admin /rag-documents 카탈로그엔 노출되지 않는다.
         rag = RagService(self.session)
         rag_key = f"project_{uuid.uuid4().hex}"
-        rag_group = f"project_{pid}"
-        grp = rag.provision_group(user, name=rag_group, managed=False, description=f"Project: {req.name}")
+        grp = rag.provision_group(
+            user, name=f"project_{pid}", managed=False, description=f"Project: {req.name}"
+        )
         rag.provision_key(user, group=grp, rag_key=rag_key, rag_type=_PROJECT_RAG_TYPE)
         p = Project(
             id=pid,
@@ -56,7 +57,6 @@ class ProjectService:
             description=req.description,
             instructions=req.instructions or "",
             rag_key=rag_key,
-            rag_group=rag_group,
             rag_group_id=grp.id,
             icon=req.icon or "folder",
             color=req.color or "#6366f1",
@@ -113,10 +113,11 @@ class ProjectService:
         chat = ChatService(self.session)
         for s in self.repo.list_sessions(p.id):
             await chat.delete_session(s.id, user)
-        # 지식 문서 연쇄 삭제.
+        # 지식 문서 연쇄 삭제 (group_id 기준 — ADR-0039).
         rag = RagService(self.session)
-        for doc in rag.list_documents(user, rag_group=p.rag_group, rag_key=p.rag_key):
-            rag.delete_document(user, doc.id)
+        if p.rag_group_id:
+            for doc in rag.list_documents(user, p.rag_group_id, p.rag_key):
+                rag.delete_document(user, doc.id)
         # 기본 활성 스킬 매핑 정리 — 스킬 자체는 공유 자원이라 보존.
         self.repo.set_skill_ids(p.id, [])
         self.sharing.purge(p.id)  # 공유 grant 정리(§C)
@@ -156,9 +157,13 @@ class ProjectService:
 
     def add_knowledge(self, project_id: str, user: User, filename: str, content: str) -> Document:
         p = self.get_owned(project_id, user)
+        if not p.rag_group_id:
+            raise HTTPException(
+                status_code=409, detail="프로젝트 지식베이스가 프로비저닝되지 않았습니다."
+            )
         req = DocumentUploadRequest(
             rag_key=p.rag_key,
-            rag_group=p.rag_group,
+            group_id=p.rag_group_id,
             rag_type=_PROJECT_RAG_TYPE,
             filename=filename,
             content=content,

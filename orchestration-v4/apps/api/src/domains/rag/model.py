@@ -41,7 +41,7 @@ class RagGroupConfig(SQLModel, table=True):
     name: str = Field(index=True)
     description: str | None = Field(default=None)
     color: str = Field(default="#6366f1")
-    # ADR-0039: true=admin 저작 지식베이스(목록·공유 대상), false=시스템 프로비저닝(프로젝트 전용, 목록 제외).
+    # ADR-0039: true=admin 저작 지식베이스(목록 노출), false=시스템 프로비저닝(프로젝트 전용, 제외).
     managed: bool = Field(default=True)
     created_at: NaiveDatetime = Field(default_factory=datetime.utcnow)
     updated_at: NaiveDatetime | None = Field(default=None)
@@ -55,7 +55,7 @@ class RagKeyConfig(SQLModel, table=True):
     tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     user_id: int = Field(index=True)
     rag_key: str = Field(index=True)
-    rag_group: str = Field(index=True)
+    group_id: str = Field(index=True)  # ADR-0039 A4 — 소속 그룹 id (이름 조인 폐기)
     description: str | None = Field(default=None)
     rag_type: str = Field(default="chatbot_shared")
     created_at: NaiveDatetime = Field(default_factory=datetime.utcnow)
@@ -70,9 +70,8 @@ class Document(SQLModel, table=True):
     tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     user_id: int | None = Field(default=None, index=True)  # NULL = chatbot_shared
     rag_key: str = Field(index=True)
-    rag_group: str = Field(index=True)  # 비권위 라벨(ADR-0039) — 조인/스코프는 rag_group_id
-    # ADR-0039: 그룹 참조 컬럼(논리 FK, DB 제약 없음). A2에서 조인/스코프 기준으로 전환.
-    rag_group_id: str | None = Field(default=None, index=True)
+    # ADR-0039 A4: 그룹 참조 컬럼(논리 FK, DB 제약 없음). 이름 컬럼 드롭 — 조인/스코프는 id.
+    rag_group_id: str = Field(index=True)
     rag_type: str
     filename: str
     content: str

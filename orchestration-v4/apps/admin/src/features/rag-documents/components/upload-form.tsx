@@ -42,14 +42,14 @@ export function UploadForm({
   });
 
   const [ragKey, setRagKey] = useState(defaultKey);
-  const [ragGroup, setRagGroup] = useState(defaultGroup);
+  const [groupId, setGroupId] = useState(defaultGroup);
   const [ragType, setRagType] = useState<RagType>('chatbot_shared');
   const [tags, setTags] = useState('');
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (files.length === 0 || !ragKey) {
-      toast.error('파일과 RAG Key를 선택해주세요');
+    if (files.length === 0 || !ragKey || !groupId) {
+      toast.error('그룹·인덱스·파일을 선택해주세요');
       return;
     }
 
@@ -65,7 +65,7 @@ export function UploadForm({
         const params: DocumentUploadParams = {
           file: files[i],
           ragKey: ragKey,
-          ragGroup: ragGroup || 'default',
+          groupId: groupId,
           ragType: ragType,
           tags,
         };
@@ -112,8 +112,8 @@ export function UploadForm({
         setRagType={setRagType}
         ragKey={ragKey}
         setRagKey={setRagKey}
-        ragGroup={ragGroup}
-        setRagGroup={setRagGroup}
+        groupId={groupId}
+        setGroupId={setGroupId}
         tags={tags}
         setTags={setTags}
         groups={groups}
