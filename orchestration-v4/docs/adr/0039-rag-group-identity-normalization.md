@@ -25,6 +25,12 @@ owner-scope의 잔여 한계(ADR-0038 §G·Consequences):
 > 어시스턴트)를 **이름 대신 id로 묶는다**. 그룹을 만드는 경로를 rag 도메인 한 곳으로 수렴시켜
 > config-less 그룹을 없앤다.
 
+> **용어 주의 — "FK"는 논리적 참조 컬럼이다(DB 제약 아님).** 본 ADR의 `rag_group_id`는 값으로 id를
+> 담는 **참조 컬럼**이며, **DB `FOREIGN KEY`/`REFERENCES` 제약은 두지 않는다**. 이 코드베이스는 전
+> 테이블이 DB FK를 쓰지 않고 **앱에서 명시적으로 연쇄 정리·무결성을 유지**한다(ADR-0034 "FK·import 없이
+> 느슨 결합", `assistant`/`chat` repo "FK 없이 명시 정리"). 컬럼 `NOT NULL`·인덱스는 사용하되(이건 FK가
+> 아님), 무결성(존재·정합)은 서비스/리포가 책임진다.
+
 ## Decision (결정)
 
 확정 설계 축:
@@ -33,8 +39,8 @@ owner-scope의 잔여 한계(ADR-0038 §G·Consequences):
 |---|---|
 | 그룹 1급 엔티티 | **`rag_group_config`가 유일한 그룹 엔티티** — config-less 그룹 제거 |
 | 프로젝트 지식 | **생성 시 `rag_group_config`+`rag_key_config` 프로비저닝**(`managed=false`로 admin 목록 제외) |
-| 조인 키 | **`document.rag_group_id`·`rag_embedding.rag_group_id` FK NOT NULL** — 이름은 비권위 라벨 |
-| 참조자 | **`assistant.rag_group_id`·`project.rag_group_id` FK로 이관** — 검색은 id 기준 |
+| 조인 키 | **`document.rag_group_id`·`rag_embedding.rag_group_id` 참조 컬럼 NOT NULL** — 이름은 비권위 라벨 |
+| 참조자 | **`assistant.rag_group_id`·`project.rag_group_id` 참조 컬럼으로 이관** — 검색은 id 기준 |
 | 스코프 판정 | **group_id 직접 매칭** — ADR-0038 §G owner-scope 규칙 제거(정밀 id가 대체). tenant·rag_type 분기는 유지 |
 | 그랜트 | **무변경** — 이미 `resource_id=rag_group_config.id`(ADR-0038 §F). id 모델과 자연 정합 |
 | 마이그레이션 | **dev: 스키마 재생성**(테이블 drop·recreate 허용). prod 경로: ADD COLUMN→백필→NOT NULL 승격(멱등) |
@@ -93,7 +99,8 @@ owner-scope의 잔여 한계(ADR-0038 §G·Consequences):
   2. 프로젝트 config 백필: 각 project의 `(tenant,name)`으로 `rag_group_config`(managed=false) 생성.
   3. 문서·임베딩 `rag_group_id` 백필: `(tenant_id, rag_group[, user_id])` → 매칭 config.id. 유일 매칭만; 모호(동명 충돌)는 리포트 후 수동 정리.
   4. 참조자 백필: `assistant.rag_group_id`/`project.rag_group_id`.
-  5. `ALTER ... SET NOT NULL`(document·embedding) 승격 + FK 제약 추가.
+  5. `ALTER ... SET NOT NULL`(document·embedding) 승격 + **인덱스 생성**(`idx_document_rag_group_id` 등).
+     **DB `FOREIGN KEY` 제약은 두지 않는다** — 존재·연쇄 정리는 앱(서비스/리포)이 책임(ADR-0034 관례).
 - 이름 컬럼(`document.rag_group`·`rag_embedding.rag_group`)은 전환 후 **비권위 라벨**로 잔존(드롭은 후속).
 
 ### G. 그랜트·공유 — 무변경
