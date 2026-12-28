@@ -187,8 +187,9 @@ ALTER TABLE llmonl.rag_embedding    ADD COLUMN IF NOT EXISTS rag_group_id TEXT;
 ALTER TABLE llmonl.project          ADD COLUMN IF NOT EXISTS rag_group_id TEXT;
 CREATE INDEX IF NOT EXISTS idx_document_rag_group_id ON llmonl.document (rag_group_id);
 CREATE INDEX IF NOT EXISTS idx_rag_embedding_rag_group_id ON llmonl.rag_embedding (rag_group_id);
--- ADR-0039 A3: 어시스턴트가 강제 지식 그룹을 id로 참조(기존 rag_group 이름 컬럼은 레거시로 잔존).
+-- ADR-0039 A3: 어시스턴트가 강제 지식 그룹을 id로 참조. A4에서 레거시 rag_group 이름 컬럼 드롭.
 ALTER TABLE llmonl.assistant ADD COLUMN IF NOT EXISTS rag_group_id TEXT;
+ALTER TABLE llmonl.assistant DROP COLUMN IF EXISTS rag_group;
 
 -- ADR-0039 A4: 이름 조인 폐기 — rag_key_config.group_id 도입 + document/embedding/project/key의 rag_group
 -- 이름 컬럼 드롭. 그룹 식별은 전부 group_id. 백필 후 드롭(멱등). 이름 인덱스는 컬럼 드롭 시 함께 사라짐.
