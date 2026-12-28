@@ -122,18 +122,14 @@ class RagRepository:
             stmt = stmt.where(Document.user_id == user_id)
         return list(self.session.exec(stmt.order_by(Document.created_at.desc())).all())
 
-    def list_documents_owned_or_shared(
-        self, *, rag_group: str, owner_id: int, rag_key: str | None = None
+    def list_documents_in_group(
+        self, group_id: str, *, rag_key: str | None = None
     ) -> list[Document]:
-        """그룹 소유자의 사유 문서 + 공유(user_id NULL) 문서 (ADR-0038 §G owner-scope).
-
-        이름(rag_group)만으로 조인하면 같은 테넌트의 **타 사용자 동명 그룹** 사유 문서까지
-        섞인다(UNIQUE는 user_id,name뿐). 소유자 사유 + 공유분으로 한정해 충돌 누출·오산을 막는다.
-        """
-        stmt = self._scoped(select(Document), Document).where(Document.rag_group == rag_group)
+        """그룹 id로 문서 조회 (ADR-0039 §D) — group_id가 정밀하므로 동명 충돌이 없다.
+        ADR-0038 §G owner-scope(소유자+공유 한정)를 대체. 테넌트 스코프는 _scoped가 강제."""
+        stmt = self._scoped(select(Document), Document).where(Document.rag_group_id == group_id)
         if rag_key is not None:
             stmt = stmt.where(Document.rag_key == rag_key)
-        stmt = stmt.where((Document.user_id == owner_id) | (Document.user_id.is_(None)))
         return list(self.session.exec(stmt.order_by(Document.created_at.desc())).all())
 
     def delete_document(self, doc: Document) -> None:
@@ -145,12 +141,9 @@ class RagRepository:
     def count_keys_in_group(self, user_id: int, group_name: str) -> int:
         return len(self.list_keys(user_id, rag_group=group_name))
 
-    def count_docs_in_group(self, rag_group: str) -> int:
-        return len(self.list_documents(rag_group=rag_group))
-
-    def count_docs_in_group_owned(self, owner_id: int, rag_group: str) -> int:
-        """그룹 표시용 doc_count — 소유자 사유 + 공유분 (ADR-0038 §G owner-scope)."""
-        return len(self.list_documents_owned_or_shared(rag_group=rag_group, owner_id=owner_id))
+    def count_docs_in_group_id(self, group_id: str) -> int:
+        """그룹 표시용 doc_count — group_id 정밀 집계 (ADR-0039 §D)."""
+        return len(self.list_documents_in_group(group_id))
 
     def count_docs_in_key(self, rag_key: str) -> int:
         return len(self.list_documents(rag_key=rag_key))
@@ -207,13 +200,15 @@ class RagRepository:
     def vector_search_group(
         self,
         *,
-        rag_group: str,
+        rag_group: str | None = None,
+        group_id: str | None = None,
         query_vector: list[float],
         limit: int = 5,
         user_id: int | None = None,
         visible_to: int | None = None,
     ) -> list[dict[str, Any]]:
-        """rag_group 내 유사 청크 검색 (pgvector 코사인). user_id 주면 소유 문서로 제한.
+        """그룹 내 유사 청크 검색 (pgvector 코사인). group_id를 주면 **id 기준**(ADR-0039 §E, 동명
+        충돌 없음), 아니면 rag_group 이름 기준(전환기 — 참여자가 group_id를 넘기기 전까지).
 
         테넌트 필터는 fail-closed(ADR-0038 §B) — current_tenant_id()가 미설정이면 예외로
         전역 검색을 막는다. 검색은 항상 요청 경로라 컨텍스트가 존재한다.
@@ -221,13 +216,17 @@ class RagRepository:
         visible_to를 주면 rag_type 가시성 분기(§B): `chatbot_shared`는 테넌트 전역, `user_isolated`는
         해당 사용자 소유 청크만 — 같은 테넌트 내 타인의 사유 지식이 검색/챗 주입에 섞이지 않게 한다.
         """
-        where = "re.rag_group = :rag_group AND re.tenant_id = :tid"
         params: dict[str, Any] = {
-            "rag_group": rag_group,
             "tid": current_tenant_id(),
             "q": _vec_literal(query_vector),
             "limit": limit,
         }
+        if group_id is not None:
+            where = "re.rag_group_id = :gid AND re.tenant_id = :tid"
+            params["gid"] = group_id
+        else:
+            where = "re.rag_group = :rag_group AND re.tenant_id = :tid"
+            params["rag_group"] = rag_group
         if user_id is not None:
             where += " AND d.user_id = :user_id"
             params["user_id"] = user_id

@@ -30,6 +30,8 @@ pytestmark = pytest.mark.skipif(not ping(), reason="DB 미도달 — RAG 통합 
 
 _DIM = 1536
 _RAG_MANAGE = frozenset({Capability.RAG_MANAGE})
+_UISO = RagType.USER_ISOLATED
+_CSHARE = RagType.CHATBOT_SHARED
 _CLEAN_TABLES = (
     "rag_embedding",
     "document",
@@ -48,13 +50,20 @@ def _ctx(tenant: str, caps: frozenset[str] = frozenset()) -> None:
 
 
 def _doc(
-    svc: RagService, *, group: str, key: str, rag_type: RagType, owner: int | None
+    svc: RagService,
+    *,
+    group: str,
+    key: str,
+    rag_type: RagType,
+    owner: int | None,
+    group_id: str | None = None,
 ) -> Document:
     return svc.repo.create_document(
         Document(
             user_id=owner,
             rag_key=key,
             rag_group=group,
+            rag_group_id=group_id,
             rag_type=rag_type,
             filename=f"{key}.txt",
             content="hello",
@@ -114,22 +123,24 @@ def test_managed_filter_excludes_provisioned_groups(db: Session, tenants: tuple[
     assert svc.repo.get_group(provisioned.id) is not None  # 단건 조회는 내부용으로 가능
 
 
-# ── §G owner-scope 카운트/조회 ──────────────────────────────────────────────
-def test_owner_scope_excludes_other_users_docs(db: Session, tenants: tuple[str, str]) -> None:
+# ── §G/ADR-0039 §D: group_id로 동명 그룹 완전 분리 (owner-scope 대체) ──────────
+def test_group_id_isolates_same_named_groups(db: Session, tenants: tuple[str, str]) -> None:
     ta, _tb = tenants
-    ua, ub = _user(90003, ta), _user(90004, ta)  # 같은 테넌트, 동명 그룹
+    ua, ub = _user(90003, ta), _user(90004, ta)  # 같은 테넌트, 동명 그룹(다른 group_id)
 
     _ctx(ta, _RAG_MANAGE)
     svc = RagService(db)
     ga = svc.create_group(ua, GroupCreateRequest(name="dup"))
-    _doc(svc, group="dup", key="a", rag_type=RagType.USER_ISOLATED, owner=ua.id)  # A 사유
-    _doc(svc, group="dup", key="shared", rag_type=RagType.CHATBOT_SHARED, owner=None)  # 공유
-    _doc(svc, group="dup", key="b", rag_type=RagType.USER_ISOLATED, owner=ub.id)  # B 사유
+    gb = svc.create_group(ub, GroupCreateRequest(name="dup"))
+    _doc(svc, group="dup", key="a", rag_type=_UISO, owner=ua.id, group_id=ga.id)
+    _doc(svc, group="dup", key="shared", rag_type=_CSHARE, owner=None, group_id=ga.id)
+    _doc(svc, group="dup", key="b", rag_type=_UISO, owner=ub.id, group_id=gb.id)
 
-    # owner-scope: A 사유 + 공유(NULL) = 2, B 사유 제외.
-    docs = svc.repo.list_documents_owned_or_shared(rag_group="dup", owner_id=ua.id)
-    assert {d.rag_key for d in docs} == {"a", "shared"}
-    assert svc.group_counts_for(ga)[1] == 2  # doc_count
+    # group_id 정밀 분리: ga는 a·shared, gb는 b. 이름이 같아도 안 섞인다.
+    assert {d.rag_key for d in svc.repo.list_documents_in_group(ga.id)} == {"a", "shared"}
+    assert {d.rag_key for d in svc.repo.list_documents_in_group(gb.id)} == {"b"}
+    assert svc.group_counts_for(ga)[1] == 2
+    assert svc.group_counts_for(gb)[1] == 1
 
 
 # ── §D capability 게이트 ────────────────────────────────────────────────────
@@ -138,7 +149,7 @@ def test_shared_upload_requires_rag_manage(db: Session, tenants: tuple[str, str]
     ua = _user(90005, ta)
     _ctx(ta, frozenset())  # rag:manage 없음
     req = DocumentUploadRequest(
-        rag_key="k", rag_group="g", rag_type=RagType.CHATBOT_SHARED, filename="f", content="c"
+        rag_key="k", rag_group="g", rag_type=_CSHARE, filename="f", content="c"
     )
     with pytest.raises(HTTPException) as ei:
         RagService(db).ingest_document(ua, req)
@@ -153,7 +164,7 @@ def test_group_sharing_grants_access(db: Session, tenants: tuple[str, str]) -> N
     _ctx(ta, _RAG_MANAGE)
     svc = RagService(db)
     g = svc.create_group(owner, GroupCreateRequest(name="team-kb"))
-    _doc(svc, group="team-kb", key="doc1", rag_type=RagType.USER_ISOLATED, owner=owner.id)
+    _doc(svc, group="team-kb", key="doc1", rag_type=_UISO, owner=owner.id, group_id=g.id)
     svc.set_group_shares(
         g.id,
         owner,
@@ -180,9 +191,10 @@ def test_search_visibility_branch(db: Session, tenants: tuple[str, str]) -> None
 
     _ctx(ta, _RAG_MANAGE)
     svc = RagService(db)
-    d_shared = _doc(svc, group="kb", key="s", rag_type=RagType.CHATBOT_SHARED, owner=None)
-    d_mine = _doc(svc, group="kb", key="m", rag_type=RagType.USER_ISOLATED, owner=ua.id)
-    d_other = _doc(svc, group="kb", key="o", rag_type=RagType.USER_ISOLATED, owner=ub.id)
+    g = svc.create_group(ua, GroupCreateRequest(name="kb"))
+    d_shared = _doc(svc, group="kb", key="s", rag_type=_CSHARE, owner=None, group_id=g.id)
+    d_mine = _doc(svc, group="kb", key="m", rag_type=_UISO, owner=ua.id, group_id=g.id)
+    d_other = _doc(svc, group="kb", key="o", rag_type=_UISO, owner=ub.id, group_id=g.id)
     pairs = (
         (d_shared, "chatbot_shared"),
         (d_mine, "user_isolated"),
@@ -193,15 +205,16 @@ def test_search_visibility_branch(db: Session, tenants: tuple[str, str]) -> None
             doc_id=d.id,
             rag_key=d.rag_key,
             rag_group="kb",
+            rag_group_id=g.id,
             rag_type=rt,
             chunks=["hello"],
             vectors=[vec],
         )
 
-    # visible_to=ua: 공유 + 본인 사유, 타인 사유 제외(§B).
-    hits = svc.repo.vector_search_group(rag_group="kb", query_vector=vec, visible_to=ua.id)
+    # group_id 검색 + visible_to=ua: 공유 + 본인 사유, 타인 사유 제외(§B·ADR-0039 §E).
+    hits = svc.repo.vector_search_group(group_id=g.id, query_vector=vec, visible_to=ua.id)
     assert {h["doc_id"] for h in hits} == {d_shared.id, d_mine.id}
 
     # 다른 테넌트 컨텍스트에서는 아무것도 안 보인다(§A·§B tenant 필터).
     _ctx(tb, _RAG_MANAGE)
-    assert RagService(db).repo.vector_search_group(rag_group="kb", query_vector=vec) == []
+    assert RagService(db).repo.vector_search_group(group_id=g.id, query_vector=vec) == []

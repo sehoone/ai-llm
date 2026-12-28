@@ -148,9 +148,11 @@ class ProjectService:
     # ── 지식 (rag 재사용) ──
     def list_knowledge(self, project_id: str, user: User) -> list[Document]:
         # 공유 멤버 read-through (ADR-0037 §279 / ADR-0038 §F): 프로젝트 접근자면 소유 여부와
-        # 무관하게 지식 열람. project rag_group은 전역 고유라 이름 충돌 누출이 없다.
+        # 무관하게 지식 열람. 프로젝트 전용 그룹(rag_group_id)으로 조회 — group_id 정밀(ADR-0039).
         p = self.get_accessible(project_id, user)
-        return RagService(self.session).list_group_documents(p.rag_group, p.rag_key)
+        if not p.rag_group_id:
+            return []
+        return RagService(self.session).list_group_documents(p.rag_group_id)
 
     def add_knowledge(self, project_id: str, user: User, filename: str, content: str) -> Document:
         p = self.get_owned(project_id, user)

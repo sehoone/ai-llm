@@ -94,10 +94,10 @@ class RagService:
         return self.group_counts_for(g)
 
     def group_counts_for(self, g: RagGroupConfig) -> tuple[int, int]:
-        """그룹 소유자 기준 카운트 (ADR-0038 §G owner-scope) — 타 사용자 동명 그룹 혼입 제외."""
+        """그룹 카운트 — doc_count는 group_id 정밀 집계(ADR-0039 §D). 동명 충돌 없음."""
         return (
             self.repo.count_keys_in_group(g.user_id, g.name),
-            self.repo.count_docs_in_group_owned(g.user_id, g.name),
+            self.repo.count_docs_in_group_id(g.id),
         )
 
     # ── 프로비저닝 (ADR-0039 §B) — 상위 리소스(프로젝트 등)가 전용 그룹/키 생성 ──
@@ -141,13 +141,13 @@ class RagService:
         return out
 
     def list_accessible_group_documents(self, group_id: str, user: User) -> list[Document]:
-        """소유자/공유 수신자가 보는 그룹 문서 — owner-pinned (ADR-0038 §G).
+        """소유자/공유 수신자가 보는 그룹 문서 (ADR-0039 §D).
 
-        get_accessible_group로 접근을 가드한 뒤, 그룹 소유자의 문서(+공유분)만 반환한다. 이름이
-        아닌 소유자 기준이라 타 사용자 동명 그룹 문서가 섞이지 않는다(충돌 누출 차단).
+        get_accessible_group로 접근을 가드한 뒤 group_id로 문서를 조회한다. group_id가 정밀하므로
+        타 사용자 동명 그룹 문서가 섞이지 않는다(owner-pin 불필요).
         """
         g = self.get_accessible_group(group_id, user)
-        return self.repo.list_documents_owned_or_shared(rag_group=g.name, owner_id=g.user_id)
+        return self.repo.list_documents_in_group(g.id)
 
     def list_group_shares(self, group_id: str, user: User) -> list[ResourceGrant]:
         self._owned_group(group_id, user)  # 소유자·SYSADMIN만 공유 편집·조회
@@ -246,14 +246,13 @@ class RagService:
         scope = None if user.role.is_admin else user.id
         return self.repo.list_documents(rag_group=rag_group, rag_key=rag_key, user_id=scope)
 
-    def list_group_documents(self, rag_group: str, rag_key: str) -> list[Document]:
-        """상위 인가가 끝난 호출자(프로젝트 공유 멤버 등)용 그룹/키 문서 목록 (ADR-0038 §F).
+    def list_group_documents(self, group_id: str) -> list[Document]:
+        """상위 인가가 끝난 호출자(프로젝트 공유 멤버 등)용 그룹 문서 목록 (ADR-0039 §D).
 
-        user_id를 무시하고 그룹/키로만 스코프 — 프로젝트 지식 read-through(ADR-0037 §279).
-        프로젝트 rag_group은 project_<id>로 전역 고유라 이름 충돌 누출이 없다. 테넌트 경계는
-        repo의 _scoped가 강제한다. (일반 카탈로그 조회는 list_documents를 쓸 것.)
+        user_id를 무시하고 group_id로만 스코프 — 프로젝트 지식 read-through(ADR-0037 §279).
+        group_id가 정밀하므로 이름 충돌 없음. 테넌트 경계는 repo의 _scoped가 강제한다.
         """
-        return self.repo.list_documents(rag_group=rag_group, rag_key=rag_key)
+        return self.repo.list_documents_in_group(group_id)
 
     def delete_document(self, user: User, doc_id: int) -> None:
         doc = self.repo.get_document(doc_id)
