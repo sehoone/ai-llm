@@ -174,6 +174,41 @@ CREATE INDEX IF NOT EXISTS idx_rag_embedding_doc_id ON llmonl.rag_embedding (doc
 CREATE INDEX IF NOT EXISTS idx_rag_embedding_rag_group ON llmonl.rag_embedding (rag_group);
 CREATE INDEX IF NOT EXISTS idx_rag_embedding_rag_key ON llmonl.rag_embedding (rag_key);
 
+-- rag_type 'natural_search' 제거 (ADR-0038 §E) — 레거시 행을 chatbot_shared로 이관. 멱등.
+UPDATE llmonl.document      SET rag_type = 'chatbot_shared' WHERE rag_type = 'natural_search';
+UPDATE llmonl.rag_embedding SET rag_type = 'chatbot_shared' WHERE rag_type = 'natural_search';
+UPDATE llmonl.rag_key_config SET rag_type = 'chatbot_shared' WHERE rag_type = 'natural_search';
+
+-- ADR-0039 A1: 그룹 식별자 정규화 — group_id 참조 컬럼(논리 FK, DB FOREIGN KEY 제약 없음 — ADR-0034
+-- 느슨 결합) + managed 플래그. managed=false는 시스템 프로비저닝(프로젝트 전용 그룹) → admin 목록 제외.
+ALTER TABLE llmonl.rag_group_config ADD COLUMN IF NOT EXISTS managed BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE llmonl.document         ADD COLUMN IF NOT EXISTS rag_group_id TEXT;
+ALTER TABLE llmonl.rag_embedding    ADD COLUMN IF NOT EXISTS rag_group_id TEXT;
+ALTER TABLE llmonl.project          ADD COLUMN IF NOT EXISTS rag_group_id TEXT;
+CREATE INDEX IF NOT EXISTS idx_document_rag_group_id ON llmonl.document (rag_group_id);
+CREATE INDEX IF NOT EXISTS idx_rag_embedding_rag_group_id ON llmonl.rag_embedding (rag_group_id);
+-- ADR-0039 A3: 어시스턴트가 강제 지식 그룹을 id로 참조. A4에서 레거시 rag_group 이름 컬럼 드롭.
+ALTER TABLE llmonl.assistant ADD COLUMN IF NOT EXISTS rag_group_id TEXT;
+ALTER TABLE llmonl.assistant DROP COLUMN IF EXISTS rag_group;
+
+-- ADR-0039 A4: 이름 조인 폐기 — rag_key_config.group_id 도입 + document/embedding/project/key의 rag_group
+-- 이름 컬럼 드롭. 그룹 식별은 전부 group_id. 백필 후 드롭(멱등). 이름 인덱스는 컬럼 드롭 시 함께 사라짐.
+ALTER TABLE llmonl.rag_key_config ADD COLUMN IF NOT EXISTS group_id TEXT;
+UPDATE llmonl.rag_key_config k SET group_id = g.id
+  FROM llmonl.rag_group_config g
+  WHERE k.group_id IS NULL AND g.tenant_id = k.tenant_id AND g.user_id = k.user_id AND g.name = k.rag_group;
+UPDATE llmonl.document d SET rag_group_id = g.id
+  FROM llmonl.rag_group_config g
+  WHERE d.rag_group_id IS NULL AND g.tenant_id = d.tenant_id AND g.name = d.rag_group
+    AND (g.user_id = d.user_id OR d.user_id IS NULL);
+UPDATE llmonl.rag_embedding e SET rag_group_id = d.rag_group_id
+  FROM llmonl.document d WHERE e.rag_group_id IS NULL AND e.doc_id = d.id;
+CREATE INDEX IF NOT EXISTS idx_rag_key_config_group_id ON llmonl.rag_key_config (group_id);
+ALTER TABLE llmonl.rag_key_config DROP COLUMN IF EXISTS rag_group;
+ALTER TABLE llmonl.document        DROP COLUMN IF EXISTS rag_group;
+ALTER TABLE llmonl.rag_embedding   DROP COLUMN IF EXISTS rag_group;
+ALTER TABLE llmonl.project         DROP COLUMN IF EXISTS rag_group;
+
 -- artifact 도메인 (ADR-0013): 스트리밍 산출물 + 버전관리 + 공개 링크.
 -- FK 없음 — 연쇄 정리는 앱(세션 삭제 → delete_session_artifacts; 아티팩트 삭제 → version/data 정리).
 CREATE TABLE IF NOT EXISTS llmonl.artifact (

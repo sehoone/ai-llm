@@ -218,14 +218,14 @@ export async function streamMessage(
   signal?: AbortSignal,
   files?: FileAttachment[],
   llmResourceId?: number | null,
-  ragGroup?: string | null,
+  ragGroupId?: string | null,
   skillIds?: string[]
 ): Promise<void> {
   // SSE는 fetch(postStream) — axios 요청 인터셉터를 안 타므로 여기서 camel→snake 변환.
   const body: Record<string, unknown> = { content };
   if (files && files.length) body.files = files;
   if (llmResourceId != null) body.llmResourceId = llmResourceId;
-  if (ragGroup) body.ragGroup = ragGroup;
+  if (ragGroupId) body.ragGroupId = ragGroupId;
   if (skillIds && skillIds.length) body.skillIds = skillIds;
   await runStream(
     `${BASE}/sessions/${sessionId}/messages`,

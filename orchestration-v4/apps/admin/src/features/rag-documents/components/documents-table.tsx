@@ -18,6 +18,7 @@ interface DocumentsTableProps {
   deletingId: number | null;
   onDelete: (id: number) => void;
   onView: (doc: DocumentResponse) => void;
+  groupNames: Record<string, string>; // group_id → name (ADR-0039 — 표시용 해석)
 }
 
 export function DocumentsTable({
@@ -26,6 +27,7 @@ export function DocumentsTable({
   deletingId,
   onDelete,
   onView,
+  groupNames,
 }: DocumentsTableProps) {
   if (loading) {
     return (
@@ -71,7 +73,7 @@ export function DocumentsTable({
                 <Badge variant='outline'>{doc.ragType}</Badge>
               </TableCell>
               <TableCell>{doc.ragKey}</TableCell>
-              <TableCell>{doc.ragGroup}</TableCell>
+              <TableCell>{groupNames[doc.ragGroupId] ?? doc.ragGroupId}</TableCell>
               <TableCell>—</TableCell>
               <TableCell>
                 <div className='flex items-center gap-2 text-muted-foreground'>

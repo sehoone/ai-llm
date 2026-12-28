@@ -7,6 +7,14 @@ export type RagKey = Camel<Schemas['KeyResponse']>;
 export type DocumentResponse = Camel<Schemas['DocumentResponse']>;
 export type DocumentDetailResponse = DocumentResponse & { content: string };
 
+// 지식 격리 타입 — 백엔드 enum(ADR-0038 §E)에서 파생. task gen-types 후 'user_isolated'|'chatbot_shared'
+// 로 강화됨(natural_search 제거). 수기 리터럴 금지 — 백엔드가 유일 진실원(ADR-0003).
+export type RagType = NonNullable<Camel<Schemas['DocumentUploadRequest']>['ragType']>;
+
+// 그룹 개인 공유 (ADR-0038 §F) — 범용 grant 재사용. subjectType: all | role | user | group.
+export type Grant = Camel<Schemas['GrantResponse']>;
+export type GrantInput = Camel<Schemas['GrantInput']>;
+
 export interface CreateGroupData {
   name: string;
   description?: string;
@@ -21,13 +29,13 @@ export interface UpdateGroupData {
 
 export interface CreateKeyData {
   ragKey: string;
-  ragGroup: string;
+  groupId: string; // ADR-0039 A4 — 소속 그룹 id
   description?: string;
   ragType?: string;
 }
 
 export interface UpdateKeyData {
-  ragGroup?: string;
+  groupId?: string;
   description?: string;
   ragType?: string;
 }
@@ -36,8 +44,8 @@ export interface UpdateKeyData {
 export interface DocumentUploadParams {
   file: File;
   ragKey: string;
-  ragGroup: string;
-  ragType: 'user_isolated' | 'chatbot_shared' | 'natural_search';
+  groupId: string; // ADR-0039 A4 — 소속 그룹 id
+  ragType: RagType;
   tags?: string;
 }
 
@@ -61,9 +69,23 @@ export const ragApi = {
   listGroupKeys: async (groupId: string): Promise<RagKey[]> =>
     (await api.get<RagKey[]>(`${BASE}/groups/${groupId}/keys`)).data,
 
+  // ── 그룹 공유 (ADR-0038 §F) ───────────────────────────────────────────────
+  listSharedGroups: async (): Promise<RagGroup[]> =>
+    (await api.get<RagGroup[]>(`${BASE}/groups/shared`)).data,
+
+  listGroupShares: async (groupId: string): Promise<Grant[]> =>
+    (await api.get<Grant[]>(`${BASE}/groups/${groupId}/shares`)).data,
+
+  setGroupShares: async (groupId: string, grants: GrantInput[]): Promise<void> => {
+    await api.put(`${BASE}/groups/${groupId}/shares`, { grants });
+  },
+
+  listGroupDocuments: async (groupId: string): Promise<DocumentResponse[]> =>
+    (await api.get<DocumentResponse[]>(`${BASE}/groups/${groupId}/documents`)).data,
+
   // ── Keys ────────────────────────────────────────────────────────────────
-  listKeys: async (ragGroup?: string): Promise<RagKey[]> => {
-    const params = ragGroup ? `?rag_group=${encodeURIComponent(ragGroup)}` : '';
+  listKeys: async (groupId?: string): Promise<RagKey[]> => {
+    const params = groupId ? `?group_id=${encodeURIComponent(groupId)}` : '';
     return (await api.get<RagKey[]>(`${BASE}/keys${params}`)).data;
   },
 
@@ -82,7 +104,7 @@ export const ragApi = {
     const formData = new FormData();
     formData.append('file', params.file);
     formData.append('rag_key', params.ragKey);
-    formData.append('rag_group', params.ragGroup);
+    formData.append('group_id', params.groupId);
     formData.append('rag_type', params.ragType);
     if (params.tags) formData.append('tags', params.tags);
 

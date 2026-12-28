@@ -30,7 +30,7 @@ class Project(SQLModel, table=True):
     description: str | None = Field(default=None)
     instructions: str = Field(default="")
     rag_key: str = Field(default_factory=lambda: f"project_{uuid.uuid4().hex}")
-    rag_group: str = Field(default="")
+    rag_group_id: str | None = Field(default=None, index=True)  # 전용 그룹 id (ADR-0039)
     icon: str = Field(default="folder")
     color: str = Field(default="#6366f1")
     created_at: NaiveDatetime = Field(default_factory=datetime.utcnow)

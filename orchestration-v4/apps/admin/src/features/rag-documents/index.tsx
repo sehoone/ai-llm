@@ -11,6 +11,7 @@ import {
   type RagKey,
 } from '@/api/rag';
 import { logger } from '@/lib/logger';
+import { useTenantStore } from '@/stores/tenant-store';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -41,6 +42,12 @@ export default function RagDocuments() {
   const [search, setSearch] = useState('');
   const [ragType, setRagType] = useState('');
 
+  // capability 가드 (ADR-0038 §H) — 서버가 rag:manage를 강제(§D)하므로 이건 UX 방어.
+  // 캡은 /auth/me로 비동기 로드되므로, 로드 완료(비어있지 않음) 후에만 차단해 flash를 피한다.
+  const capabilities = useTenantStore((s) => s.capabilities);
+  const canManage = capabilities.includes('rag:manage');
+  const capsLoaded = capabilities.length > 0;
+
   const fetchDocuments = async () => {
     setLoading(true);
     try {
@@ -68,17 +75,18 @@ export default function RagDocuments() {
   };
 
   useEffect(() => {
-    // 마운트 시 1회 로드 — 의도된 패턴(향후 react-query 전환 대상)
+    // rag:manage 보유 시에만 로드(미보유는 서버 403) — 캡 로드 후 1회.
+    if (!canManage) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchDocuments();
     fetchGroupsAndKeys();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [canManage]);
 
   const filteredDocuments = useMemo(() => {
     let docs = documents;
     if (selected.type === 'group')
-      docs = docs.filter((d) => d.ragGroup === selected.groupName);
+      docs = docs.filter((d) => d.ragGroupId === selected.groupId);
     if (selected.type === 'index')
       docs = docs.filter((d) => d.ragKey === selected.indexKey);
     if (search)
@@ -128,14 +136,30 @@ export default function RagDocuments() {
   };
 
   const uploadDefaults = useMemo(() => {
-    if (selected.type === 'group') return { defaultGroup: selected.groupName };
+    if (selected.type === 'group') return { defaultGroup: selected.groupId };
     if (selected.type === 'index')
       return {
-        defaultGroup: selected.groupName,
+        defaultGroup: selected.groupId,
         defaultKey: selected.indexKey,
       };
     return {};
   }, [selected]);
+
+  const groupNames = useMemo(
+    () => Object.fromEntries(groups.map((g) => [g.id, g.name])),
+    [groups]
+  );
+
+  if (capsLoaded && !canManage) {
+    return (
+      <div className='flex flex-col gap-2 p-4 md:p-8'>
+        <h2 className='text-3xl font-bold tracking-tight'>RAG Documents</h2>
+        <p className='text-muted-foreground'>
+          이 페이지에 접근하려면 &apos;rag:manage&apos; 권한이 필요합니다.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className='flex flex-col gap-4 p-4 md:p-8'>
@@ -184,7 +208,6 @@ export default function RagDocuments() {
               <option value=''>전체 타입</option>
               <option value='user_isolated'>User Isolated</option>
               <option value='chatbot_shared'>Chatbot Shared</option>
-              <option value='natural_search'>Natural Search</option>
             </select>
             <span className='ml-auto text-sm text-muted-foreground'>
               {filteredDocuments.length}개
@@ -197,6 +220,7 @@ export default function RagDocuments() {
             deletingId={deletingId}
             onDelete={handleDelete}
             onView={handleView}
+            groupNames={groupNames}
           />
         </div>
       </div>
@@ -209,6 +233,7 @@ export default function RagDocuments() {
         }}
         viewDoc={viewDoc}
         viewLoading={viewLoading}
+        groupNames={groupNames}
       />
 
       <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>

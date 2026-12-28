@@ -44,7 +44,7 @@ class AssistantCreateRequest(BaseModel):
     color: str = Field(default="#6366f1", max_length=20)
     instructions: str = Field(default="", max_length=20000)
     llm_resource_id: int | None = None
-    rag_group: str | None = None
+    rag_group_id: str | None = None
     sort_order: int = 0
 
 
@@ -56,7 +56,7 @@ class AssistantUpdateRequest(BaseModel):
     color: str | None = Field(default=None, max_length=20)
     instructions: str | None = Field(default=None, max_length=20000)
     llm_resource_id: int | None = None
-    rag_group: str | None = None
+    rag_group_id: str | None = None
     status: str | None = Field(default=None, pattern="^(draft|published|deprecated)$")
     sort_order: int | None = None
 
@@ -72,7 +72,7 @@ class AssistantResponse(BaseModel):
     color: str
     instructions: str
     llm_resource_id: int | None
-    rag_group: str | None
+    rag_group_id: str | None
     status: str
     sort_order: int
     author_id: int | None
@@ -93,7 +93,7 @@ class AssistantResponse(BaseModel):
             color=a.color,
             instructions=a.instructions,
             llm_resource_id=a.llm_resource_id,
-            rag_group=a.rag_group,
+            rag_group_id=a.rag_group_id,
             status=a.status,
             sort_order=a.sort_order,
             author_id=a.author_id,

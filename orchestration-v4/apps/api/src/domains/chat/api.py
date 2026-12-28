@@ -142,7 +142,7 @@ async def send_message(
     svc = ChatService(session)
     svc.validate_files(req.files)  # 스트림 시작 전 검증 → 깔끔한 400
     stream = svc.stream_message(
-        session_id, user, req.content, req.llm_resource_id, req.rag_group, req.files, req.skill_ids
+        session_id, user, req.content, req.llm_resource_id, req.rag_group_id, req.files, req.skill_ids
     )
     return _sse_response(stream)
 

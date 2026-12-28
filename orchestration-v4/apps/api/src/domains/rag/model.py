@@ -9,9 +9,22 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from enum import StrEnum
 
 from pydantic import NaiveDatetime
 from sqlmodel import Field, SQLModel
+
+
+class RagType(StrEnum):
+    """지식 격리 타입 (ADR-0038 §E). 격리 판정의 단일 기준 — user_id는 소유자 기록용.
+
+    - USER_ISOLATED: 소유자 + §F grant 접근자만 (프로젝트 지식 포함).
+    - CHATBOT_SHARED: 테넌트 전역 (기본).
+    (과거 검색전용 타입은 §E로 제거 — 레거시 행은 chatbot_shared로 이관.)
+    """
+
+    USER_ISOLATED = "user_isolated"
+    CHATBOT_SHARED = "chatbot_shared"
 
 
 def _uuid() -> str:
@@ -28,6 +41,8 @@ class RagGroupConfig(SQLModel, table=True):
     name: str = Field(index=True)
     description: str | None = Field(default=None)
     color: str = Field(default="#6366f1")
+    # ADR-0039: true=admin 저작 지식베이스(목록 노출), false=시스템 프로비저닝(프로젝트 전용, 제외).
+    managed: bool = Field(default=True)
     created_at: NaiveDatetime = Field(default_factory=datetime.utcnow)
     updated_at: NaiveDatetime | None = Field(default=None)
 
@@ -40,7 +55,7 @@ class RagKeyConfig(SQLModel, table=True):
     tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     user_id: int = Field(index=True)
     rag_key: str = Field(index=True)
-    rag_group: str = Field(index=True)
+    group_id: str = Field(index=True)  # ADR-0039 A4 — 소속 그룹 id (이름 조인 폐기)
     description: str | None = Field(default=None)
     rag_type: str = Field(default="chatbot_shared")
     created_at: NaiveDatetime = Field(default_factory=datetime.utcnow)
@@ -55,7 +70,8 @@ class Document(SQLModel, table=True):
     tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
     user_id: int | None = Field(default=None, index=True)  # NULL = chatbot_shared
     rag_key: str = Field(index=True)
-    rag_group: str = Field(index=True)
+    # ADR-0039 A4: 그룹 참조 컬럼(논리 FK, DB 제약 없음). 이름 컬럼 드롭 — 조인/스코프는 id.
+    rag_group_id: str = Field(index=True)
     rag_type: str
     filename: str
     content: str

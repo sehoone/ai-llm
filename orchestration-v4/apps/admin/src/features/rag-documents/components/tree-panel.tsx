@@ -8,6 +8,7 @@ import {
   Layers,
   Plus,
   Pencil,
+  Share2,
   Trash2,
   Database,
 } from 'lucide-react';
@@ -37,11 +38,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { GroupShareDialog } from './group-share-dialog';
 
 export type SelectedNode =
   | { type: 'all' }
-  | { type: 'group'; groupName: string }
-  | { type: 'index'; groupName: string; indexKey: string };
+  | { type: 'group'; groupId: string }
+  | { type: 'index'; groupId: string; indexKey: string };
 
 interface TreePanelProps {
   groups: RagGroup[];
@@ -173,24 +175,24 @@ function IndexFormDialog({
   onClose: () => void;
   initial?: RagKey;
   groups: RagGroup[];
-  defaultGroup?: string;
+  defaultGroup?: string; // group id
   onSave: () => void;
 }) {
   const [ragKey, setRagKey] = useState(initial?.ragKey ?? '');
-  const [ragGroup, setRagGroup] = useState(
-    initial?.ragGroup ?? defaultGroup ?? groups[0]?.name ?? ''
+  const [groupId, setGroupId] = useState(
+    initial?.groupId ?? defaultGroup ?? groups[0]?.id ?? ''
   );
   const [description, setDescription] = useState(initial?.description ?? '');
   const [ragType, setRagType] = useState(initial?.ragType ?? 'chatbot_shared');
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
-    if (!ragKey.trim() || !ragGroup.trim()) return;
+    if (!ragKey.trim() || !groupId) return;
     setSaving(true);
     try {
       if (initial) {
         await ragApi.updateKey(initial.id, {
-          ragGroup: ragGroup.trim(),
+          groupId,
           description: description.trim() || undefined,
           ragType: ragType,
         });
@@ -198,7 +200,7 @@ function IndexFormDialog({
       } else {
         await ragApi.createKey({
           ragKey: ragKey.trim(),
-          ragGroup: ragGroup.trim(),
+          groupId,
           description: description.trim() || undefined,
           ragType: ragType,
         });
@@ -235,25 +237,17 @@ function IndexFormDialog({
           </div>
           <div className='flex flex-col gap-1.5'>
             <Label>그룹 *</Label>
-            {groups.length > 0 ? (
-              <select
-                className='flex h-9 w-full items-center rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:ring-1 focus:ring-ring focus:outline-none'
-                value={ragGroup}
-                onChange={(e) => setRagGroup(e.target.value)}
-              >
-                {groups.map((g) => (
-                  <option key={g.id} value={g.name}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <Input
-                value={ragGroup}
-                onChange={(e) => setRagGroup(e.target.value)}
-                placeholder='그룹 이름'
-              />
-            )}
+            <select
+              className='flex h-9 w-full items-center rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:ring-1 focus:ring-ring focus:outline-none'
+              value={groupId}
+              onChange={(e) => setGroupId(e.target.value)}
+            >
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
           </div>
           <div className='flex flex-col gap-1.5'>
             <Label>타입</Label>
@@ -264,7 +258,6 @@ function IndexFormDialog({
             >
               <option value='chatbot_shared'>Chatbot Shared</option>
               <option value='user_isolated'>User Isolated</option>
-              <option value='natural_search'>Natural Search</option>
             </select>
           </div>
           <div className='flex flex-col gap-1.5'>
@@ -283,7 +276,7 @@ function IndexFormDialog({
           </Button>
           <Button
             onClick={handleSave}
-            disabled={saving || !ragKey.trim() || !ragGroup.trim()}
+            disabled={saving || !ragKey.trim() || !groupId}
           >
             저장
           </Button>
@@ -395,7 +388,7 @@ function IndexRow({
         onClick={() =>
           onSelect({
             type: 'index',
-            groupName: idx.ragGroup,
+            groupId: idx.groupId,
             indexKey: idx.ragKey,
           })
         }
@@ -460,13 +453,14 @@ function GroupRow({
 }) {
   const [expanded, setExpanded] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [addIndexOpen, setAddIndexOpen] = useState(false);
 
-  const groupKeys = keys.filter((k) => k.ragGroup === group.name);
+  const groupKeys = keys.filter((k) => k.groupId === group.id);
   const isSelected =
-    selected.type === 'group' && selected.groupName === group.name;
+    selected.type === 'group' && selected.groupId === group.id;
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -491,7 +485,7 @@ function GroupRow({
             'group mx-1 flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5',
             isSelected ? 'bg-primary/10' : 'hover:bg-muted/50'
           )}
-          onClick={() => onSelect({ type: 'group', groupName: group.name })}
+          onClick={() => onSelect({ type: 'group', groupId: group.id })}
         >
           <button
             type='button'
@@ -540,6 +534,7 @@ function GroupRow({
               size='icon'
               variant='ghost'
               className='h-5 w-5'
+              title='수정'
               onClick={() => setEditOpen(true)}
             >
               <Pencil className='h-3 w-3' />
@@ -547,7 +542,17 @@ function GroupRow({
             <Button
               size='icon'
               variant='ghost'
+              className='h-5 w-5'
+              title='공유'
+              onClick={() => setShareOpen(true)}
+            >
+              <Share2 className='h-3 w-3' />
+            </Button>
+            <Button
+              size='icon'
+              variant='ghost'
               className='h-5 w-5 text-destructive hover:text-destructive'
+              title='삭제'
               onClick={() => setDeleteOpen(true)}
             >
               <Trash2 className='h-3 w-3' />
@@ -574,11 +579,16 @@ function GroupRow({
         initial={group}
         onSave={onRefresh}
       />
+      <GroupShareDialog
+        group={group}
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+      />
       <IndexFormDialog
         open={addIndexOpen}
         onClose={() => setAddIndexOpen(false)}
         groups={groups}
-        defaultGroup={group.name}
+        defaultGroup={group.id}
         onSave={onRefresh}
       />
 

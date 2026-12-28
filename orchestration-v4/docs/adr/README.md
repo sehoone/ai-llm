@@ -52,6 +52,8 @@ orchestration-v4의 주요 아키텍처 결정을 기록합니다. 각 ADR은 �
 | [0035](0035-role-model-and-assistant-access-scope.md) | 역할 3단계 재편 + 어시스턴트 전체접근 (wildcard grant) | Accepted |
 | [0036](0036-chat-code-interpreter.md) | 챗 호스티드 code interpreter (Azure Responses API + per-assistant 내장도구) | Accepted |
 | [0037](0037-multi-tenancy.md) | 멀티테넌시 + 테넌트 RBAC — 회사 단위 격리·커스텀 역할·권한·교차 테넌트 위임·공유·메뉴관리 | Proposed |
+| [0038](0038-rag-tenancy-and-permissions.md) | RAG 테넌시·권한·공유 정합 — rag 도메인을 ADR-0037 격리 계약(읽기 스코프·capability·grant)에 맞춤 | Accepted (§G는 0039가 개정) |
+| [0039](0039-rag-group-identity-normalization.md) | RAG 그룹 식별자 정규화 — 이름 조인 → rag_group_config.id 참조(논리 FK) (프로젝트 config-backed, 0038 §G 대체) | Accepted |
 
 ## 관련 문서
 

@@ -11,12 +11,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-// RAG 지식베이스 선택 (ADR-0012) — 선택 시 rag_group으로 챗에 컨텍스트 사전 주입. 그룹 없으면 미표시.
+// RAG 지식베이스 선택 (ADR-0012/0039) — 선택 시 group_id로 챗에 컨텍스트 사전 주입. 그룹 없으면 미표시.
 export function RagSelector() {
   const [groups, setGroups] = React.useState<RagGroup[]>([]);
-  const selected = useChatStore((s) => s.selectedRagGroup);
+  const selected = useChatStore((s) => s.selectedRagGroup); // group_id
   const setSelected = useChatStore((s) => s.setSelectedRagGroup);
   const sending = useChatStore((s) => s.sending);
+  const selectedName = groups.find((g) => g.id === selected)?.name;
 
   React.useEffect(() => {
     ragApi
@@ -41,7 +42,7 @@ export function RagSelector() {
         >
           <Database className='size-3.5' />
           <span className='max-w-[120px] truncate'>
-            {selected || '지식베이스'}
+            {selectedName || '지식베이스'}
           </span>
           <ChevronDown className='size-3.5' />
         </button>
@@ -51,7 +52,7 @@ export function RagSelector() {
           사용 안 함
         </DropdownMenuItem>
         {groups.map((g) => (
-          <DropdownMenuItem key={g.id} onClick={() => setSelected(g.name)}>
+          <DropdownMenuItem key={g.id} onClick={() => setSelected(g.id)}>
             {g.name}
             <span className='ms-auto text-xs text-muted-foreground'>
               {g.docCount}

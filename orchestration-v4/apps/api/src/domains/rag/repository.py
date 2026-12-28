@@ -8,8 +8,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlmodel import Session, select
 
-from src.core.tenant import current_tenant_id
-from src.domains.rag.model import Document, RagGroupConfig, RagKeyConfig
+from src.core.tenant import current_tenant_id, current_tenant_id_optional
+from src.domains.rag.model import Document, RagGroupConfig, RagKeyConfig, RagType
 
 
 def _vec_literal(vec: list[float]) -> str:
@@ -20,6 +20,17 @@ class RagRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
+    def _scoped(self, stmt, model):
+        """요청 테넌트 컨텍스트가 있으면 tenant_id로 필터(ADR-0038 §A / ADR-0037 §A5).
+        컨텍스트 없는 워커·기동은 무필터 — 요청 경로만 스코프(assistant·llm_resource 동형)."""
+        tid = current_tenant_id_optional()
+        return stmt.where(model.tenant_id == tid) if tid is not None else stmt
+
+    def _tenant_ok(self, obj) -> bool:
+        """단건 조회 테넌트 검증(ADR-0038 §C) — 컨텍스트 있으면 tenant_id 일치 필수(IDOR 차단)."""
+        tid = current_tenant_id_optional()
+        return obj is not None and (tid is None or obj.tenant_id == tid)
+
     # ── 그룹 ──
     def create_group(self, group: RagGroupConfig) -> RagGroupConfig:
         self.session.add(group)
@@ -28,13 +39,15 @@ class RagRepository:
         return group
 
     def get_group(self, group_id: str) -> RagGroupConfig | None:
-        return self.session.get(RagGroupConfig, group_id)
+        obj = self.session.get(RagGroupConfig, group_id)
+        return obj if self._tenant_ok(obj) else None
 
     def list_groups(self, user_id: int) -> list[RagGroupConfig]:
+        # admin 카탈로그 — managed 그룹만(ADR-0039). 프로젝트 전용(managed=false)은 제외.
         return list(
             self.session.exec(
-                select(RagGroupConfig)
-                .where(RagGroupConfig.user_id == user_id)
+                self._scoped(select(RagGroupConfig), RagGroupConfig)
+                .where(RagGroupConfig.user_id == user_id, RagGroupConfig.managed.is_(True))
                 .order_by(RagGroupConfig.created_at.desc())
             ).all()
         )
@@ -58,12 +71,14 @@ class RagRepository:
         return key
 
     def get_key(self, key_id: str) -> RagKeyConfig | None:
-        return self.session.get(RagKeyConfig, key_id)
+        obj = self.session.get(RagKeyConfig, key_id)
+        return obj if self._tenant_ok(obj) else None
 
-    def list_keys(self, user_id: int, rag_group: str | None = None) -> list[RagKeyConfig]:
-        stmt = select(RagKeyConfig).where(RagKeyConfig.user_id == user_id)
-        if rag_group is not None:
-            stmt = stmt.where(RagKeyConfig.rag_group == rag_group)
+    def list_keys(self, user_id: int, group_id: str | None = None) -> list[RagKeyConfig]:
+        stmt = self._scoped(select(RagKeyConfig), RagKeyConfig)
+        stmt = stmt.where(RagKeyConfig.user_id == user_id)
+        if group_id is not None:
+            stmt = stmt.where(RagKeyConfig.group_id == group_id)
         return list(self.session.exec(stmt.order_by(RagKeyConfig.created_at.desc())).all())
 
     def save_key(self, key: RagKeyConfig) -> RagKeyConfig:
@@ -85,18 +100,29 @@ class RagRepository:
         return doc
 
     def get_document(self, doc_id: int) -> Document | None:
-        return self.session.get(Document, doc_id)
+        obj = self.session.get(Document, doc_id)
+        return obj if self._tenant_ok(obj) else None
 
     def list_documents(
-        self, *, rag_group: str | None = None, rag_key: str | None = None, user_id: int | None = None
+        self, *, group_id: str | None = None, rag_key: str | None = None, user_id: int | None = None
     ) -> list[Document]:
-        stmt = select(Document)
-        if rag_group is not None:
-            stmt = stmt.where(Document.rag_group == rag_group)
+        stmt = self._scoped(select(Document), Document)
+        if group_id is not None:
+            stmt = stmt.where(Document.rag_group_id == group_id)
         if rag_key is not None:
             stmt = stmt.where(Document.rag_key == rag_key)
         if user_id is not None:
             stmt = stmt.where(Document.user_id == user_id)
+        return list(self.session.exec(stmt.order_by(Document.created_at.desc())).all())
+
+    def list_documents_in_group(
+        self, group_id: str, *, rag_key: str | None = None
+    ) -> list[Document]:
+        """그룹 id로 문서 조회 (ADR-0039 §D) — group_id가 정밀하므로 동명 충돌이 없다.
+        ADR-0038 §G owner-scope(소유자+공유 한정)를 대체. 테넌트 스코프는 _scoped가 강제."""
+        stmt = self._scoped(select(Document), Document).where(Document.rag_group_id == group_id)
+        if rag_key is not None:
+            stmt = stmt.where(Document.rag_key == rag_key)
         return list(self.session.exec(stmt.order_by(Document.created_at.desc())).all())
 
     def delete_document(self, doc: Document) -> None:
@@ -105,11 +131,12 @@ class RagRepository:
         self.session.commit()
 
     # ── 카운트 ──
-    def count_keys_in_group(self, user_id: int, group_name: str) -> int:
-        return len(self.list_keys(user_id, rag_group=group_name))
+    def count_keys_in_group(self, user_id: int, group_id: str) -> int:
+        return len(self.list_keys(user_id, group_id=group_id))
 
-    def count_docs_in_group(self, rag_group: str) -> int:
-        return len(self.list_documents(rag_group=rag_group))
+    def count_docs_in_group_id(self, group_id: str) -> int:
+        """그룹 표시용 doc_count — group_id 정밀 집계 (ADR-0039 §D)."""
+        return len(self.list_documents_in_group(group_id))
 
     def count_docs_in_key(self, rag_key: str) -> int:
         return len(self.list_documents(rag_key=rag_key))
@@ -120,29 +147,30 @@ class RagRepository:
         *,
         doc_id: int,
         rag_key: str,
-        rag_group: str,
+        rag_group_id: str,
         rag_type: str,
         chunks: list[str],
         vectors: list[list[float]],
         start_index: int = 0,
     ) -> int:
-        # rag_embedding은 ORM 모델이 없어 before_flush 스탬프 대상이 아니다(raw SQL). tenant_id를
-        # 명시 주입한다(ADR-0037 §A5 — tenant_id NOT NULL). ingest는 요청 경로라 컨텍스트 존재.
+        # rag_embedding은 ORM 모델이 없어 before_flush 스탬프 대상이 아니다(raw SQL). tenant_id·
+        # rag_group_id를 명시 주입한다(ADR-0037 §A5 / ADR-0039 — group_id가 검색 조인 기준).
         tenant_id = current_tenant_id()
         inserted = 0
         for i, (chunk, vec) in enumerate(zip(chunks, vectors, strict=False)):
             self.session.execute(
                 text(
                     "INSERT INTO llmonl.rag_embedding "
-                    "(tenant_id, doc_id, rag_key, rag_group, rag_type, chunk_index, content, embedding, created_at) "
-                    "VALUES (:tenant_id, :doc_id, :rag_key, :rag_group, :rag_type, :chunk_index, :content, "
-                    "CAST(:embedding AS vector), NOW())"
+                    "(tenant_id, doc_id, rag_key, rag_group_id, rag_type, chunk_index, content, "
+                    "embedding, created_at) "
+                    "VALUES (:tenant_id, :doc_id, :rag_key, :rag_group_id, :rag_type, "
+                    ":chunk_index, :content, CAST(:embedding AS vector), NOW())"
                 ),
                 {
                     "tenant_id": tenant_id,
                     "doc_id": doc_id,
                     "rag_key": rag_key,
-                    "rag_group": rag_group,
+                    "rag_group_id": rag_group_id,
                     "rag_type": rag_type,
                     "chunk_index": start_index + i,
                     "content": chunk,
@@ -160,24 +188,51 @@ class RagRepository:
         self.session.commit()
 
     def vector_search_group(
-        self, *, rag_group: str, query_vector: list[float], limit: int = 5, user_id: int | None = None
+        self,
+        *,
+        group_id: str | None = None,
+        group_ids: list[str] | None = None,
+        query_vector: list[float],
+        limit: int = 5,
+        visible_to: int | None = None,
     ) -> list[dict[str, Any]]:
-        """rag_group 내 유사 청크 검색 (pgvector 코사인). user_id 주면 소유 문서로 제한."""
-        where = "re.rag_group = :rag_group"
+        """그룹 내 유사 청크 검색 (pgvector 코사인). group_id(단일) 또는 group_ids(교차-그룹, A4b)로
+        지정 — 전부 **id 기준**(ADR-0039 §E, 동명 충돌 없음). 그룹명은 config 조인으로 해석.
+
+        테넌트 필터는 fail-closed(ADR-0038 §B) — current_tenant_id()가 미설정이면 예외로
+        전역 검색을 막는다. 검색은 항상 요청 경로라 컨텍스트가 존재한다.
+
+        visible_to를 주면 rag_type 가시성 분기(§B): `chatbot_shared`는 테넌트 전역, `user_isolated`는
+        해당 사용자 소유 청크만 — 같은 테넌트 내 타인의 사유 지식이 검색/챗 주입에 섞이지 않게 한다.
+        """
         params: dict[str, Any] = {
-            "rag_group": rag_group,
+            "tid": current_tenant_id(),
             "q": _vec_literal(query_vector),
             "limit": limit,
         }
-        if user_id is not None:
-            where += " AND d.user_id = :user_id"
-            params["user_id"] = user_id
+        if group_ids is not None:
+            if not group_ids:
+                return []
+            placeholders = []
+            for i, gid in enumerate(group_ids):
+                key = f"gid{i}"
+                params[key] = gid
+                placeholders.append(f":{key}")
+            where = f"re.rag_group_id IN ({', '.join(placeholders)}) AND re.tenant_id = :tid"
+        else:
+            where = "re.rag_group_id = :gid AND re.tenant_id = :tid"
+            params["gid"] = group_id
+        if visible_to is not None:
+            where += " AND (re.rag_type <> :iso_type OR d.user_id = :visible_to)"
+            params["iso_type"] = str(RagType.USER_ISOLATED)
+            params["visible_to"] = visible_to
         rows = self.session.execute(
             text(
-                "SELECT re.id, re.doc_id, re.rag_key, re.rag_group, d.filename, re.content, "
+                "SELECT re.id, re.doc_id, re.rag_key, gc.name, d.filename, re.content, "
                 "re.chunk_index, 1 - (re.embedding <=> CAST(:q AS vector)) AS similarity "
                 "FROM llmonl.rag_embedding re "
                 "JOIN llmonl.document d ON re.doc_id = d.id "
+                "JOIN llmonl.rag_group_config gc ON re.rag_group_id = gc.id "
                 f"WHERE {where} "
                 "ORDER BY re.embedding <=> CAST(:q AS vector) "
                 "LIMIT :limit"

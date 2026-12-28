@@ -96,8 +96,8 @@ class MessageRequest(BaseModel):
     content: str = Field(min_length=1)
     # 선택: 이 요청에 사용할 chat 리소스(미지정 시 기본 모델).
     llm_resource_id: int | None = None
-    # 선택: 지식베이스 그룹 — 지정 시 검색 컨텍스트를 사전 주입.
-    rag_group: str | None = None
+    # 선택: 지식베이스 그룹 id — 지정 시 검색 컨텍스트를 사전 주입 (ADR-0039).
+    rag_group_id: str | None = None
     # 선택: 첨부 파일 (base64, 이미지는 비전).
     files: list[FileAttachment] | None = None
     # 선택: 활성 스킬(지침 프리셋) id — system prompt에 본문 합성.
