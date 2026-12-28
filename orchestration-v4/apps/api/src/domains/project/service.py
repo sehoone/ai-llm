@@ -23,14 +23,14 @@ from src.domains.chat.service import ChatService
 from src.domains.project.model import Project
 from src.domains.project.repository import ProjectRepository
 from src.domains.project.schema import ProjectCreateRequest, ProjectUpdateRequest
-from src.domains.rag.model import Document
+from src.domains.rag.model import Document, RagType
 from src.domains.rag.schema import DocumentUploadRequest
 from src.domains.rag.service import RagService
 from src.domains.skill.service import SkillService
 from src.domains.user.model import User
 
 # 프로젝트 지식 문서는 소유자 전용(ADR-0020 §3) — rag user_isolated 타입으로 격리.
-_PROJECT_RAG_TYPE = "user_isolated"
+_PROJECT_RAG_TYPE = RagType.USER_ISOLATED
 
 
 class ProjectService:
@@ -42,15 +42,22 @@ class ProjectService:
     # ── CRUD ──
     def create(self, user: User, req: ProjectCreateRequest) -> Project:
         pid = str(uuid.uuid4())
-        # 전용 지식베이스 좌표 프로비저닝(프로젝트당 1:1, 고유). rag 문서가 이 group/key로 묶인다.
+        # 전용 지식베이스 프로비저닝(프로젝트당 1:1, 고유). config-backed(ADR-0039 §B) — group_id로 묶는다.
+        # managed=false라 admin /rag-documents 카탈로그엔 노출되지 않는다.
+        rag = RagService(self.session)
+        rag_key = f"project_{uuid.uuid4().hex}"
+        rag_group = f"project_{pid}"
+        grp = rag.provision_group(user, name=rag_group, managed=False, description=f"Project: {req.name}")
+        rag.provision_key(user, group=grp, rag_key=rag_key, rag_type=_PROJECT_RAG_TYPE)
         p = Project(
             id=pid,
             user_id=user.id,
             name=req.name,
             description=req.description,
             instructions=req.instructions or "",
-            rag_key=f"project_{uuid.uuid4().hex}",
-            rag_group=f"project_{pid}",
+            rag_key=rag_key,
+            rag_group=rag_group,
+            rag_group_id=grp.id,
             icon=req.icon or "folder",
             color=req.color or "#6366f1",
         )

@@ -100,6 +100,28 @@ class RagService:
             self.repo.count_docs_in_group_owned(g.user_id, g.name),
         )
 
+    # ── 프로비저닝 (ADR-0039 §B) — 상위 리소스(프로젝트 등)가 전용 그룹/키 생성 ──
+    def provision_group(
+        self, user: User, *, name: str, managed: bool, description: str | None = None,
+        color: str | None = None,
+    ) -> RagGroupConfig:
+        """시스템/상위 리소스용 그룹 생성. managed=false면 admin 카탈로그에서 제외(ADR-0039 §A)."""
+        g = RagGroupConfig(
+            user_id=user.id, name=name, description=description,
+            color=color or "#6366f1", managed=managed,
+        )
+        return self.repo.create_group(g)
+
+    def provision_key(
+        self, user: User, *, group: RagGroupConfig, rag_key: str, rag_type: RagType,
+        description: str | None = None,
+    ) -> RagKeyConfig:
+        k = RagKeyConfig(
+            user_id=user.id, rag_key=rag_key, rag_group=group.name,
+            description=description, rag_type=rag_type,
+        )
+        return self.repo.create_key(k)
+
     # ── 그룹 개인 공유 (ADR-0038 §F) — 소유자 자동 접근 + resource_grant 공유 ──
     def get_accessible_group(self, group_id: str, user: User) -> RagGroupConfig:
         """소유자 또는 공유받은(view+) 사용자면 조회 허용 (IDOR 가드)."""
@@ -187,11 +209,15 @@ class RagService:
                 status_code=403, detail="공유 지식 업로드에는 'rag:manage' 권한이 필요합니다."
             )
         cfg = self._embedding_config()  # 임베딩 리소스 없으면 400 (수집 전 검증)
+        # 그룹 config를 소유자+이름으로 해석해 group_id를 스탬프(ADR-0039). 없으면 None(A2에서 강화).
+        grp = self.repo.find_group(user.id, req.rag_group)
+        group_id = grp.id if grp is not None else None
         doc = self.repo.create_document(
             Document(
                 user_id=user.id if rag_type == RagType.USER_ISOLATED else None,
                 rag_key=req.rag_key,
                 rag_group=req.rag_group,
+                rag_group_id=group_id,
                 rag_type=rag_type,
                 filename=req.filename,
                 content=req.content,
@@ -206,6 +232,7 @@ class RagService:
                 doc_id=doc.id,
                 rag_key=req.rag_key,
                 rag_group=req.rag_group,
+                rag_group_id=group_id,
                 rag_type=rag_type,
                 chunks=batch,
                 vectors=vectors,

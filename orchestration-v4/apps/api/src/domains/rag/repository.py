@@ -42,11 +42,19 @@ class RagRepository:
         obj = self.session.get(RagGroupConfig, group_id)
         return obj if self._tenant_ok(obj) else None
 
+    def find_group(self, user_id: int, name: str) -> RagGroupConfig | None:
+        """소유자+이름으로 그룹 config 조회 (UNIQUE(user_id, name)). 문서 수집 시 group_id 해석용(ADR-0039)."""
+        stmt = self._scoped(select(RagGroupConfig), RagGroupConfig).where(
+            RagGroupConfig.user_id == user_id, RagGroupConfig.name == name
+        )
+        return self.session.exec(stmt).first()
+
     def list_groups(self, user_id: int) -> list[RagGroupConfig]:
+        # admin 카탈로그 — managed 그룹만(ADR-0039). 프로젝트 전용(managed=false)은 제외.
         return list(
             self.session.exec(
                 self._scoped(select(RagGroupConfig), RagGroupConfig)
-                .where(RagGroupConfig.user_id == user_id)
+                .where(RagGroupConfig.user_id == user_id, RagGroupConfig.managed.is_(True))
                 .order_by(RagGroupConfig.created_at.desc())
             ).all()
         )
@@ -158,24 +166,28 @@ class RagRepository:
         chunks: list[str],
         vectors: list[list[float]],
         start_index: int = 0,
+        rag_group_id: str | None = None,
     ) -> int:
         # rag_embedding은 ORM 모델이 없어 before_flush 스탬프 대상이 아니다(raw SQL). tenant_id를
         # 명시 주입한다(ADR-0037 §A5 — tenant_id NOT NULL). ingest는 요청 경로라 컨텍스트 존재.
+        # rag_group_id(ADR-0039)도 명시 스탬프 — A2에서 검색 조인 기준이 된다.
         tenant_id = current_tenant_id()
         inserted = 0
         for i, (chunk, vec) in enumerate(zip(chunks, vectors, strict=False)):
             self.session.execute(
                 text(
                     "INSERT INTO llmonl.rag_embedding "
-                    "(tenant_id, doc_id, rag_key, rag_group, rag_type, chunk_index, content, embedding, created_at) "
-                    "VALUES (:tenant_id, :doc_id, :rag_key, :rag_group, :rag_type, :chunk_index, :content, "
-                    "CAST(:embedding AS vector), NOW())"
+                    "(tenant_id, doc_id, rag_key, rag_group, rag_group_id, rag_type, chunk_index, content, "
+                    "embedding, created_at) "
+                    "VALUES (:tenant_id, :doc_id, :rag_key, :rag_group, :rag_group_id, :rag_type, :chunk_index, "
+                    ":content, CAST(:embedding AS vector), NOW())"
                 ),
                 {
                     "tenant_id": tenant_id,
                     "doc_id": doc_id,
                     "rag_key": rag_key,
                     "rag_group": rag_group,
+                    "rag_group_id": rag_group_id,
                     "rag_type": rag_type,
                     "chunk_index": start_index + i,
                     "content": chunk,

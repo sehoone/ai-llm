@@ -100,6 +100,20 @@ def test_tenant_isolation_and_idor(db: Session, tenants: tuple[str, str]) -> Non
     assert ei.value.status_code == 404
 
 
+# ── ADR-0039 A1: managed 필터 (프로비저닝 그룹은 admin 카탈로그 제외) ──────────
+def test_managed_filter_excludes_provisioned_groups(db: Session, tenants: tuple[str, str]) -> None:
+    ta, _tb = tenants
+    u = _user(90011, ta)
+    _ctx(ta, _RAG_MANAGE)
+    svc = RagService(db)
+    svc.create_group(u, GroupCreateRequest(name="kb-managed"))  # managed=True
+    provisioned = svc.provision_group(u, name="kb-internal", managed=False)
+    names = {g.name for (g, _k, _d) in svc.list_groups(u)}
+    assert "kb-managed" in names
+    assert "kb-internal" not in names  # 프로비저닝(managed=false)은 목록 제외
+    assert svc.repo.get_group(provisioned.id) is not None  # 단건 조회는 내부용으로 가능
+
+
 # ── §G owner-scope 카운트/조회 ──────────────────────────────────────────────
 def test_owner_scope_excludes_other_users_docs(db: Session, tenants: tuple[str, str]) -> None:
     ta, _tb = tenants
