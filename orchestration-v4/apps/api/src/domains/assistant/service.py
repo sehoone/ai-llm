@@ -41,7 +41,7 @@ class AssistantService:
             color=req.color,
             instructions=req.instructions,
             llm_resource_id=req.llm_resource_id,
-            rag_group=req.rag_group,
+            rag_group_id=req.rag_group_id,
             sort_order=req.sort_order,
             author_id=admin.id,
         )

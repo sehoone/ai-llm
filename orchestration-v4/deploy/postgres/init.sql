@@ -187,6 +187,8 @@ ALTER TABLE llmonl.rag_embedding    ADD COLUMN IF NOT EXISTS rag_group_id TEXT;
 ALTER TABLE llmonl.project          ADD COLUMN IF NOT EXISTS rag_group_id TEXT;
 CREATE INDEX IF NOT EXISTS idx_document_rag_group_id ON llmonl.document (rag_group_id);
 CREATE INDEX IF NOT EXISTS idx_rag_embedding_rag_group_id ON llmonl.rag_embedding (rag_group_id);
+-- ADR-0039 A3: 어시스턴트가 강제 지식 그룹을 id로 참조(기존 rag_group 이름 컬럼은 레거시로 잔존).
+ALTER TABLE llmonl.assistant ADD COLUMN IF NOT EXISTS rag_group_id TEXT;
 
 -- artifact 도메인 (ADR-0013): 스트리밍 산출물 + 버전관리 + 공개 링크.
 -- FK 없음 — 연쇄 정리는 앱(세션 삭제 → delete_session_artifacts; 아티팩트 삭제 → version/data 정리).

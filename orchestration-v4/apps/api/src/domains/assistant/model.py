@@ -35,7 +35,7 @@ class Assistant(SQLModel, table=True):
     color: str = Field(default="#6366f1")
     instructions: str = Field(default="")  # 시스템 프롬프트(인라인)
     llm_resource_id: int | None = Field(default=None)  # 강제 모델 (nullable → chat 기본 폴백)
-    rag_group: str | None = Field(default=None)  # 강제 지식
+    rag_group_id: str | None = Field(default=None)  # 강제 지식 그룹 (ADR-0039 — rag_group_config.id)
     status: str = Field(default="draft", index=True)  # draft | published | deprecated
     sort_order: int = Field(default=0)
     author_id: int | None = Field(default=None)

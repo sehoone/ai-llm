@@ -314,7 +314,7 @@ function AssistantForm({
   const [llmResourceId, setLlmResourceId] = useState<string>(
     assistant?.llmResourceId != null ? String(assistant.llmResourceId) : ''
   );
-  const [ragGroup, setRagGroup] = useState(assistant?.ragGroup ?? '');
+  const [ragGroupId, setRagGroupId] = useState(assistant?.ragGroupId ?? '');
   const [items, setItems] = useState<AssistantItemInput[]>(
     (assistant?.items ?? []).map((it) => ({
       itemType: it.itemType as AssistantItemType,
@@ -359,7 +359,7 @@ function AssistantForm({
         color: color.trim() || '#6366f1',
         instructions,
         llmResourceId: llmResourceId ? Number(llmResourceId) : null,
-        ragGroup: ragGroup.trim() || null,
+        ragGroupId: ragGroupId.trim() || null,
         sortOrder: assistant?.sortOrder ?? 0,
       };
       const saved = assistant
@@ -466,18 +466,18 @@ function AssistantForm({
           </label>
           <select
             className={`${selectCls} w-full`}
-            value={ragGroup}
-            onChange={(e) => setRagGroup(e.target.value)}
+            value={ragGroupId}
+            onChange={(e) => setRagGroupId(e.target.value)}
           >
             <option value=''>지식 없음</option>
             {ragGroups.map((g) => (
-              <option key={g.id} value={g.name}>
+              <option key={g.id} value={g.id}>
                 {g.name} · 문서 {g.docCount}
               </option>
             ))}
-            {/* 레거시/외부 값 보존 — 목록에 없는 기존 rag_group이면 그대로 한 항목 노출 */}
-            {ragGroup && !ragGroups.some((g) => g.name === ragGroup) && (
-              <option value={ragGroup}>{ragGroup} (기존)</option>
+            {/* 레거시/외부 값 보존 — 목록에 없는 기존 group id면 그대로 한 항목 노출 */}
+            {ragGroupId && !ragGroups.some((g) => g.id === ragGroupId) && (
+              <option value={ragGroupId}>{ragGroupId} (기존)</option>
             )}
           </select>
         </div>

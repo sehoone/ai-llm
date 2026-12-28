@@ -104,7 +104,7 @@ class DocumentUploadResponse(BaseModel):
 
 # ── 검색 ──
 class SearchRequest(BaseModel):
-    rag_group: str = Field(min_length=1)
+    group_id: str = Field(min_length=1)  # ADR-0039 — 그룹 id 기준 검색
     query: str = Field(min_length=1)
     limit: int = Field(default=5, ge=1, le=20)
 

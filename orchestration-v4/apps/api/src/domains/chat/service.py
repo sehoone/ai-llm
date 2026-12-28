@@ -435,24 +435,24 @@ class ChatService:
         user: User,
         content: str,
         llm_resource_id: int | None = None,
-        rag_group: str | None = None,
+        rag_group_id: str | None = None,
         files: list[FileAttachment] | None = None,
         skill_ids: list[str] | None = None,
     ) -> AsyncIterator[str]:
         session = self.get_session_owned(session_id, user)
         # 소속 어시스턴트: 바인딩 시 프롬프트·모델·지식·도구를 강제(한정 이용).
-        # 요청 override(llm_resource_id·rag_group·skill_ids)는 무시한다 — 서버에서 강제.
+        # 요청 override(llm_resource_id·rag_group_id·skill_ids)는 무시한다 — 서버에서 강제.
         assistant = self._resolve_assistant(session)
-        # 소속 프로젝트: 지침·지식(rag_group)을 대화에 자동 주입. 일반 대화면 None.
+        # 소속 프로젝트: 지침·지식(rag_group_id)을 대화에 자동 주입. 일반 대화면 None.
         project = self._resolve_project(session)
         if assistant is not None:
             llm_resource_id = assistant.llm_resource_id
-            rag_group = assistant.rag_group
+            rag_group_id = assistant.rag_group_id
             skill_ids = None
             project = None  # 상호 배타 — 어시스턴트 세션엔 프로젝트 주입 없음
-        elif project is not None and not rag_group:
-            # 프로젝트에 지식이 있고 요청이 rag_group을 명시하지 않으면 프로젝트 지식베이스로 자동 설정.
-            rag_group = project.rag_group
+        elif project is not None and not rag_group_id:
+            # 프로젝트에 지식이 있고 요청이 group을 명시하지 않으면 프로젝트 지식베이스로 자동 설정.
+            rag_group_id = project.rag_group_id
         # 첫 왕복(이 턴 전 메시지 0건)이면 종료 후 제목 자동생성.
         is_first = len(self.repo.list_messages(session.id)) == 0
         # 원문(clean)만 영속 — 사전 주입 컨텍스트·첨부 바이트는 그래프 입력/스토리지에만.
@@ -466,7 +466,7 @@ class ChatService:
         # 커넥터·플러그인 도구 레지스트리 조립. 실모델일 때만(MCP 로드는 스레드로).
         # 어시스턴트 세션이면 어시스턴트 도구로 치환(한정 이용).
         registry = await self._registry_for_run(user, llm_config, assistant)
-        text = await run_in_threadpool(self._augment_with_rag, user, content, rag_group)
+        text = await run_in_threadpool(self._augment_with_rag, user, content, rag_group_id)
         if files:
             yield _sse(
                 "status",
@@ -649,11 +649,11 @@ class ChatService:
             parts.extend(SkillService(self.session).bodies_for(ordered, user))
         return "\n\n".join(parts) if parts else None
 
-    def _augment_with_rag(self, user: User, content: str, rag_group: str | None) -> str:
-        """rag_group이 있으면 검색 컨텍스트를 사전 주입. 결과 없으면 원문 그대로."""
-        if not rag_group:
+    def _augment_with_rag(self, user: User, content: str, rag_group_id: str | None) -> str:
+        """rag_group_id가 있으면 검색 컨텍스트를 사전 주입(ADR-0039). 결과 없으면 원문 그대로."""
+        if not rag_group_id:
             return content
-        context = RagService(self.session).rag_context(user, rag_group, content)
+        context = RagService(self.session).rag_context(user, rag_group_id, content)
         if not context:
             return content
         return f"{content}\n\nContext from knowledge base:\n{context}"

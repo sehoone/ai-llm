@@ -25,7 +25,7 @@ interface ChatStore {
   pendingApproval: PendingApproval | null;
   pendingClarification: PendingClarification | null; // 되묻기 대기
   selectedModelId: number | null; // null = 기본 모델
-  selectedRagGroup: string | null; // null = RAG 미사용
+  selectedRagGroup: string | null; // group_id (ADR-0039). null = RAG 미사용
   selectedSkillIds: string[]; // 활성 스킬(지침 프리셋)
   activeProjectId: string | null; // 새 대화가 소속될 프로젝트
   // 새 "일반 대화"가 묶일 어시스턴트(한정 이용). 설정 시 프롬프트·모델·도구가 강제되고

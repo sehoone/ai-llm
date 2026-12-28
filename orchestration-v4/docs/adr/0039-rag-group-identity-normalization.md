@@ -133,7 +133,7 @@ owner-scope의 잔여 한계(ADR-0038 §G·Consequences):
 - **A1 스키마·프로비저닝 (완료)**: `managed`·`rag_group_id` 컬럼 + 프로젝트 `provision_group/key` + rag_group_id 쓰기 스탬프. admin `list_groups`가 `managed=true`만.
 - **A2 쿼리 재배선 (완료)**: group 객체를 가진 경로(doc 목록·카운트·`list_accessible_group_documents`·프로젝트 read-through)를 **group_id 기준**으로. `count_docs_in_group_id`·`list_documents_in_group` 도입, **owner-scope(ADR-0038 §G) 제거**. `vector_search_group`에 `group_id` 인자 추가(정밀 검색). ADR-0038 §B `visible_to`·테넌트·IDOR 유지.
   - **A2 범위 밖(→A3)**: `search`/`rag_context` 참여자는 아직 **이름**을 넘긴다(rag_context의 그룹은 `assistant.rag_group`/`project.rag_group` 이름). 이름→id 해석을 소유자 기준으로 하면 어시스턴트 공유 KB 검색이 깨지므로, 참여자가 `rag_group_id`를 넘기는 A3에서 전환한다. 현재 검색은 이름+테넌트+`visible_to`로 안전.
-- **A3 참조자 이관**: `assistant.rag_group_id`·`project.rag_group_id` + chat retrieval(`rag_context`)·`/search`를 group_id로 + 어시스턴트 저작 UI 선택기. gen-types 동반.
+- **A3 참조자 이관 (완료)**: `assistant.rag_group`→`rag_group_id`, chat `_prepare`/`_augment_with_rag`/`rag_context`·`/search`(SearchRequest)·`ChatStreamRequest`를 group_id로. 포털 RAG 선택기·`streamMessage`가 group_id 전송, admin 어시스턴트 폼은 그룹 **id 선택기**. gen-types 재생성 완료.
 - **A4(선택) 정리**: 이름 컬럼 드롭 · `rag_key_id` 정규화 · 검색 grant 확장(교차-그룹).
 
 **테스트**

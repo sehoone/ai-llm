@@ -273,13 +273,13 @@ class RagService:
     def search(self, user: User, req: SearchRequest) -> list[dict]:
         cfg = self._embedding_config()
         qv = embed_query(req.query, cfg)
-        # user_isolated는 소유자에게만, chatbot_shared는 테넌트 전역 (ADR-0038 §B).
+        # group_id 기준 검색(ADR-0039 §E). user_isolated는 소유자만, chatbot_shared는 전역(ADR-0038 §B).
         return self.repo.vector_search_group(
-            rag_group=req.rag_group, query_vector=qv, limit=req.limit, visible_to=user.id
+            group_id=req.group_id, query_vector=qv, limit=req.limit, visible_to=user.id
         )
 
-    def rag_context(self, user: User, rag_group: str, query: str, *, limit: int = 3) -> str:
-        """chat 사전 주입용 컨텍스트. 검색된 상위 청크를 합친다.
+    def rag_context(self, user: User, group_id: str, query: str, *, limit: int = 3) -> str:
+        """chat 사전 주입용 컨텍스트(ADR-0039 — group_id 기준). 검색된 상위 청크를 합친다.
 
         임베딩 미설정·검색 실패는 **빈 문자열**로 흘려보낸다(RAG는 선택적 — chat을 막지 않음).
         """
@@ -287,7 +287,7 @@ class RagService:
             cfg = self._embedding_config()
             qv = embed_query(query, cfg)
             results = self.repo.vector_search_group(
-                rag_group=rag_group, query_vector=qv, limit=limit, visible_to=user.id
+                group_id=group_id, query_vector=qv, limit=limit, visible_to=user.id
             )
         except Exception:
             logger.exception("rag_context_retrieval_failed")
