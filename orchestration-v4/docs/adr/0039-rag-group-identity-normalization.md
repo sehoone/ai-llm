@@ -1,6 +1,6 @@
 # ADR-0039: RAG 그룹 식별자 정규화 — 이름 조인 → `rag_group_config.id` FK
 
-- 상태: Proposed
+- 상태: Accepted (A1~A4 구현 완료 — 이름 조인 폐기, group_id 일원화)
 - 날짜: 2026-12-28
 - 결정자: sehoone
 - 관련: [ADR-0038](0038-rag-tenancy-and-permissions.md) (**본 ADR이 §G "owner-scope 채택·엄격 FK 보류" 결정을 대체** — FK를 실제 도입) · [ADR-0012](0012-engine-rag.md) (RAG 그룹·키·문서·pgvector) · [ADR-0021](0021-projects.md) (프로젝트 — 전용 `rag_group`/`rag_key` 프로비저닝) · [ADR-0033](0033-assistants.md) (어시스턴트 — `rag_group` 참조) · [ADR-0037](0037-multi-tenancy.md) (테넌트 격리·grant)

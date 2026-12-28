@@ -1,6 +1,6 @@
 # ADR-0038: RAG 테넌시·권한·공유 정합 — rag 도메인을 ADR-0037 격리 계약에 맞춤
 
-- 상태: Proposed
+- 상태: Accepted (§G는 ADR-0039로 개정 — owner-scope → group_id 정규화)
 - 날짜: 2026-12-28
 - 결정자: sehoone
 - 관련: [ADR-0037](0037-multi-tenancy.md) (멀티테넌시·테넌트 RBAC·공유 — **본 ADR이 rag 도메인을 §A5 읽기 스코프·§B4 capability·§C 공유 계약에 정렬**) · [ADR-0012](0012-engine-rag.md) (RAG — 그룹·키·문서·pgvector 검색; **rag_type 의미와 검색 스코프를 본 ADR이 개정**) · [ADR-0034](0034-resource-grants-and-user-groups.md) (grant·user_group — `ResourceType.RAG_GROUP` 소비처를 본 ADR이 구현) · [ADR-0035](0035-role-model-and-assistant-access-scope.md) (역할·access_scope) · [ADR-0005](0005-ai-engine-layer.md) (도메인↔엔진 경계 — 테넌트/grant는 engine이 모른다)
