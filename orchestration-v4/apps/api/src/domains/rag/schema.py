@@ -109,6 +109,13 @@ class SearchRequest(BaseModel):
     limit: int = Field(default=5, ge=1, le=20)
 
 
+class AccessibleSearchRequest(BaseModel):
+    """교차-그룹 검색 (ADR-0039 A4b) — 접근 가능한(소유 ∪ 공유) 모든 그룹을 가로지른다."""
+
+    query: str = Field(min_length=1)
+    limit: int = Field(default=5, ge=1, le=20)
+
+
 class SearchResultItem(BaseModel):
     doc_id: int
     rag_key: str

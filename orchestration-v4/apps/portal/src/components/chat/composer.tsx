@@ -15,6 +15,7 @@ import { useChatStore } from '@/stores/chat-store';
 import { ACCEPT_ATTR, isImageType, validateFile } from '@/lib/files';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { KnowledgeSearch } from '@/components/chat/knowledge-search';
 import { ModelSelector } from '@/components/chat/model-selector';
 import { RagSelector } from '@/components/chat/rag-selector';
 import { SkillSelector } from '@/components/chat/skill-selector';
@@ -134,6 +135,7 @@ export function Composer({
               <>
                 <ModelSelector />
                 <RagSelector />
+                <KnowledgeSearch />
                 <SkillSelector />
               </>
             )}

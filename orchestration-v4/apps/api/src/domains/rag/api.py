@@ -15,6 +15,7 @@ from src.domains.access.model import Capability
 from src.domains.access.schema import GrantResponse, GrantsSetRequest
 from src.domains.auth.dependencies import get_current_user, require_permission
 from src.domains.rag.schema import (
+    AccessibleSearchRequest,
     DocumentResponse,
     DocumentUploadRequest,
     DocumentUploadResponse,
@@ -213,7 +214,7 @@ def delete_document(
     return ApiResponse.ok(None)
 
 
-# ── 검색 (검증용; chat 사전 주입은 Phase 2b) ──
+# ── 검색 ──
 @router.post("/search", response_model=ApiResponse[list[SearchResultItem]])
 def search(
     req: SearchRequest,
@@ -221,4 +222,15 @@ def search(
     session: Session = Depends(get_session),
 ) -> ApiResponse[list[SearchResultItem]]:
     results = RagService(session).search(user, req)
+    return ApiResponse.ok([SearchResultItem(**r) for r in results])
+
+
+# 교차-그룹 검색 (ADR-0039 A4b) — 접근 가능한 모든 그룹을 가로지름. rag:manage 불요(접근 그룹만).
+@router.post("/search/accessible", response_model=ApiResponse[list[SearchResultItem]])
+def search_accessible(
+    req: AccessibleSearchRequest,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[list[SearchResultItem]]:
+    results = RagService(session).search_accessible(user, req.query, limit=req.limit)
     return ApiResponse.ok([SearchResultItem(**r) for r in results])
