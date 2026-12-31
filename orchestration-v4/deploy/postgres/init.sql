@@ -492,28 +492,31 @@ CREATE INDEX IF NOT EXISTS idx_skill_plugin_id ON llmonl.skill (plugin_id);
 CREATE INDEX IF NOT EXISTS idx_rag_group_plugin_id ON llmonl.rag_group_config (plugin_id);
 
 -- ─────────────────────────────────────────────────────────────
--- access 도메인 (ADR-0034): 범용 리소스 grant + 사용자 그룹 (접근 제어 primitive).
+-- access 도메인 (ADR-0034·0040): 범용 리소스 grant + 조직(계층형) (접근 제어 primitive).
 -- 리소스 횡단 — 특정 도메인에 묶이지 않는다(resource_type 문자열로 느슨 결합). FK 없음.
 -- ─────────────────────────────────────────────────────────────
 
--- 공용 그룹(부서·팀). users.role(단일값)과 직교하는 다대다.
-CREATE TABLE IF NOT EXISTS llmonl.user_group (
+-- 조직(계층형 — 본부>부서>팀). users.role(단일값)과 직교하는 다대다 멤버십. (ADR-0040)
+-- 테넌트 하위: tenant_id로 테넌트 직속. parent_id=NULL=테넌트 직속 루트(조직↔조직 자기참조, FK 없음).
+CREATE TABLE IF NOT EXISTS llmonl.organization (
     id          TEXT      PRIMARY KEY,                  -- uuid
+    parent_id   TEXT,                                   -- 상위 조직(NULL=테넌트 직속 루트)
     name        TEXT      NOT NULL,
     description TEXT,
     created_at  TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at  TIMESTAMP
 );
+CREATE INDEX IF NOT EXISTS idx_organization_parent ON llmonl.organization (parent_id);
 
-CREATE TABLE IF NOT EXISTS llmonl.user_group_member (
+CREATE TABLE IF NOT EXISTS llmonl.organization_member (
     id         TEXT      PRIMARY KEY,                   -- uuid
-    group_id   TEXT      NOT NULL,
+    org_id     TEXT      NOT NULL,
     user_id    BIGINT    NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-    UNIQUE (group_id, user_id)
+    UNIQUE (org_id, user_id)
 );
-CREATE INDEX IF NOT EXISTS idx_user_group_member_group ON llmonl.user_group_member (group_id);
-CREATE INDEX IF NOT EXISTS idx_user_group_member_user ON llmonl.user_group_member (user_id);
+CREATE INDEX IF NOT EXISTS idx_org_member_org  ON llmonl.organization_member (org_id);
+CREATE INDEX IF NOT EXISTS idx_org_member_user ON llmonl.organization_member (user_id);
 
 -- 범용 접근 부여 — (resource_type, resource_id) × (subject_type, subject_id). allow-only.
 -- grant가 하나도 없으면 비노출(안전 기본값).
@@ -714,7 +717,7 @@ BEGIN
       -- Access 그룹(인가)
       ('c0000000-0000-0000-0000-000000000000', NULL, 'Access', NULL, NULL, 30, NULL, true, true),
       ('c0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000000', 'User Management', '/users', 'Users', 31, 'user:manage', true, true),
-      ('c0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000000', 'User Groups', '/groups', 'UsersRound', 32, 'group:manage', true, true),
+      ('c0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000000', '조직관리', '/organizations', 'Building2', 32, 'organization:manage', true, true),
       ('c0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000000', 'Roles & Permissions', '/roles', 'ShieldCheck', 33, 'role:manage', true, true),
       -- Configuration 그룹
       ('d0000000-0000-0000-0000-000000000000', NULL, 'Configuration', NULL, NULL, 40, NULL, true, true),
@@ -746,7 +749,7 @@ DECLARE
     'project','project_skill','connector','skill',
     'plugin','plugin_category','plugin_item','plugin_installation',
     'assistant','assistant_item',
-    'user_group','user_group_member','resource_grant'
+    'organization','organization_member','resource_grant'
   ];
 BEGIN
   FOREACH t IN ARRAY tables LOOP

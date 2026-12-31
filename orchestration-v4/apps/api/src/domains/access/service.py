@@ -1,6 +1,6 @@
-"""access 도메인 서비스 (ADR-0034).
+"""access 도메인 서비스 (ADR-0034·0040).
 
-- `GroupService`: 그룹 CRUD·멤버십(관리자).
+- `OrganizationService`: 조직(계층형) CRUD·멤버십(관리자). parent_id 사이클 방지 + cascade 삭제.
 - `GrantService`: 리소스 횡단 접근 제어 — 소비 도메인(assistant 등)이 재사용하는 공용 API.
   도메인 책임(ADR-0005): 관계형 영속·인가. AI 연산 없음.
 """
@@ -19,27 +19,27 @@ from src.domains.access.model import (
     PLATFORM_CAPABILITIES,
     AccessLevel,
     Capability,
+    Organization,
     Permission,
     ResourceGrant,
     TenantRole,
     TenantRolePermission,
-    UserGroup,
 )
 from src.domains.access.repository import (
     GrantRepository,
-    GroupRepository,
+    OrganizationRepository,
     PermissionRepository,
     RoleRepository,
     _subject_matches,
 )
 from src.domains.access.schema import (
     GrantInput,
+    OrganizationCreateRequest,
+    OrganizationUpdateRequest,
     PermissionCreateRequest,
     PermissionUpdateRequest,
     RoleCreateRequest,
     RoleUpdateRequest,
-    UserGroupCreateRequest,
-    UserGroupUpdateRequest,
 )
 from src.domains.user.model import User, UserRole
 
@@ -55,44 +55,68 @@ def _slugify(name: str) -> str:
     return out.strip("-") or "role"
 
 
-class GroupService:
+class OrganizationService:
     def __init__(self, session: Session) -> None:
         self.session = session
-        self.repo = GroupRepository(session)
+        self.repo = OrganizationRepository(session)
 
-    def create(self, req: UserGroupCreateRequest) -> UserGroup:
-        return self.repo.create(UserGroup(name=req.name, description=req.description))
+    def _validate_parent(self, parent_id: str | None, *, org_id: str | None = None) -> None:
+        """parent_id 유효성 — 존재(테넌트 내) + 사이클 방지(자기·후손을 부모로 지정 거부)."""
+        if not parent_id:
+            return
+        if org_id is not None and parent_id == org_id:
+            raise HTTPException(status_code=400, detail="자기 자신은 상위가 될 수 없습니다.")
+        if self.repo.get(parent_id) is None:
+            raise HTTPException(status_code=400, detail="상위 조직을 찾을 수 없습니다.")
+        if org_id is not None and parent_id in self.repo.descendant_ids(org_id):
+            raise HTTPException(status_code=400, detail="하위 조직은 상위가 될 수 없습니다.")
 
-    def list_groups(self) -> list[tuple[UserGroup, int]]:
+    def create(self, req: OrganizationCreateRequest) -> Organization:
+        self._validate_parent(req.parent_id)
+        return self.repo.create(
+            Organization(name=req.name, description=req.description, parent_id=req.parent_id)
+        )
+
+    def list_orgs(self) -> list[tuple[Organization, int]]:
         return [(g, self.repo.member_count(g.id)) for g in self.repo.list_all()]
 
-    def get(self, group_id: str) -> UserGroup:
-        g = self.repo.get(group_id)
+    def get(self, org_id: str) -> Organization:
+        g = self.repo.get(org_id)
         if g is None:
-            raise HTTPException(status_code=404, detail="Group not found")
+            raise HTTPException(status_code=404, detail="Organization not found")
         return g
 
-    def update(self, group_id: str, req: UserGroupUpdateRequest) -> UserGroup:
-        g = self.get(group_id)
-        for key, value in req.model_dump(exclude_unset=True).items():
+    def update(self, org_id: str, req: OrganizationUpdateRequest) -> Organization:
+        g = self.get(org_id)
+        data = req.model_dump(exclude_unset=True)
+        if "parent_id" in data:
+            self._validate_parent(data["parent_id"], org_id=org_id)
+        for key, value in data.items():
             setattr(g, key, value)
         return self.repo.save(g)
 
-    def delete(self, group_id: str) -> None:
-        g = self.get(group_id)
-        # 멤버십 정리 + 이 그룹을 가리키는 group grant 정리.
-        self.repo.set_members(group_id, [])
-        GrantService(self.session).purge_subject("group", group_id)
+    def delete(self, org_id: str) -> None:
+        """cascade(ADR-0040 §4): 후손 조직 + 각 조직의 멤버십·organization grant 정리."""
+        g = self.get(org_id)
+        grants = GrantService(self.session)
+        for descendant_id in self.repo.descendant_ids(org_id):
+            self.repo.set_members(descendant_id, [])
+            grants.purge_subject("organization", descendant_id)
+            descendant = self.repo.get(descendant_id)
+            if descendant is not None:
+                self.repo.delete(descendant)
+        self.repo.set_members(org_id, [])
+        grants.purge_subject("organization", org_id)
         self.repo.delete(g)
 
-    def members(self, group_id: str) -> list[int]:
-        self.get(group_id)
-        return [m.user_id for m in self.repo.members(group_id)]
+    def members(self, org_id: str) -> list[int]:
+        self.get(org_id)
+        return [m.user_id for m in self.repo.members(org_id)]
 
-    def set_members(self, group_id: str, user_ids: list[int]) -> list[int]:
-        self.get(group_id)
-        self.repo.set_members(group_id, user_ids)
-        return self.members(group_id)
+    def set_members(self, org_id: str, user_ids: list[int]) -> list[int]:
+        self.get(org_id)
+        self.repo.set_members(org_id, user_ids)
+        return self.members(org_id)
 
 
 class GrantService:
@@ -101,7 +125,7 @@ class GrantService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.repo = GrantRepository(session)
-        self.groups = GroupRepository(session)
+        self.orgs = OrganizationRepository(session)
 
     def access_scope(self, user: User, resource_type: str) -> str | set[str]:
         """사용자의 접근 범위. 전체면 ACCESS_ALL, 아니면 매칭 resource_id 집합.
@@ -112,13 +136,13 @@ class GrantService:
         """
         if user.role.is_admin:
             return ACCESS_ALL
-        group_ids = self.groups.group_ids_for_user(user.id)
-        groups = set(group_ids)
+        org_ids = self.orgs.org_ids_for_user(user.id)
+        orgs = set(org_ids)
         for g in self.repo.for_resource(resource_type, ALL_RESOURCES):
-            if _subject_matches(g.subject_type, g.subject_id, str(user.role), user.id, groups):
+            if _subject_matches(g.subject_type, g.subject_id, str(user.role), user.id, orgs):
                 return ACCESS_ALL
         return self.repo.matching_resource_ids(
-            resource_type, user_role=str(user.role), user_id=user.id, group_ids=group_ids
+            resource_type, user_role=str(user.role), user_id=user.id, org_ids=org_ids
         )
 
     def visible_ids(self, user: User, resource_type: str) -> set[str]:
@@ -144,7 +168,7 @@ class GrantService:
             resource_id,
             user_role=str(user.role),
             user_id=user.id,
-            group_ids=self.groups.group_ids_for_user(user.id),
+            org_ids=self.orgs.org_ids_for_user(user.id),
         )
         if level is None:
             return False

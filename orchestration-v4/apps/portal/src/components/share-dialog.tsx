@@ -5,7 +5,7 @@ import { Check, Search, Share2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   directoryApi,
-  type DirectoryGroup,
+  type DirectoryOrganization,
   type DirectoryUser,
   type Share,
   type ShareInput,
@@ -47,7 +47,7 @@ export function ShareDialog({
   allowEdit?: boolean;
 }) {
   const [users, setUsers] = React.useState<DirectoryUser[]>([]);
-  const [groups, setGroups] = React.useState<DirectoryGroup[]>([]);
+  const [groups, setGroups] = React.useState<DirectoryOrganization[]>([]);
   const [levels, setLevels] = React.useState<Map<Key, Level>>(new Map());
   const [query, setQuery] = React.useState('');
   const [loading, setLoading] = React.useState(true);
@@ -59,7 +59,7 @@ export function ShareDialog({
     setLoading(true);
     Promise.all([
       directoryApi.users().catch(() => []),
-      directoryApi.groups().catch(() => []),
+      directoryApi.organizations().catch(() => []),
       load().catch(() => [] as Share[]),
     ])
       .then(([us, gs, shares]) => {
@@ -135,7 +135,7 @@ export function ShareDialog({
             <Share2 className='size-4' /> &ldquo;{title}&rdquo; 공유
           </DialogTitle>
           <DialogDescription>
-            같은 회사 동료·그룹에게 공유합니다.{' '}
+            같은 회사 동료·조직에게 공유합니다.{' '}
             {allowEdit ? 'edit는 협업, view는 열람입니다.' : '열람 공유만 가능합니다.'}
           </DialogDescription>
         </DialogHeader>
@@ -144,7 +144,7 @@ export function ShareDialog({
           <Search className='absolute top-2.5 left-2 size-4 text-muted-foreground' />
           <Input
             className='pl-8'
-            placeholder='동료·그룹 검색…'
+            placeholder='동료·조직 검색…'
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -159,12 +159,12 @@ export function ShareDialog({
 
           {!loading &&
             filteredGroups.map((g) => {
-              const key = keyOf('group', g.id);
+              const key = keyOf('organization', g.id);
               return (
                 <Row
                   key={key}
                   label={g.name}
-                  sub={`그룹 · ${g.memberCount}명`}
+                  sub={`조직 · ${g.memberCount}명`}
                   icon={<Users className='size-4 text-muted-foreground' />}
                   on={levels.has(key)}
                   level={levels.get(key) ?? 'view'}

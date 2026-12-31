@@ -1,7 +1,7 @@
-"""access 도메인 영속 계층 (ADR-0034·0037). group·멤버십·grant·역할 CRUD (llmonl).
+"""access 도메인 영속 계층 (ADR-0034·0037·0040). 조직·멤버십·grant·역할 CRUD (llmonl).
 
-모든 조회·쓰기는 현재 테넌트로 스코프된다(ADR-0037 §A4) — 그룹·grant·역할이 테넌트를 넘지
-않도록(wildcard/role/all/group 매칭 누수 차단).
+모든 조회·쓰기는 현재 테넌트로 스코프된다(ADR-0037 §A4) — 조직·grant·역할이 테넌트를 넘지
+않도록(wildcard/role/all/organization 매칭 누수 차단).
 """
 
 from __future__ import annotations
@@ -12,83 +12,130 @@ from src.core.tenant import current_tenant_id
 from src.domains.access.model import (
     ALL_RESOURCES,
     AccessLevel,
+    Organization,
+    OrganizationMember,
     Permission,
     ResourceGrant,
     TenantRole,
     TenantRolePermission,
-    UserGroup,
-    UserGroupMember,
 )
 
 
-class GroupRepository:
+class OrganizationRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def create(self, g: UserGroup) -> UserGroup:
+    def create(self, g: Organization) -> Organization:
         g.tenant_id = current_tenant_id()
         self.session.add(g)
         self.session.commit()
         self.session.refresh(g)
         return g
 
-    def get(self, group_id: str) -> UserGroup | None:
-        g = self.session.get(UserGroup, group_id)
+    def get(self, org_id: str) -> Organization | None:
+        g = self.session.get(Organization, org_id)
         if g is None or g.tenant_id != current_tenant_id():
             return None
         return g
 
-    def list_all(self) -> list[UserGroup]:
+    def list_all(self) -> list[Organization]:
         return list(
             self.session.exec(
-                select(UserGroup)
-                .where(UserGroup.tenant_id == current_tenant_id())
-                .order_by(UserGroup.created_at.desc())
+                select(Organization)
+                .where(Organization.tenant_id == current_tenant_id())
+                .order_by(Organization.created_at.desc())
             ).all()
         )
 
-    def save(self, g: UserGroup) -> UserGroup:
+    def save(self, g: Organization) -> Organization:
         self.session.add(g)
         self.session.commit()
         self.session.refresh(g)
         return g
 
-    def delete(self, g: UserGroup) -> None:
+    def delete(self, g: Organization) -> None:
         self.session.delete(g)
         self.session.commit()
 
+    # ── 계층 (테넌트 스코프, ADR-0040) ──
+
+    def _parent_map(self) -> dict[str, str | None]:
+        """현재 테넌트의 {org_id: parent_id} 전체 맵 — 조상/후손 순회의 기반."""
+        rows = self.session.exec(
+            select(Organization.id, Organization.parent_id).where(
+                Organization.tenant_id == current_tenant_id()
+            )
+        ).all()
+        return {oid: pid for oid, pid in rows}
+
+    def ancestor_ids(self, org_id: str) -> set[str]:
+        """org_id의 모든 조상 id(자신 제외). 사이클은 방문집합으로 차단."""
+        parents = self._parent_map()
+        out: set[str] = set()
+        cur = parents.get(org_id)
+        while cur and cur not in out:
+            out.add(cur)
+            cur = parents.get(cur)
+        return out
+
+    def descendant_ids(self, org_id: str) -> set[str]:
+        """org_id의 모든 후손 id(자신 제외). cascade 삭제·사이클 검증용."""
+        parents = self._parent_map()
+        children: dict[str | None, list[str]] = {}
+        for oid, pid in parents.items():
+            children.setdefault(pid, []).append(oid)
+        out: set[str] = set()
+        stack = list(children.get(org_id, []))
+        while stack:
+            cur = stack.pop()
+            if cur in out:
+                continue
+            out.add(cur)
+            stack.extend(children.get(cur, []))
+        return out
+
     # ── membership (테넌트 스코프) ──
 
-    def members(self, group_id: str) -> list[UserGroupMember]:
+    def members(self, org_id: str) -> list[OrganizationMember]:
         return list(
             self.session.exec(
-                select(UserGroupMember).where(
-                    UserGroupMember.group_id == group_id,
-                    UserGroupMember.tenant_id == current_tenant_id(),
+                select(OrganizationMember).where(
+                    OrganizationMember.org_id == org_id,
+                    OrganizationMember.tenant_id == current_tenant_id(),
                 )
             ).all()
         )
 
-    def member_count(self, group_id: str) -> int:
-        return len(self.members(group_id))
+    def member_count(self, org_id: str) -> int:
+        return len(self.members(org_id))
 
-    def group_ids_for_user(self, user_id: int) -> list[str]:
-        return list(
+    def org_ids_for_user(self, user_id: int) -> list[str]:
+        """사용자의 소속 조직 — 직속 + 모든 조상(조상 확장, ADR-0040 §3).
+
+        상위 조직에 부여한 grant가 하위 전원에 적용되도록 조상을 펼쳐 반환한다.
+        """
+        direct = list(
             self.session.exec(
-                select(UserGroupMember.group_id).where(
-                    UserGroupMember.user_id == user_id,
-                    UserGroupMember.tenant_id == current_tenant_id(),
+                select(OrganizationMember.org_id).where(
+                    OrganizationMember.user_id == user_id,
+                    OrganizationMember.tenant_id == current_tenant_id(),
                 )
             ).all()
         )
+        expanded: set[str] = set(direct)
+        for oid in direct:
+            expanded |= self.ancestor_ids(oid)
+        return list(expanded)
 
-    def set_members(self, group_id: str, user_ids: list[int]) -> None:
-        """그룹 멤버를 user_ids로 교체(기존 전부 제거 후 삽입). 테넌트 스탬프."""
+    def set_members(self, org_id: str, user_ids: list[int]) -> None:
+        """조직 멤버를 user_ids로 교체(기존 전부 제거 후 삽입). 테넌트 스탬프."""
         tenant_id = current_tenant_id()
-        for m in self.members(group_id):
+        for m in self.members(org_id):
             self.session.delete(m)
         for uid in dict.fromkeys(user_ids):  # 중복 제거, 순서 유지
-            self.session.add(UserGroupMember(tenant_id=tenant_id, group_id=group_id, user_id=uid))
+            self.session.add(
+                OrganizationMember(tenant_id=tenant_id, org_id=org_id, user_id=uid)
+            )
         self.session.commit()
 
 
@@ -113,7 +160,7 @@ class GrantRepository:
         *,
         user_role: str,
         user_id: int,
-        group_ids: list[str],
+        org_ids: list[str],
     ) -> set[str]:
         """주체 신원에 매칭되는 grant가 있는 resource_id 집합 (목록 필터용, 테넌트 스코프)."""
         rows = self.session.exec(
@@ -124,12 +171,12 @@ class GrantRepository:
                 ResourceGrant.resource_type == resource_type,
             )
         ).all()
-        groups = set(group_ids)
+        orgs = set(org_ids)
         out: set[str] = set()
         for resource_id, subject_type, subject_id in rows:
             if resource_id == "*":
                 continue  # wildcard(전체접근)은 access_scope가 처리
-            if _subject_matches(subject_type, subject_id, user_role, user_id, groups):
+            if _subject_matches(subject_type, subject_id, user_role, user_id, orgs):
                 out.add(resource_id)
         return out
 
@@ -140,13 +187,13 @@ class GrantRepository:
         *,
         user_role: str,
         user_id: int,
-        group_ids: list[str],
+        org_ids: list[str],
     ) -> str | None:
         """사용자 신원에 매칭되는 (rt, rid) 최고 접근 레벨 — wildcard('*') 포함. edit>view>None.
 
         단건 레벨 가드(§C2)용. 개별 grant와 전체접근 wildcard grant를 함께 보고 가장 높은 레벨을 돌려준다.
         """
-        groups = set(group_ids)
+        orgs = set(org_ids)
         rows = self.session.exec(
             select(
                 ResourceGrant.subject_type,
@@ -160,7 +207,7 @@ class GrantRepository:
         ).all()
         best: str | None = None
         for subject_type, subject_id, level in rows:
-            if _subject_matches(subject_type, subject_id, user_role, user_id, groups):
+            if _subject_matches(subject_type, subject_id, user_role, user_id, orgs):
                 if level == AccessLevel.EDIT:
                     return AccessLevel.EDIT
                 best = AccessLevel.VIEW
@@ -303,7 +350,7 @@ def _subject_matches(
     subject_id: str | None,
     user_role: str,
     user_id: int,
-    group_ids: set[str],
+    org_ids: set[str],
 ) -> bool:
     if subject_type == "all":
         return True
@@ -311,6 +358,7 @@ def _subject_matches(
         return subject_id == user_role
     if subject_type == "user":
         return subject_id == str(user_id)
-    if subject_type == "group":
-        return subject_id in group_ids
+    if subject_type == "organization":
+        # org_ids는 조상 확장됨(ADR-0040 §3) — 상위 조직 grant가 하위 멤버에 매칭.
+        return subject_id in org_ids
     return False

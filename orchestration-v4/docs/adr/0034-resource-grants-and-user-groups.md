@@ -1,6 +1,6 @@
 # ADR-0034: 접근 제어 — 범용 리소스 grant + 사용자 그룹 (access 도메인)
 
-- 상태: Accepted
+- 상태: Accepted (§2 user_group·§4 그룹 라우터는 [ADR-0040](0040-hierarchical-organizations.md)이 대체 — 조직 계층화·리네임)
 - 날짜: 2026-11-29
 - 결정자: sehoone
 - 관련: [ADR-0033](0033-assistants.md) (어시스턴트 — 이 grant의 첫 소비자) · [ADR-0009](0009-self-id-password-auth.md) (인증 — `users.role` 신원의 출처) · [ADR-0012](0012-engine-rag.md) · [ADR-0030](0030-plugins.md) (RAG·플러그인 — 향후 grant 소비자, 역할 가시성 통합 대상) · [ADR-0020](0020-user-portal-frontend.md) (포털 — 데이터 스코핑 §3) · [ADR-0005](0005-ai-engine-layer.md) (경계 — grant는 domain, engine 아님)

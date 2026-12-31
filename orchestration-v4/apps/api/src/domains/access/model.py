@@ -1,8 +1,9 @@
-"""access 도메인 테이블 (ADR-0034). schema: llmonl.
+"""access 도메인 테이블 (ADR-0034·0040). schema: llmonl.
 
 접근 제어 primitive를 한 곳에 집약한다 — 특정 리소스 도메인에 묶이지 않는다.
 
-- `user_group` / `user_group_member`: 공용 그룹·멤버십(부서·팀). `users.role`(단일값)과 직교하는 다대다.
+- `organization` / `organization_member`: 계층형 조직·멤버십(본부>부서>팀, ADR-0040).
+  `users.role`(단일값)과 직교하는 다대다. `parent_id` 자기참조(NULL=테넌트 직속 루트).
 - `resource_grant`: (resource_type, resource_id) × (subject_type, subject_id) 범용 접근 부여.
   리소스를 문자열 쌍으로만 식별 → 어떤 도메인과도 FK·import 없이 느슨 결합.
   allow-only — grant가 하나도 없으면 비노출(안전 기본값).
@@ -33,7 +34,7 @@ class Capability(StrEnum):
     # 테넌트 스코프 — tenant_role에 부여 가능
     USER_MANAGE = "user:manage"
     ROLE_MANAGE = "role:manage"
-    GROUP_MANAGE = "group:manage"
+    ORGANIZATION_MANAGE = "organization:manage"
     ASSISTANT_AUTHOR = "assistant:author"
     RAG_MANAGE = "rag:manage"
     CONNECTOR_MANAGE = "connector:manage"
@@ -68,7 +69,7 @@ TENANT_CAPABILITIES: frozenset[str] = frozenset(c for c in Capability) - PLATFOR
 _CATALOG_ROWS: list[tuple[str, str, str, str]] = [
     (Capability.USER_MANAGE, "user", "tenant", "사용자 관리"),
     (Capability.ROLE_MANAGE, "access", "tenant", "역할·권한 관리"),
-    (Capability.GROUP_MANAGE, "access", "tenant", "그룹 관리"),
+    (Capability.ORGANIZATION_MANAGE, "access", "tenant", "조직 관리"),
     (Capability.ASSISTANT_AUTHOR, "assistant", "tenant", "어시스턴트 저작"),
     (Capability.RAG_MANAGE, "rag", "tenant", "지식베이스 관리"),
     (Capability.CONNECTOR_MANAGE, "connector", "tenant", "커넥터 관리"),
@@ -117,7 +118,7 @@ class SubjectType(StrEnum):
     ALL = "all"
     ROLE = "role"
     USER = "user"
-    GROUP = "group"
+    ORGANIZATION = "organization"
 
 
 class ResourceType(StrEnum):
@@ -140,25 +141,27 @@ class AccessLevel(StrEnum):
 
 # tenant_id는 ADR-0037 §A5로 전 테넌트 소유 테이블에 추가된다. Phase 1은 nullable(마이그레이션
 # backfill 후 Phase 2에서 NOT NULL 승격). 신규 삽입은 core/db.py before_flush 이벤트가 스탬프한다.
-class UserGroup(SQLModel, table=True):
-    __tablename__ = "user_group"
+# 조직(ADR-0040): 테넌트 하위 계층. parent_id=NULL=테넌트 직속 루트(조직↔조직 자기참조, FK 없음).
+class Organization(SQLModel, table=True):
+    __tablename__ = "organization"
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
     tenant_id: str | None = Field(default=None, index=True)
+    parent_id: str | None = Field(default=None, index=True)  # 상위 조직(NULL=테넌트 직속)
     name: str
     description: str | None = Field(default=None)
     created_at: NaiveDatetime = Field(default_factory=datetime.utcnow)
     updated_at: NaiveDatetime | None = Field(default=None)
 
 
-class UserGroupMember(SQLModel, table=True):
-    __tablename__ = "user_group_member"
+class OrganizationMember(SQLModel, table=True):
+    __tablename__ = "organization_member"
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
     tenant_id: str | None = Field(default=None, index=True)
-    group_id: str = Field(index=True)
+    org_id: str = Field(index=True)
     user_id: int = Field(index=True)
     created_at: NaiveDatetime = Field(default_factory=datetime.utcnow)
 

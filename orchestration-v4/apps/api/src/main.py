@@ -130,8 +130,8 @@ app.include_router(llm_resource_router, prefix="/api/v1/llm-resources", tags=["l
 # dashboard: 관리자 운영 집계 (KPI·사용량 시계열·상태 분포·최근 활동) — 읽기 전용
 app.include_router(dashboard_router, prefix="/api/v1/dashboard", tags=["dashboard"])
 
-# access: 사용자 그룹·멤버십 (공용 접근 제어 primitive) — grant는 소비 도메인이 위임
-app.include_router(access_router, prefix="/api/v1/groups", tags=["groups"])
+# access: 조직(계층형)·멤버십 (공용 접근 제어 primitive, ADR-0040) — grant는 소비 도메인이 위임
+app.include_router(access_router, prefix="/api/v1/organizations", tags=["organizations"])
 # 테넌트 디렉터리(공유 picker) — 모든 인증 사용자, 현재 테넌트 스코프
 app.include_router(directory_router, prefix="/api/v1/directory", tags=["directory"])
 

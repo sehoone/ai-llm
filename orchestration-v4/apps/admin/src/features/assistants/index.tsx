@@ -10,7 +10,7 @@ import {
   type CreateAssistantData,
   type GrantInput,
 } from '@/api/assistants';
-import { groupsApi, type Group } from '@/api/groups';
+import { organizationsApi, type Organization } from '@/api/organizations';
 import { llmResourceApi, type ChatModel } from '@/api/llm-resources';
 import { pluginsApi, type PluginCategory } from '@/api/plugins';
 import { ragApi, type RagGroup } from '@/api/rag';
@@ -29,8 +29,8 @@ const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'outline'> = {
 
 type AssistantItemType = 'connector' | 'skill' | 'tool_policy';
 const ITEM_TYPES: AssistantItemType[] = ['connector', 'skill', 'tool_policy'];
-type SubjectType = 'all' | 'role' | 'user' | 'group';
-const SUBJECT_TYPES: SubjectType[] = ['all', 'role', 'user', 'group'];
+type SubjectType = 'all' | 'role' | 'user' | 'organization';
+const SUBJECT_TYPES: SubjectType[] = ['all', 'role', 'user', 'organization'];
 const ROLES = ['SYSADMIN', 'MANAGER', 'USER'];
 
 const selectCls =
@@ -42,7 +42,7 @@ export function Assistants() {
   const [assistants, setAssistants] = useState<Assistant[]>([]);
   const [categories, setCategories] = useState<PluginCategory[]>([]);
   const [models, setModels] = useState<ChatModel[]>([]);
-  const [groups, setGroups] = useState<Group[]>([]);
+  const [groups, setGroups] = useState<Organization[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [ragGroups, setRagGroups] = useState<RagGroup[]>([]);
 
@@ -52,7 +52,7 @@ export function Assistants() {
         assistantsApi.list(),
         pluginsApi.listCategories().catch(() => []),
         llmResourceApi.chatModels().catch(() => []),
-        groupsApi.list().catch(() => []),
+        organizationsApi.list().catch(() => []),
         usersApi.list().catch(() => []),
         ragApi.listGroups().catch(() => []),
       ]);
@@ -297,7 +297,7 @@ function AssistantForm({
   assistant?: Assistant;
   categories: PluginCategory[];
   models: ChatModel[];
-  groups: Group[];
+  groups: Organization[];
   users: User[];
   ragGroups: RagGroup[];
   onCancel: () => void;
@@ -634,7 +634,7 @@ function AssistantForm({
                 ))}
               </select>
             )}
-            {g.subjectType === 'group' && (
+            {g.subjectType === 'organization' && (
               <select
                 className={`${selectCls} flex-1`}
                 value={g.subjectId ?? ''}
@@ -642,7 +642,7 @@ function AssistantForm({
                   updateGrant(idx, { subjectId: e.target.value })
                 }
               >
-                <option value=''>그룹 선택</option>
+                <option value=''>조직 선택</option>
                 {groups.map((gr) => (
                   <option key={gr.id} value={gr.id}>
                     {gr.name}

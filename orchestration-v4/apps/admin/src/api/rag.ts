@@ -11,7 +11,7 @@ export type DocumentDetailResponse = DocumentResponse & { content: string };
 // 로 강화됨(natural_search 제거). 수기 리터럴 금지 — 백엔드가 유일 진실원(ADR-0003).
 export type RagType = NonNullable<Camel<Schemas['DocumentUploadRequest']>['ragType']>;
 
-// 그룹 개인 공유 (ADR-0038 §F) — 범용 grant 재사용. subjectType: all | role | user | group.
+// 그룹 개인 공유 (ADR-0038 §F) — 범용 grant 재사용. subjectType: all | role | user | organization.
 export type Grant = Camel<Schemas['GrantResponse']>;
 export type GrantInput = Camel<Schemas['GrantInput']>;
 

@@ -1,4 +1,4 @@
-"""access 도메인 DTO (ADR-0034). 응답은 라우터에서 `ApiResponse[T]`로 감싼다."""
+"""access 도메인 DTO (ADR-0034·0040). 응답은 라우터에서 `ApiResponse[T]`로 감싼다."""
 
 from __future__ import annotations
 
@@ -6,23 +6,26 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from src.domains.access.model import Permission, ResourceGrant, TenantRole, UserGroup
+from src.domains.access.model import Organization, Permission, ResourceGrant, TenantRole
 
-# ── user group ──
+# ── organization (계층형 조직, ADR-0040) ──
 
 
-class UserGroupCreateRequest(BaseModel):
+class OrganizationCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=500)
+    parent_id: str | None = Field(default=None)  # NULL=테넌트 직속 루트
 
 
-class UserGroupUpdateRequest(BaseModel):
+class OrganizationUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=500)
+    parent_id: str | None = Field(default=None)  # 상위 조직 변경(사이클은 서비스가 검증)
 
 
-class UserGroupResponse(BaseModel):
+class OrganizationResponse(BaseModel):
     id: str
+    parent_id: str | None
     name: str
     description: str | None
     member_count: int = 0
@@ -30,9 +33,10 @@ class UserGroupResponse(BaseModel):
     updated_at: datetime | None
 
     @classmethod
-    def from_model(cls, g: UserGroup, *, member_count: int = 0) -> UserGroupResponse:
+    def from_model(cls, g: Organization, *, member_count: int = 0) -> OrganizationResponse:
         return cls(
             id=g.id,
+            parent_id=g.parent_id,
             name=g.name,
             description=g.description,
             member_count=member_count,
@@ -58,7 +62,7 @@ class DirectoryUser(BaseModel):
     email: str
 
 
-class DirectoryGroup(BaseModel):
+class DirectoryOrganization(BaseModel):
     id: str
     name: str
     member_count: int = 0
@@ -68,7 +72,7 @@ class DirectoryGroup(BaseModel):
 
 
 class GrantInput(BaseModel):
-    subject_type: str = Field(pattern="^(all|role|user|group)$")
+    subject_type: str = Field(pattern="^(all|role|user|organization)$")
     subject_id: str | None = None  # all이면 null
     # 개인 공유용(§C2). 미지정(None)=view. optional로 둬 가시성 grant 호출부는 생략 가능.
     access_level: str | None = Field(default=None, pattern="^(view|edit)$")
