@@ -11,6 +11,7 @@ interface TenantState {
   platformScope: string | string[]; // 'NONE' | 'ALL' | tenantId[]
   tenantId: string | null;
   tenantSlug: string | null;
+  tenantName: string | null;
   actAsTenant: string | null;
   setMe: (me: Me) => void;
   setActAsTenant: (tenantId: string | null) => void;
@@ -23,6 +24,7 @@ export const useTenantStore = create<TenantState>()((set, get) => ({
   platformScope: 'NONE',
   tenantId: null,
   tenantSlug: null,
+  tenantName: null,
   actAsTenant:
     typeof window !== 'undefined' ? getCookie(ACT_AS) || null : null,
 
@@ -32,6 +34,7 @@ export const useTenantStore = create<TenantState>()((set, get) => ({
       platformScope: me.platformScope ?? 'NONE',
       tenantId: me.tenantId ?? null,
       tenantSlug: me.tenantSlug ?? null,
+      tenantName: me.tenantName ?? null,
     }),
 
   setActAsTenant: (tenantId) =>
@@ -53,6 +56,7 @@ export const useTenantStore = create<TenantState>()((set, get) => ({
         platformScope: 'NONE',
         tenantId: null,
         tenantSlug: null,
+        tenantName: null,
         actAsTenant: null,
       };
     }),

@@ -33,6 +33,16 @@ def resolve_tenant_id(session: Session, slug: str | None) -> str | None:
     return tenant.id
 
 
+def resolve_tenant_by_path(session: Session, path: str | None) -> str | None:
+    """path(`/t/<path>`) → 활성 테넌트 id (ADR-0037 §A3 개정). path 미지정이면 None(상위에서 폴백)."""
+    if not path:
+        return None
+    tenant = session.exec(select(Tenant).where(Tenant.path == path)).first()
+    if tenant is None or not tenant.is_active:
+        return None
+    return tenant.id
+
+
 def _builtin_role_id(session: Session, tenant_id: str, slug: str) -> str | None:
     role = session.exec(
         select(TenantRole).where(TenantRole.tenant_id == tenant_id, TenantRole.slug == slug)

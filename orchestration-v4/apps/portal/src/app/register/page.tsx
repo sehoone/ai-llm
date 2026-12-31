@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth-store';
+import { getCookie } from '@/lib/cookies';
 
 // 셀프 가입(ADR-0020): 백엔드가 role=USER로 계정 생성 후 즉시 JWT 발급.
 // 전역 401 인터셉터를 피하려고 기본 axios로 직접 호출(로그인과 동일 패턴).
+// 테넌트는 `/t/<tenant>` 진입 시 proxy가 심은 쿠키(tenant_path)에서 읽어 함께 전송한다(ADR-0037 §A3).
 const REGISTER_URL = `${process.env.NEXT_PUBLIC_API_URL || ''}/api/v1/auth/register`;
 
 export default function RegisterPage() {
@@ -29,7 +31,12 @@ export default function RegisterPage() {
     }
     setLoading(true);
     try {
-      const res = await axios.post(REGISTER_URL, { username, email, password });
+      const res = await axios.post(REGISTER_URL, {
+        tenant_path: getCookie('tenant_path') || undefined,
+        username,
+        email,
+        password,
+      });
       const data = res.data?.data ?? res.data; // ApiResponse<T> 수동 언랩
       auth.setSession(data.access_token);
       router.replace('/');

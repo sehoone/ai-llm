@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { sessionApi } from '@/api/session';
@@ -15,29 +15,62 @@ import { PasswordInput } from '@/components/password-input';
 
 // 백엔드가 ID/PW를 검증하고 JWT(HS256)를 발급 (ADR-0003 전환, 자체 로그인).
 // 인터셉터의 전역 401 처리를 피하려고 로그인 요청은 기본 axios로 직접 호출한다.
-const LOGIN_URL = `${process.env.NEXT_PUBLIC_API_URL || ''}/api/v1/auth/login`;
+// 테넌트는 `/admin/t/<tenant>` 진입 시 proxy가 쿠키(tenant_path)로 전달한다(ADR-0037 §A3).
+// admin은 테넌트 미지정(bare /admin)이면 **시스템(platform) 테넌트**로 인증한다(플랫폼 운영 콘솔).
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
+const LOGIN_URL = `${API_BASE}/api/v1/auth/login`;
+const PLATFORM_SLUG = 'platform';
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { auth } = useAuthStore();
+  const setMe = useTenantStore((s) => s.setMe);
 
-  const [tenantSlug, setTenantSlug] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const setMe = useTenantStore((s) => s.setMe);
+  // 테넌트 식별자 + 브랜딩(회사명). proxy가 redirect로 실어 준 `?tenant`에서만 읽는다(쿠키 없음).
+  // 쿼리가 없으면 테넌트 미지정 → 시스템(platform) 테넌트로 로그인(admin 기본값).
+  const [tenant, setTenant] = useState<string | null>(null);
+  const [companyName, setCompanyName] = useState<string | null>(null);
+  // 존재하지 않는 테넌트 path로 진입하면 로그인 폼 대신 안내를 띄운다.
+  const [invalidTenant, setInvalidTenant] = useState(false);
+  // 검증 중에는 폼을 그리지 않는다. 초기값은 서버/클라 동일해야 하므로(hydration) 항상 true.
+  const [checking, setChecking] = useState(true);
+
+  useEffect(() => {
+    const t = searchParams.get('tenant') || null;
+    setTenant(t);
+    if (!t) {
+      // 테넌트 미지정 → 시스템(platform) 테넌트 로그인(브랜딩 조회 없음).
+      setChecking(false);
+      return;
+    }
+    axios
+      .get(`${API_BASE}/api/v1/public/tenants/by-path/${t}`)
+      .then((res) => {
+        const data = res.data?.data ?? res.data;
+        setCompanyName(data?.name ?? null);
+      })
+      .catch(() => {
+        // 존재하지 않는 테넌트 path → 로그인 폼을 숨기고 안내.
+        setInvalidTenant(true);
+      })
+      .finally(() => setChecking(false));
+  }, [searchParams]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setLoading(true);
     try {
-      // 테넌트 식별 (ADR-0037 §A3) — slug 미입력 시 백엔드가 기본 테넌트로 해석.
       // 기본 axios라 인터셉터(camel→snake) 미적용 → snake 키로 직접 전송.
+      // path 있으면 그 테넌트, 없으면 시스템(platform) 테넌트로 인증(admin 기본값).
       const res = await axios.post(LOGIN_URL, {
-        tenant_slug: tenantSlug || undefined,
+        tenant_path: tenant || undefined,
+        tenant_slug: tenant ? undefined : PLATFORM_SLUG,
         username,
         password,
       });
@@ -64,62 +97,74 @@ export default function LoginPage() {
     }
   }
 
+  if (invalidTenant) {
+    return (
+      <div className='w-full max-w-sm space-y-3 rounded-lg border bg-card p-8 text-center shadow-sm'>
+        <h1 className='text-xl font-semibold'>유효하지 않은 주소</h1>
+        <p className='text-sm text-muted-foreground'>
+          이 접속 주소에 해당하는 회사(테넌트)를 찾을 수 없습니다. 주소를
+          확인해주세요.
+        </p>
+      </div>
+    );
+  }
+
+  if (checking) return null;
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      className='w-full max-w-sm space-y-6 rounded-lg border bg-card p-8 shadow-sm'
+    >
+      <div className='space-y-1 text-center'>
+        <h1 className='text-xl font-semibold'>로그인</h1>
+        <p className='text-sm text-muted-foreground'>
+          {companyName
+            ? `${companyName} 계정으로 로그인하세요.`
+            : '플랫폼 관리자 계정으로 로그인하세요.'}
+        </p>
+      </div>
+
+      <div className='space-y-2'>
+        <Label htmlFor='username'>아이디</Label>
+        <Input
+          id='username'
+          autoComplete='username'
+          autoFocus
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          disabled={loading}
+          required
+        />
+      </div>
+
+      <div className='space-y-2'>
+        <Label htmlFor='password'>비밀번호</Label>
+        <PasswordInput
+          id='password'
+          autoComplete='current-password'
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          disabled={loading}
+          required
+        />
+      </div>
+
+      {error && <p className='text-sm text-destructive'>{error}</p>}
+
+      <Button type='submit' className='w-full' disabled={loading}>
+        {loading ? '로그인 중…' : '로그인'}
+      </Button>
+    </form>
+  );
+}
+
+export default function LoginPage() {
   return (
     <div className='flex min-h-svh items-center justify-center p-4'>
-      <form
-        onSubmit={onSubmit}
-        className='w-full max-w-sm space-y-6 rounded-lg border bg-card p-8 shadow-sm'
-      >
-        <div className='space-y-1 text-center'>
-          <h1 className='text-xl font-semibold'>로그인</h1>
-          <p className='text-sm text-muted-foreground'>
-            계정 정보로 로그인하세요.
-          </p>
-        </div>
-
-        <div className='space-y-2'>
-          <Label htmlFor='tenant'>회사(테넌트)</Label>
-          <Input
-            id='tenant'
-            autoComplete='organization'
-            placeholder='비우면 기본 테넌트'
-            value={tenantSlug}
-            onChange={(e) => setTenantSlug(e.target.value)}
-            disabled={loading}
-          />
-        </div>
-
-        <div className='space-y-2'>
-          <Label htmlFor='username'>아이디</Label>
-          <Input
-            id='username'
-            autoComplete='username'
-            autoFocus
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            disabled={loading}
-            required
-          />
-        </div>
-
-        <div className='space-y-2'>
-          <Label htmlFor='password'>비밀번호</Label>
-          <PasswordInput
-            id='password'
-            autoComplete='current-password'
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={loading}
-            required
-          />
-        </div>
-
-        {error && <p className='text-sm text-destructive'>{error}</p>}
-
-        <Button type='submit' className='w-full' disabled={loading}>
-          {loading ? '로그인 중…' : '로그인'}
-        </Button>
-      </form>
+      <Suspense fallback={null}>
+        <LoginForm />
+      </Suspense>
     </div>
   );
 }

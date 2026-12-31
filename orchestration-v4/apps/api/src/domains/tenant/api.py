@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import Session
 
 from src.core.db import get_session
@@ -18,7 +18,9 @@ from src.domains.tenant.schema import (
     PlatformGrantResponse,
     PlatformGrantsSetRequest,
     ProvisionAdminRequest,
+    TenantBrandingResponse,
     TenantCreateRequest,
+    TenantListResponse,
     TenantResponse,
     TenantUpdateRequest,
 )
@@ -28,13 +30,43 @@ from src.domains.user.schema import UserResponse
 
 router = APIRouter()
 platform_router = APIRouter()
+public_router = APIRouter()
 
 
-@router.get("", response_model=ApiResponse[list[TenantResponse]])
+# ── 공개 브랜딩 (ADR-0037 §A3) — 미인증. 로그인 페이지가 path로 회사명 조회 ──
+@public_router.get("/by-path/{path}", response_model=ApiResponse[TenantBrandingResponse])
+def tenant_branding(
+    path: str,
+    session: Session = Depends(get_session),
+) -> ApiResponse[TenantBrandingResponse]:
+    tenant = TenantService(session).get_active_by_path(path)
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="테넌트를 찾을 수 없습니다.")
+    return ApiResponse.ok(TenantBrandingResponse.from_model(tenant))
+
+
+@router.get("", response_model=ApiResponse[TenantListResponse])
 def list_tenants(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    q: str | None = Query(default=None, max_length=200),
+    status: str | None = Query(default=None, pattern="^(active|suspended)$"),
+    _: User = Depends(require_permission(Capability.TENANT_READ)),
+    session: Session = Depends(get_session),
+) -> ApiResponse[TenantListResponse]:
+    """관리 테이블용 — 서버 페이지네이션 + 이름·주소 검색 + 상태 필터."""
+    rows, total = TenantService(session).list_page(limit=limit, offset=offset, q=q, status=status)
+    return ApiResponse.ok(
+        TenantListResponse(items=[TenantResponse.from_model(t) for t in rows], total=total)
+    )
+
+
+@router.get("/options", response_model=ApiResponse[list[TenantResponse]])
+def list_tenant_options(
     _: User = Depends(require_permission(Capability.TENANT_READ)),
     session: Session = Depends(get_session),
 ) -> ApiResponse[list[TenantResponse]]:
+    """셀렉터용(테넌트 전환기·교차위임 picker) — 활성 테넌트 전체(최소 필드). 페이지네이션 없음."""
     rows = TenantService(session).list_tenants()
     return ApiResponse.ok([TenantResponse.from_model(t) for t in rows])
 

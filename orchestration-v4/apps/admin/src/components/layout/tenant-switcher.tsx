@@ -25,6 +25,7 @@ import {
 export function TenantSwitcher() {
   const platformScope = useTenantStore((s) => s.platformScope);
   const tenantSlug = useTenantStore((s) => s.tenantSlug);
+  const tenantName = useTenantStore((s) => s.tenantName);
   const actAsTenant = useTenantStore((s) => s.actAsTenant);
   const setActAsTenant = useTenantStore((s) => s.setActAsTenant);
 
@@ -58,7 +59,7 @@ export function TenantSwitcher() {
 
   const activeLabel = actAsTenant
     ? (tenants.find((t) => t.id === actAsTenant)?.name ?? '대상 테넌트')
-    : (tenantSlug ?? '플랫폼');
+    : (tenantName ?? tenantSlug ?? '플랫폼');
 
   // 일반 사용자 — 소속 테넌트 배지(전환 불가).
   if (!isPlatform) {
@@ -71,7 +72,7 @@ export function TenantSwitcher() {
             </div>
             <div className='grid flex-1 text-start text-sm leading-tight'>
               <span className='truncate font-semibold'>
-                {tenantSlug ?? 'AI ADMIN'}
+                {tenantName ?? tenantSlug ?? 'AI ADMIN'}
               </span>
               <span className='truncate text-xs'>테넌트</span>
             </div>
