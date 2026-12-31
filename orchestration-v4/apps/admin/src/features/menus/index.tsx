@@ -206,6 +206,7 @@ function MenuForm({
   onDeleted?: () => Promise<void>;
 }) {
   const [title, setTitle] = useState(item?.title ?? '');
+  const [description, setDescription] = useState<string | null>(item?.description ?? null);
   const [parentId, setParentId] = useState<string | null>(item?.parentId ?? null);
   const [path, setPath] = useState<string | null>(item?.path ?? null);
   const [icon, setIcon] = useState<string | null>(item?.icon ?? null);
@@ -245,6 +246,7 @@ function MenuForm({
         (siblings.length ? Math.max(...siblings.map((s) => s.sortOrder)) + 1 : 0);
       const data: MenuCreateData = {
         title: title.trim(),
+        description: description?.trim() || null,
         parentId,
         path,
         icon,
@@ -302,6 +304,15 @@ function MenuForm({
         <div className='space-y-1'>
           <label className='text-xs text-muted-foreground'>제목</label>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+
+        <div className='space-y-1'>
+          <label className='text-xs text-muted-foreground'>설명</label>
+          <Input
+            placeholder='메뉴 진입 시 ⓘ 툴팁으로 표시 (선택)'
+            value={description ?? ''}
+            onChange={(e) => setDescription(e.target.value || null)}
+          />
         </div>
 
         <div className='grid gap-3 sm:grid-cols-2'>

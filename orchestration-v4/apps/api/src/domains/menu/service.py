@@ -39,7 +39,12 @@ class MenuService:
                 # 그룹(헤더, path 없음)인데 보이는 자식이 없으면 제외.
                 if m.path is None and not kids:
                     continue
-                out.append(MenuNode(id=m.id, title=m.title, path=m.path, icon=m.icon, children=kids))
+                out.append(
+                    MenuNode(
+                        id=m.id, title=m.title, description=m.description,
+                        path=m.path, icon=m.icon, children=kids,
+                    )
+                )
             return out
 
         return build(None)
@@ -58,7 +63,8 @@ class MenuService:
     def create(self, req: MenuCreateRequest) -> Menu:
         return self.repo.save(
             Menu(
-                parent_id=req.parent_id, title=req.title, path=req.path, icon=req.icon,
+                parent_id=req.parent_id, title=req.title, description=req.description,
+                path=req.path, icon=req.icon,
                 sort_order=req.sort_order, required_capability=req.required_capability,
                 enabled=req.enabled, is_system=False,
             )

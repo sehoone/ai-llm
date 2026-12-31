@@ -12,6 +12,7 @@ class MenuNode(BaseModel):
 
     id: str
     title: str
+    description: str | None = None
     path: str | None = None
     icon: str | None = None
     children: list[MenuNode] = Field(default_factory=list)
@@ -23,6 +24,7 @@ class MenuResponse(BaseModel):
     id: str
     parent_id: str | None
     title: str
+    description: str | None
     path: str | None
     icon: str | None
     sort_order: int
@@ -33,8 +35,9 @@ class MenuResponse(BaseModel):
     @classmethod
     def from_model(cls, m: Menu) -> MenuResponse:
         return cls(
-            id=m.id, parent_id=m.parent_id, title=m.title, path=m.path, icon=m.icon,
-            sort_order=m.sort_order, required_capability=m.required_capability,
+            id=m.id, parent_id=m.parent_id, title=m.title, description=m.description,
+            path=m.path, icon=m.icon, sort_order=m.sort_order,
+            required_capability=m.required_capability,
             is_system=m.is_system, enabled=m.enabled,
         )
 
@@ -42,6 +45,7 @@ class MenuResponse(BaseModel):
 class MenuCreateRequest(BaseModel):
     parent_id: str | None = None
     title: str = Field(min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=300)
     path: str | None = Field(default=None, max_length=200)
     icon: str | None = Field(default=None, max_length=50)
     sort_order: int = 0
@@ -52,6 +56,7 @@ class MenuCreateRequest(BaseModel):
 class MenuUpdateRequest(BaseModel):
     parent_id: str | None = None
     title: str | None = Field(default=None, min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=300)
     path: str | None = Field(default=None, max_length=200)
     icon: str | None = Field(default=None, max_length=50)
     sort_order: int | None = None

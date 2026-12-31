@@ -25,6 +25,7 @@ class Menu(SQLModel, table=True):
     id: str = Field(default_factory=_uuid, primary_key=True)
     parent_id: str | None = Field(default=None, index=True)  # 자기참조. NULL=최상위 그룹
     title: str
+    description: str | None = Field(default=None)  # 메뉴 용도 설명(사이드바 tooltip·§H3)
     path: str | None = Field(default=None)  # 라우트 경로. 그룹(헤더)이면 NULL
     icon: str | None = Field(default=None)  # lucide 아이콘 이름
     sort_order: int = Field(default=0)
