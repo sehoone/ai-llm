@@ -1,3 +1,4 @@
+from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 from src.core.tenant import current_tenant_id
@@ -25,15 +26,40 @@ class UserRepository:
             select(User).where(User.tenant_id == tenant_id, User.username == username)
         ).first()
 
-    def list(self, limit: int = 20, offset: int = 0) -> list[User]:
-        # 현재 테넌트로 스코프 (ADR-0037 §A4) — 관리자는 자기 테넌트 사용자만 본다.
+    def list_page(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        q: str | None = None,
+        status: str | None = None,
+    ) -> tuple[list[User], int]:
+        """서버 페이지네이션 + 아이디·이메일 검색 + 상태 필터. (rows, total) 반환.
+
+        현재 테넌트로 스코프 (ADR-0037 §A4) — 관리자는 자기 테넌트 사용자만 본다.
+        """
+        conds = [User.tenant_id == current_tenant_id()]
+        if status:
+            conds.append(User.status == status)
+        if q:
+            like = f"%{q.lower()}%"
+            conds.append(
+                or_(func.lower(User.username).like(like), func.lower(User.email).like(like))
+            )
+        count_stmt = select(func.count()).select_from(User)
+        rows_stmt = select(User).order_by(User.created_at.desc(), User.id.desc())
+        for c in conds:
+            count_stmt = count_stmt.where(c)
+            rows_stmt = rows_stmt.where(c)
+        total = self.session.exec(count_stmt).one()
+        rows = self.session.exec(rows_stmt.limit(limit).offset(offset)).all()
+        return list(rows), int(total)
+
+    def list_all_in_tenant(self) -> list[User]:
+        """현재 테넌트의 사용자 전체(셀렉터·picker용, 상태 무관) — ADR-0037 §A4."""
         return list(
             self.session.exec(
-                select(User)
-                .where(User.tenant_id == current_tenant_id())
-                .order_by(User.id)
-                .offset(offset)
-                .limit(limit)
+                select(User).where(User.tenant_id == current_tenant_id()).order_by(User.username)
             ).all()
         )
 

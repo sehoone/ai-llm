@@ -19,6 +19,13 @@ class UserResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class UserListResponse(BaseModel):
+    """사용자 목록 페이지 (서버 페이지네이션). admin 관리 테이블용 — 테넌트 화면과 동형."""
+
+    items: list[UserResponse]
+    total: int
+
+
 class UserCreateRequest(BaseModel):
     """관리자 계정 생성. 자체 ID/PW 인증 — 초기 비밀번호를 함께 설정."""
 
