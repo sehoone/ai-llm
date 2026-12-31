@@ -6,12 +6,12 @@ import api from '@/api/axios';
 export type Share = Camel<Schemas['GrantResponse']>;
 export type ShareInput = Camel<Schemas['GrantInput']>;
 export type DirectoryUser = Camel<Schemas['DirectoryUser']>;
-export type DirectoryGroup = Camel<Schemas['DirectoryGroup']>;
+export type DirectoryOrganization = Camel<Schemas['DirectoryOrganization']>;
 
 export const directoryApi = {
   // 현재 테넌트의 공유 대상 후보(교차 테넌트 불가 — 백엔드가 스코프).
   users: async (): Promise<DirectoryUser[]> =>
     (await api.get<DirectoryUser[]>('v1/directory/users')).data,
-  groups: async (): Promise<DirectoryGroup[]> =>
-    (await api.get<DirectoryGroup[]>('v1/directory/groups')).data,
+  organizations: async (): Promise<DirectoryOrganization[]> =>
+    (await api.get<DirectoryOrganization[]>('v1/directory/organizations')).data,
 };

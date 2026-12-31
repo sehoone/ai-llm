@@ -11,7 +11,7 @@ export const ADMIN_ROUTES: AdminRoute[] = [
   { path: '/rag-documents', label: 'RAG Documents', cap: 'rag:manage' },
   { path: '/chat-history', label: 'Chat History', cap: 'user:manage' },
   { path: '/users', label: 'User Management', cap: 'user:manage' },
-  { path: '/groups', label: 'User Groups', cap: 'group:manage' },
+  { path: '/organizations', label: '조직관리', cap: 'organization:manage' },
   { path: '/roles', label: 'Roles & Permissions', cap: 'role:manage' },
   { path: '/permissions', label: 'Permissions', cap: 'permission:manage' },
   { path: '/llm-resources', label: 'LLM Resources', cap: 'llm_resource:manage' },

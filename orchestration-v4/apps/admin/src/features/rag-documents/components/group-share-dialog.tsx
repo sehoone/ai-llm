@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Search, Share2, Users } from 'lucide-react';
 import { toast } from 'sonner';
-import { groupsApi, type Group } from '@/api/groups';
+import { organizationsApi, type Organization } from '@/api/organizations';
 import { ragApi, type GrantInput, type RagGroup } from '@/api/rag';
 import { usersApi } from '@/api/users';
 import { logger } from '@/lib/logger';
@@ -38,7 +38,7 @@ export function GroupShareDialog({
   onClose: () => void;
 }) {
   const [users, setUsers] = useState<User[]>([]);
-  const [groups, setGroups] = useState<Group[]>([]);
+  const [groups, setGroups] = useState<Organization[]>([]);
   const [levels, setLevels] = useState<Map<Key, Level>>(new Map());
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -52,7 +52,7 @@ export function GroupShareDialog({
     setLoading(true);
     Promise.all([
       usersApi.list().catch(() => [] as User[]),
-      groupsApi.list().catch(() => [] as Group[]),
+      organizationsApi.list().catch(() => [] as Organization[]),
       ragApi.listGroupShares(group.id).catch(() => []),
     ])
       .then(([us, gs, shares]) => {
@@ -125,7 +125,7 @@ export function GroupShareDialog({
             <Share2 className='size-4' /> &ldquo;{group.name}&rdquo; 공유
           </DialogTitle>
           <DialogDescription>
-            같은 회사 동료·그룹에게 지식 그룹을 공유합니다. edit는 협업, view는
+            같은 회사 동료·조직에게 지식 그룹을 공유합니다. edit는 협업, view는
             열람입니다.
           </DialogDescription>
         </DialogHeader>
@@ -134,7 +134,7 @@ export function GroupShareDialog({
           <Search className='absolute top-2.5 left-2 size-4 text-muted-foreground' />
           <Input
             className='pl-8'
-            placeholder='동료·그룹 검색…'
+            placeholder='동료·조직 검색…'
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -149,12 +149,12 @@ export function GroupShareDialog({
 
           {!loading &&
             filteredGroups.map((g) => {
-              const key = keyOf('group', g.id);
+              const key = keyOf('organization', g.id);
               return (
                 <Row
                   key={key}
                   label={g.name}
-                  sub={`그룹 · ${g.memberCount ?? 0}명`}
+                  sub={`조직 · ${g.memberCount ?? 0}명`}
                   icon={<Users className='size-4 text-muted-foreground' />}
                   on={levels.has(key)}
                   level={levels.get(key) ?? 'view'}
