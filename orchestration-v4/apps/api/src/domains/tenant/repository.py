@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 from src.domains.tenant.model import PlatformGrant, Tenant
@@ -19,11 +20,46 @@ class TenantRepository:
             stmt = stmt.where(Tenant.deleted_at == None)  # noqa: E711
         return list(self.session.exec(stmt).all())
 
+    def list_page(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        q: str | None = None,
+        status: str | None = None,
+        include_deleted: bool = False,
+    ) -> tuple[list[Tenant], int]:
+        """서버 페이지네이션 + 이름·주소 검색 + 상태 필터. (rows, total) 반환."""
+        conds = []
+        if not include_deleted:
+            conds.append(Tenant.deleted_at == None)  # noqa: E711
+        if status:
+            conds.append(Tenant.status == status)
+        if q:
+            like = f"%{q.lower()}%"
+            conds.append(
+                or_(
+                    func.lower(Tenant.name).like(like),
+                    func.lower(func.coalesce(Tenant.path, "")).like(like),
+                )
+            )
+        count_stmt = select(func.count()).select_from(Tenant)
+        rows_stmt = select(Tenant).order_by(Tenant.created_at.desc())
+        for c in conds:
+            count_stmt = count_stmt.where(c)
+            rows_stmt = rows_stmt.where(c)
+        total = self.session.exec(count_stmt).one()
+        rows = self.session.exec(rows_stmt.limit(limit).offset(offset)).all()
+        return list(rows), int(total)
+
     def get(self, tenant_id: str) -> Tenant | None:
         return self.session.get(Tenant, tenant_id)
 
     def get_by_slug(self, slug: str) -> Tenant | None:
         return self.session.exec(select(Tenant).where(Tenant.slug == slug)).first()
+
+    def get_by_path(self, path: str) -> Tenant | None:
+        return self.session.exec(select(Tenant).where(Tenant.path == path)).first()
 
     def save(self, t: Tenant) -> Tenant:
         self.session.add(t)

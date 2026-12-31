@@ -6,13 +6,15 @@
 
 from __future__ import annotations
 
+import re
+
 from fastapi import HTTPException
 from sqlmodel import Session
 
 from src.core.security import hash_password
 from src.core.tenant import SYSTEM_TENANT_SLUG
 from src.domains.access.model import Capability, TenantRole, TenantRolePermission
-from src.domains.tenant.model import PlatformGrant, Tenant
+from src.domains.tenant.model import RESERVED_TENANT_PATHS, PlatformGrant, Tenant
 from src.domains.tenant.repository import PlatformGrantRepository, TenantRepository
 from src.domains.tenant.schema import (
     PlatformGrantInput,
@@ -30,6 +32,7 @@ _MANAGER_DEFAULT_CAPS = [
     Capability.SKILL_MANAGE,
 ]
 _VALID_CAPS = {c.value for c in Capability}
+_PATH_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
 class TenantService:
@@ -40,18 +43,44 @@ class TenantService:
     def list_tenants(self) -> list[Tenant]:
         return self.repo.list_all()
 
+    def list_page(
+        self, *, limit: int, offset: int, q: str | None = None, status: str | None = None
+    ) -> tuple[list[Tenant], int]:
+        return self.repo.list_page(limit=limit, offset=offset, q=q, status=status)
+
     def get(self, tenant_id: str) -> Tenant:
         t = self.repo.get(tenant_id)
         if t is None:
             raise HTTPException(status_code=404, detail="Tenant not found")
         return t
 
+    def get_active_by_path(self, path: str) -> Tenant | None:
+        """공개 브랜딩 조회 (§A3) — active 테넌트만. 없으면 None(라우터가 404)."""
+        t = self.repo.get_by_path(path)
+        return t if t is not None and t.is_active else None
+
+    def _validate_path(self, path: str, *, exclude_id: str | None = None) -> None:
+        """path 형식·예약어·중복 검증 (§A3). 빈 값은 호출 전에 걸러진다."""
+        if not _PATH_RE.match(path) or len(path) < 2:
+            raise HTTPException(status_code=400, detail="올바르지 않은 path 형식입니다.")
+        if path in RESERVED_TENANT_PATHS:
+            raise HTTPException(status_code=400, detail="예약된 path입니다.")
+        existing = self.repo.get_by_path(path)
+        if existing is not None and existing.id != exclude_id:
+            raise HTTPException(status_code=409, detail="이미 사용 중인 path입니다.")
+
     def create(self, req: TenantCreateRequest) -> Tenant:
-        if req.slug == SYSTEM_TENANT_SLUG:
-            raise HTTPException(status_code=400, detail="예약된 슬러그입니다.")
-        if self.repo.get_by_slug(req.slug) is not None:
-            raise HTTPException(status_code=409, detail="이미 존재하는 테넌트입니다.")
-        tenant = self.repo.save(Tenant(slug=req.slug, name=req.name))
+        # 일반 테넌트는 slug 없음(NULL) — 참조는 id, 주소는 path. slug는 시스템/기본 테넌트 전용(§A1).
+        # API로 slug를 명시한 경우에만 예약어·중복 검증(일반 경로는 UI에서 slug를 보내지 않는다).
+        slug = req.slug
+        if slug is not None:
+            if slug == SYSTEM_TENANT_SLUG:
+                raise HTTPException(status_code=400, detail="예약된 슬러그입니다.")
+            if self.repo.get_by_slug(slug) is not None:
+                raise HTTPException(status_code=409, detail="이미 존재하는 테넌트입니다.")
+        if req.path:
+            self._validate_path(req.path)
+        tenant = self.repo.save(Tenant(slug=slug, name=req.name, path=req.path or None))
         self._seed_builtin_roles(tenant.id)
         return tenant
 
@@ -76,6 +105,13 @@ class TenantService:
             tenant.name = req.name
         if req.status is not None:
             tenant.status = req.status
+        # path: None=변경 안 함, ""=해제(접근 불가), 그 외=검증 후 설정.
+        if req.path is not None:
+            if req.path == "":
+                tenant.path = None
+            else:
+                self._validate_path(req.path, exclude_id=tenant.id)
+                tenant.path = req.path
         return self.repo.save(tenant)
 
     def soft_delete(self, tenant_id: str) -> None:

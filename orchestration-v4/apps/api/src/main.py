@@ -36,6 +36,7 @@ from src.domains.project.api import router as project_router
 from src.domains.rag.api import router as rag_router
 from src.domains.skill.api import router as skill_router
 from src.domains.tenant.api import platform_router
+from src.domains.tenant.api import public_router as tenant_public_router
 from src.domains.tenant.api import router as tenant_router
 from src.domains.user.api import router as user_router
 from src.engine.observability import shutdown as observability_shutdown
@@ -141,6 +142,8 @@ app.include_router(permissions_router, prefix="/api/v1/permissions", tags=["perm
 # 멀티테넌시 (ADR-0037): 테넌트 CRUD·프로비저닝(플랫폼) + 교차 테넌트 위임
 app.include_router(tenant_router, prefix="/api/v1/tenants", tags=["tenants"])
 app.include_router(platform_router, prefix="/api/v1/platform", tags=["platform"])
+# 공개 브랜딩(미인증): path → 회사명 (로그인 페이지)
+app.include_router(tenant_public_router, prefix="/api/v1/public/tenants", tags=["tenants-public"])
 
 # 메뉴 (ADR-0037 §H): capability 바인딩 공통 템플릿 — 트리 조회 + 관리
 app.include_router(menu_router, prefix="/api/v1/menus", tags=["menus"])

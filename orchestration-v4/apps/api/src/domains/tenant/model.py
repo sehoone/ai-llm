@@ -18,6 +18,12 @@ from sqlmodel import Field, SQLModel
 ALL_TENANTS = "*"
 ALL_CAPABILITIES = "*"
 
+# 예약 path (ADR-0037 §A3 개정). portal 최상위 라우트·시스템 경로와 충돌 방지.
+# (`/t/<path>` 네임스페이스라 실제 충돌은 적지만 혼동·오입력을 막는다.)
+RESERVED_TENANT_PATHS = frozenset(
+    {"platform", "default", "admin", "api", "t", "login", "register", "health", "public", "_next"}
+)
+
 
 def _uuid() -> str:
     return str(uuid.uuid4())
@@ -33,7 +39,12 @@ class Tenant(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    slug: str = Field(unique=True, index=True)
+    # 잘 알려진 이름(코드 상수로 지목). 시스템('platform')·기본('default') 테넌트만 보유.
+    # 일반 테넌트는 NULL — 참조는 id(PK), 주소는 path가 담당하므로 slug 불필요(ADR-0037 §A1).
+    slug: str | None = Field(default=None, unique=True, index=True)
+    # 주소 식별자 (ADR-0037 §A3 개정). `/t/<path>` 진입에 쓰는 편집가능 주소. slug(내부 불변)와 분리.
+    # NULL=path로 접근 불가(기본·시스템 테넌트). Postgres는 UNIQUE에 다중 NULL 허용.
+    path: str | None = Field(default=None, unique=True, index=True)
     name: str
     status: str = Field(default=TenantStatus.ACTIVE)
     # NULL=live. 설정 시 삭제 예정(즉시 차단, 유예 후 purge 배치가 하드 삭제 — §A6).

@@ -35,7 +35,12 @@ from src.domains.auth.schema import (
     PasswordChangeRequest,
     RegisterRequest,
 )
-from src.domains.auth.service import authenticate, register, resolve_tenant_id
+from src.domains.auth.service import (
+    authenticate,
+    register,
+    resolve_tenant_by_path,
+    resolve_tenant_id,
+)
 from src.domains.tenant.model import Tenant
 from src.domains.user.model import User
 from src.domains.user.repository import UserRepository
@@ -50,6 +55,25 @@ def _tenant_slug(session: Session, tenant_id: str | None) -> str | None:
         return None
     t = session.get(Tenant, tenant_id)
     return t.slug if t else None
+
+
+def _resolve_tenant(
+    session: Session,
+    *,
+    path: str | None,
+    slug: str | None,
+    request: Request,
+) -> str | None:
+    """테넌트 해석 우선순위 (ADR-0037 §A3 개정): path > slug > X-Tenant-Path > X-Tenant-Slug > 기본.
+
+    path가 주어졌는데 해석 실패하면 slug/기본으로 넘어가지 않는다(잘못된 회사로의 조용한 폴백 방지).
+    """
+    if path:
+        return resolve_tenant_by_path(session, path)
+    header_path = request.headers.get("x-tenant-path")
+    if header_path:
+        return resolve_tenant_by_path(session, header_path)
+    return resolve_tenant_id(session, slug or request.headers.get("x-tenant-slug"))
 
 
 def _issue_login(session: Session, user: User) -> ApiResponse[LoginResponse]:
@@ -75,8 +99,7 @@ def login(
     request: Request,
     session: Session = Depends(get_session),
 ) -> ApiResponse[LoginResponse]:
-    slug = req.tenant_slug or request.headers.get("x-tenant-slug")
-    tenant_id = resolve_tenant_id(session, slug)
+    tenant_id = _resolve_tenant(session, path=req.tenant_path, slug=req.tenant_slug, request=request)
     if tenant_id is None:
         raise HTTPException(status_code=401, detail="아이디 또는 비밀번호가 올바르지 않습니다.")
     user = authenticate(session, tenant_id, req.username, req.password)
@@ -97,8 +120,7 @@ def register_user(
     session: Session = Depends(get_session),
 ) -> ApiResponse[LoginResponse]:
     """사용자 셀프 가입 — role=USER 생성 후 즉시 로그인 토큰 발급(테넌트 스코프)."""
-    slug = req.tenant_slug or request.headers.get("x-tenant-slug")
-    tenant_id = resolve_tenant_id(session, slug)
+    tenant_id = _resolve_tenant(session, path=req.tenant_path, slug=req.tenant_slug, request=request)
     if tenant_id is None:
         raise HTTPException(status_code=400, detail="유효하지 않은 테넌트입니다.")
     user = register(session, tenant_id, req.username, req.email, req.password)
@@ -123,11 +145,13 @@ def me(
     else:
         scope_out = PLATFORM_SCOPE_NONE
     target_tid = tenant_id_var.get()
+    target_tenant = session.get(Tenant, target_tid) if target_tid else None
     return ApiResponse.ok(
         MeResponse(
             user=UserResponse.model_validate(current),
             tenant_id=target_tid,
-            tenant_slug=_tenant_slug(session, target_tid),
+            tenant_slug=target_tenant.slug if target_tenant else None,
+            tenant_name=target_tenant.name if target_tenant else None,
             role_slug=current.role.value.lower(),
             capabilities=sorted(capabilities_var.get()),
             platform_scope=scope_out,

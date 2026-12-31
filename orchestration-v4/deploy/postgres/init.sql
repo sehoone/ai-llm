@@ -574,16 +574,21 @@ CREATE INDEX IF NOT EXISTS idx_chat_session_assistant_id ON llmonl.chat_session 
 -- tenant_id NOT NULL 승격·RLS는 Phase 2(§A4·§D). 멱등 — 유지 볼륨 재실행 안전.
 -- ─────────────────────────────────────────────────────────────
 
--- 테넌트(회사). slug로 로그인·서브도메인 식별. deleted_at=소프트 삭제(§A6).
+-- 테넌트(회사). slug=내부 불변 식별자, path=`/t/<path>` 진입 주소(편집가능). deleted_at=소프트 삭제(§A6).
 CREATE TABLE IF NOT EXISTS llmonl.tenant (
     id          TEXT         PRIMARY KEY,                  -- uuid
-    slug        TEXT         NOT NULL UNIQUE,              -- 소문자 kebab, 불변 권장
+    slug        TEXT         UNIQUE,                       -- 잘 알려진 이름. 시스템/기본 테넌트만 보유, 일반은 NULL(§A1)
+    path        TEXT         UNIQUE,                       -- `/t/<path>` 주소(§A3 개정). NULL=path 접근 불가
     name        TEXT         NOT NULL,
     status      VARCHAR(50)  NOT NULL DEFAULT 'active',    -- active | suspended
     deleted_at  TIMESTAMP,                                 -- NULL=live. 설정 시 삭제 예정(유예 후 purge)
     created_at  TIMESTAMP    NOT NULL DEFAULT NOW(),
     updated_at  TIMESTAMP
 );
+-- 유지 볼륨(기존 tenant 테이블) 대비 멱등 보정 — CREATE TABLE IF NOT EXISTS는 기존 테이블을 바꾸지 않는다.
+ALTER TABLE llmonl.tenant ADD COLUMN IF NOT EXISTS path TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tenant_path ON llmonl.tenant (path);
+ALTER TABLE llmonl.tenant ALTER COLUMN slug DROP NOT NULL;  -- 일반 테넌트 slug 비움 허용(§A1 단순화)
 
 -- 테넌트 커스텀 역할 (§B2). slug=sysadmin|manager|user|platform_admin|<custom>.
 CREATE TABLE IF NOT EXISTS llmonl.tenant_role (

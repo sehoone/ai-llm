@@ -4,7 +4,8 @@ from src.domains.user.schema import UserResponse
 
 
 class LoginRequest(BaseModel):
-    # 테넌트 식별 (ADR-0037 §A3) — slug 본문 또는 X-Tenant-Slug 헤더. 미지정 시 기본 테넌트.
+    # 테넌트 식별 (ADR-0037 §A3) — path(`/t/<path>`) 우선, slug 본문, X-Tenant-* 헤더 순. 미지정 시 기본.
+    tenant_path: str | None = Field(default=None, max_length=63)
     tenant_slug: str | None = Field(default=None, max_length=63)
     username: str = Field(min_length=1, max_length=50)
     password: str = Field(min_length=1, max_length=128)
@@ -13,6 +14,7 @@ class LoginRequest(BaseModel):
 class RegisterRequest(BaseModel):
     """사용자 셀프 가입. role은 서버가 USER로 고정 — 승격은 관리자만."""
 
+    tenant_path: str | None = Field(default=None, max_length=63)
     tenant_slug: str | None = Field(default=None, max_length=63)
     username: str = Field(min_length=3, max_length=50)
     email: str = Field(min_length=3, max_length=255)
@@ -31,6 +33,7 @@ class MeResponse(BaseModel):
     user: UserResponse
     tenant_id: str | None = None
     tenant_slug: str | None = None
+    tenant_name: str | None = None
     role_slug: str | None = None
     capabilities: list[str] = Field(default_factory=list)
     # 교차 범위: "NONE" | "ALL" | 테넌트 id 목록 (§F2)
