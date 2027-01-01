@@ -1,13 +1,21 @@
-import globals from 'globals';
 import js from '@eslint/js';
 import pluginQuery from '@tanstack/eslint-plugin-query';
 import reactHooks from 'eslint-plugin-react-hooks';
-import reactRefresh from 'eslint-plugin-react-refresh';
 import { defineConfig } from 'eslint/config';
+import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+// 공통 프론트 ESLint 규격 (admin/portal 동일 유지) — 변경 시 양쪽을 함께 갱신할 것.
 export default defineConfig(
-  { ignores: ['dist', 'src/components/ui', '.next'] },
+  {
+    ignores: [
+      '.next',
+      'node_modules',
+      'src/components/ui',
+      'src/types/api-schema.d.ts',
+      'next-env.d.ts',
+    ],
+  },
   {
     extends: [
       js.configs.recommended,
@@ -17,18 +25,15 @@ export default defineConfig(
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
       ecmaVersion: 2020,
-      globals: globals.browser,
+      globals: { ...globals.browser, ...globals.node },
     },
     plugins: {
       'react-hooks': reactHooks,
-      'react-refresh': reactRefresh,
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': [
-        'warn',
-        { allowConstantExport: true },
-      ],
+      // 공격적 신규 규칙 — 별도 리팩터 과업으로 분리(당장은 경고만).
+      'react-hooks/set-state-in-effect': 'warn',
       'no-console': 'error',
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': [

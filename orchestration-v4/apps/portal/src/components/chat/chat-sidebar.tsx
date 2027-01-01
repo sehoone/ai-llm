@@ -20,6 +20,7 @@ import { projectsApi } from '@/api/projects';
 import { useAuthStore } from '@/stores/auth-store';
 import { useChatStore } from '@/stores/chat-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useMounted } from '@/hooks/use-mounted';
 import { cn } from '@/lib/utils';
 import { stripTenantBase } from '@/lib/tenant-path';
 import { TenantLink, useTenantRouter } from '@/components/tenant-nav';
@@ -77,8 +78,7 @@ export function ChatSidebar({
 
   // 인증 스토어는 쿠키에서 클라이언트에서만 시드된다 → SSR(user=null)과 첫 클라이언트 페인트가
   // 어긋나 hydration 불일치(계정 이니셜 '사' vs 'P')가 난다. mount 이후에만 사용자 식별을 채운다.
-  const [mounted, setMounted] = React.useState(false);
-  React.useEffect(() => setMounted(true), []);
+  const mounted = useMounted();
 
   const [q, setQ] = React.useState('');
   const [deleteTarget, setDeleteTarget] = React.useState<ChatSession | null>(

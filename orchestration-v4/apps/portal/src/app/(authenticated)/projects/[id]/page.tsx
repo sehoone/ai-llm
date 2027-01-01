@@ -39,28 +39,31 @@ export default function ProjectDetailPage() {
   const [uploading, setUploading] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
-  const load = React.useCallback(async () => {
-    try {
-      const [p, ss, ks, sk, allSk] = await Promise.all([
-        projectsApi.get(id),
-        projectsApi.listSessions(id),
-        projectsApi.listKnowledge(id),
-        projectsApi.listSkills(id),
-        skillsApi.list(),
-      ]);
-      setProject(p);
-      setInstructions(p.instructions);
-      setSessions(ss);
-      setKnowledge(ks);
-      setSkillIds(sk);
-      setAllSkills(allSk);
-    } catch {
-      toast.error('프로젝트를 불러오지 못했습니다.');
-    }
-  }, [id]);
   React.useEffect(() => {
-    load();
-  }, [load]);
+    let cancelled = false;
+    Promise.all([
+      projectsApi.get(id),
+      projectsApi.listSessions(id),
+      projectsApi.listKnowledge(id),
+      projectsApi.listSkills(id),
+      skillsApi.list(),
+    ])
+      .then(([p, ss, ks, sk, allSk]) => {
+        if (cancelled) return;
+        setProject(p);
+        setInstructions(p.instructions);
+        setSessions(ss);
+        setKnowledge(ks);
+        setSkillIds(sk);
+        setAllSkills(allSk);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('프로젝트를 불러오지 못했습니다.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   async function saveInstructions() {
     setSavingInstr(true);

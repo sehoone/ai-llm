@@ -48,8 +48,10 @@ class Logger {
     const meta = this.toMeta(rest);
 
     if (meta === undefined) {
+      // eslint-disable-next-line no-console -- logger는 콘솔 출력의 유일한 창구
       console[level](prefix);
     } else {
+      // eslint-disable-next-line no-console -- logger는 콘솔 출력의 유일한 창구
       console[level](prefix, meta);
     }
   };

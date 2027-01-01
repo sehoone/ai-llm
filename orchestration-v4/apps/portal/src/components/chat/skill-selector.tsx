@@ -9,8 +9,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useTenantRouter } from '@/components/tenant-nav';
 
 // 스킬(지침 프리셋) 선택 (ADR-0024) — 활성 스킬 본문이 chat system prompt에 합성된다.

@@ -28,7 +28,6 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
   return <MenuContext value={{ tree }}>{children}</MenuContext>;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
 export function useMenuTree(): MenuNode[] | null {
   return useContext(MenuContext).tree;
 }

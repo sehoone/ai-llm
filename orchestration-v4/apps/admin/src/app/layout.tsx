@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components */
 import '@/styles/index.css';
 import type { Metadata } from 'next';
 import { Noto_Sans_KR } from 'next/font/google';

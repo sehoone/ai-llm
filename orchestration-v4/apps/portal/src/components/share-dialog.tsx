@@ -56,7 +56,6 @@ export function ShareDialog({
   React.useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    setLoading(true);
     Promise.all([
       directoryApi.users().catch(() => []),
       directoryApi.organizations().catch(() => []),
@@ -107,6 +106,7 @@ export function ShareDialog({
       });
       await save(grants);
       toast.success('공유 설정을 저장했습니다.');
+      setLoading(true); // 다음 오픈 시 다시 로딩 표시
       onClose();
     } catch {
       toast.error('저장에 실패했습니다.');
@@ -128,7 +128,15 @@ export function ShareDialog({
     : groups;
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) {
+          setLoading(true); // 다음 오픈 시 다시 로딩 표시
+          onClose();
+        }
+      }}
+    >
       <DialogContent className='max-w-lg'>
         <DialogHeader>
           <DialogTitle className='flex items-center gap-2'>

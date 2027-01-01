@@ -17,6 +17,7 @@ import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { chatApi } from '@/api/chat';
 import { usersApi, type Me } from '@/api/users';
+import { useMounted } from '@/hooks/use-mounted';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -66,7 +67,7 @@ type TabId = (typeof TABS)[number]['id'];
 // onNavigate: 내부 링크(스킬·커넥터) 이동 시 팝업을 닫기 위한 콜백.
 export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
+  const mounted = useMounted();
   const [tab, setTab] = React.useState<TabId>('profile');
 
   const [me, setMe] = React.useState<Me | null>(null);
@@ -81,7 +82,6 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
 
   const [memoryConfirm, setMemoryConfirm] = React.useState(false);
 
-  React.useEffect(() => setMounted(true), []);
   React.useEffect(() => {
     usersApi
       .me()

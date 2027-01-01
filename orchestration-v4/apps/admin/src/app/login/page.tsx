@@ -7,6 +7,7 @@ import { sessionApi } from '@/api/session';
 import { tenantBaseFromPathname, tenantFromPathname } from '@/lib/tenant-path';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
+import { useMounted } from '@/hooks/use-mounted';
 import { isAdminRole } from '@/lib/auth';
 import { logger } from '@/lib/logger';
 import { Button } from '@/components/ui/button';
@@ -35,35 +36,39 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  // 테넌트 식별자 + 브랜딩(회사명). URL path `/t/<tenant>`에서 읽는다(쿠키·쿼리 없음).
+  // 테넌트 식별자는 URL path `/t/<tenant>`에서 파생한다(쿠키·쿼리 없음).
   // path가 없으면 테넌트 미지정 → 시스템(platform) 테넌트로 로그인(admin 기본값).
-  const [tenant, setTenant] = useState<string | null>(null);
+  const tenant = tenantFromPathname(pathname ?? '');
   const [companyName, setCompanyName] = useState<string | null>(null);
   // 존재하지 않는 테넌트 path로 진입하면 로그인 폼 대신 안내를 띄운다.
   const [invalidTenant, setInvalidTenant] = useState(false);
-  // 검증 중에는 폼을 그리지 않는다. 초기값은 서버/클라 동일해야 하므로(hydration) 항상 true.
-  const [checking, setChecking] = useState(true);
+  // hydration 안전: 마운트 전에는 항상 checking=true(서버/클라 동일한 null 렌더). 마운트 후에는
+  // 테넌트 미지정이면 즉시 노출, 있으면 브랜딩 조회가 끝날 때까지 대기.
+  const mounted = useMounted();
+  const [brandingResolved, setBrandingResolved] = useState(false);
+  const checking = !mounted || (!!tenant && !brandingResolved);
 
   useEffect(() => {
-    const t = tenantFromPathname(pathname ?? '');
-    setTenant(t);
-    if (!t) {
-      // 테넌트 미지정 → 시스템(platform) 테넌트 로그인(브랜딩 조회 없음).
-      setChecking(false);
-      return;
-    }
+    if (!tenant) return;
+    let cancelled = false;
     axios
-      .get(`${API_BASE}/api/v1/public/tenants/by-path/${t}`)
+      .get(`${API_BASE}/api/v1/public/tenants/by-path/${tenant}`)
       .then((res) => {
+        if (cancelled) return;
         const data = res.data?.data ?? res.data;
         setCompanyName(data?.name ?? null);
       })
       .catch(() => {
         // 존재하지 않는 테넌트 path → 로그인 폼을 숨기고 안내.
-        setInvalidTenant(true);
+        if (!cancelled) setInvalidTenant(true);
       })
-      .finally(() => setChecking(false));
-  }, [pathname]);
+      .finally(() => {
+        if (!cancelled) setBrandingResolved(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tenant]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
