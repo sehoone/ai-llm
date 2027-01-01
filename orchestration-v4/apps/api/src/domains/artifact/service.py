@@ -12,8 +12,9 @@ from src.domains.artifact.repository import ArtifactRepository
 from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.user.model import User
 
-# 사용자가 직접 만든 standalone 아티팩트는 chat 세션에 속하지 않는다(세션 0 센티넬).
-STANDALONE_SESSION_ID = 0
+# 사용자가 직접 만든 standalone 아티팩트는 chat 세션에 속하지 않는다(빈 문자열 센티넬).
+# session_id는 chat_session.public_id(uuid 문자열)를 담으므로 센티넬도 문자열이다(B안).
+STANDALONE_SESSION_ID = ""
 
 
 class ArtifactService:
@@ -39,8 +40,8 @@ class ArtifactService:
         return art
 
     # ── 조회 ──
-    def list_artifacts(self, user: User, session_id: int | None) -> list[Artifact]:
-        if session_id is not None:
+    def list_artifacts(self, user: User, session_id: str | None) -> list[Artifact]:
+        if session_id:
             arts = self.repo.list_session_artifacts(session_id)
             if user.role.is_admin:
                 return arts

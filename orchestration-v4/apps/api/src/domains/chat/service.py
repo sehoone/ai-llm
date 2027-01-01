@@ -368,6 +368,16 @@ class ChatService:
         # LangGraph 체크포인트 thread 정리 — DB/스토리지 정리 후, best-effort.
         await cleanup_session_threads(session_id, thread_rev)
 
+    def resolve_session_id(self, public_id: str) -> int:
+        """외부 식별자(uuid) → 내부 정수 id. 테넌트 스코프 미일치·부재는 404(IDOR 차단).
+
+        인가(소유/공유)는 호출 측의 get_session_owned/accessible가 정수 id로 수행한다(방어 심층).
+        """
+        s = self.repo.get_session_by_public_id(public_id)
+        if s is None:
+            raise HTTPException(status_code=404, detail="Chat session not found")
+        return s.id
+
     def get_session_owned(self, session_id: int, user: User) -> ChatSession:
         s = self.repo.get_session(session_id)
         if s is None:
@@ -933,7 +943,8 @@ class ChatService:
                         ident = current_artifact["identifier"]
                         try:
                             res = art_repo.upsert_version(
-                                session_id=session.id,
+                                # 세션 public_id로 묶음(프론트 조회 키, B안)
+                                session_id=session.public_id,
                                 user_id=user.id,
                                 identifier=ident,
                                 artifact_type=current_artifact["type"],
@@ -1018,7 +1029,7 @@ class ChatService:
                 )
                 if title:
                     yield _sse("title", {"title": title})
-            yield _sse("done", {"session_id": session.id})
+            yield _sse("done", {"session_id": session.public_id})
             # done 이후 장기 메모리 적재 — 블로킹(LLM+벡터)이라 스레드로 격리.
             # LLM·임베더는 DB 리소스에서 해석(env 미참조).
             if user_content and full_answer.strip() and memory.is_enabled():

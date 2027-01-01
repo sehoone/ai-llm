@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -15,6 +16,10 @@ from pydantic import NaiveDatetime
 from sqlalchemy import Column
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
 
 
 class ApprovalStatus(StrEnum):
@@ -29,6 +34,9 @@ class ChatSession(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: int | None = Field(default=None, primary_key=True)
+    # 외부 노출 식별자(uuid). URL `/chat/<public_id>`·API 경계·교차도메인 참조(artifact)에 쓰인다.
+    # 내부 FK(chat_message.session_id 등)는 여전히 정수 id. (B안 — 불투명 URL, 내부 정수 유지)
+    public_id: str = Field(default_factory=_uuid, index=True, unique=True)
     tenant_id: str = Field(index=True)  # ADR-0037 §A5
     user_id: int = Field(index=True)
     title: str = Field(default="New chat")

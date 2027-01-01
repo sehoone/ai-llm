@@ -19,7 +19,9 @@ class Artifact(SQLModel, table=True):
 
     id: str = Field(default_factory=_uuid, primary_key=True)
     tenant_id: str = Field(index=True)  # ADR-0037 §A5
-    session_id: int = Field(index=True)
+    # chat 세션의 외부 식별자(chat_session.public_id). "" = standalone(세션 미소속).
+    # 내부 정수 id가 아니라 public_id로 묶어야 프론트가 같은 키로 조회하고 URL을 만든다(B안).
+    session_id: str = Field(index=True)
     user_id: int = Field(index=True)
     identifier: str = Field(index=True)  # LLM이 준 식별자(세션 내 고유)
     artifact_type: str

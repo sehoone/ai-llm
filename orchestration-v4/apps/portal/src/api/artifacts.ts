@@ -17,7 +17,7 @@ export const artifactApi = {
     content: string;
   }): Promise<ArtifactDetail> =>
     (await api.post<ArtifactDetail>(BASE, body)).data,
-  listBySession: async (sessionId: number): Promise<ArtifactSummary[]> =>
+  listBySession: async (sessionId: string): Promise<ArtifactSummary[]> =>
     (
       await api.get<{ items: ArtifactSummary[] }>(BASE, {
         params: { session_id: sessionId },

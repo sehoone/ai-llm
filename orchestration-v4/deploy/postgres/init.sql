@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS llmonl.llm_resource (
 -- chat 도메인 (ADR-0008): 대화 + 사용자 승인(HITL) 감사
 CREATE TABLE IF NOT EXISTS llmonl.chat_session (
     id          BIGSERIAL    PRIMARY KEY,
+    public_id   TEXT         NOT NULL UNIQUE,      -- 외부 노출 식별자(uuid) — URL `/chat/<public_id>`·API 경계용(B안, ADR-0043). 내부 FK는 id(BIGINT).
     user_id     BIGINT       NOT NULL,
     title       VARCHAR(255) NOT NULL DEFAULT 'New chat',
     thread_rev  INTEGER      NOT NULL DEFAULT 0,   -- LangGraph 스레드 리비전 (재생성 포크, ADR-0020)
@@ -213,7 +214,7 @@ ALTER TABLE llmonl.project         DROP COLUMN IF EXISTS rag_group;
 -- FK 없음 — 연쇄 정리는 앱(세션 삭제 → delete_session_artifacts; 아티팩트 삭제 → version/data 정리).
 CREATE TABLE IF NOT EXISTS llmonl.artifact (
     id              TEXT         PRIMARY KEY,           -- uuid
-    session_id      BIGINT       NOT NULL,              -- chat_session.id
+    session_id      TEXT         NOT NULL,              -- chat_session.public_id ('' = standalone, 세션 미소속)
     user_id         BIGINT       NOT NULL,
     identifier      TEXT         NOT NULL,              -- LLM이 준 식별자(세션 내 고유)
     artifact_type   TEXT         NOT NULL,

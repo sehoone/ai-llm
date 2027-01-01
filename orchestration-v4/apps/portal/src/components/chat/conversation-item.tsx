@@ -26,7 +26,7 @@ export function ConversationItem({
   // 소속 프로젝트 메타(ADR-0021) — 있으면 일반 대화와 구분되게 배지 표시.
   project?: { name: string; color: string };
   onSelect: () => void;
-  onRename: (id: number, title: string) => void;
+  onRename: (id: string, title: string) => void;
   onRequestDelete: (session: ChatSession) => void;
   onRequestShare?: (session: ChatSession) => void;
 }) {

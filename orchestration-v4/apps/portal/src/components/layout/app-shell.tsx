@@ -25,9 +25,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [loadSessions]);
 
   // 챗 외 화면(아티팩트·설정)에서 대화를 선택/새로 시작하면 챗으로 이동시킨다.
-  function selectAndGo(id: number) {
+  // 대화 id를 경로(`/chat/<id>`)에 실어 새로고침 시에도 활성 대화가 복원되게 한다.
+  function selectAndGo(id: string) {
     selectSession(id);
-    router.push('/chat');
+    router.push(`/chat/${id}`);
   }
   function newAndGo() {
     // 사이드바의 새 대화는 일반 대화 — 프로젝트 홈에서 남은 activeProjectId를 비운다.

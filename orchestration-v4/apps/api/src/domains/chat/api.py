@@ -77,69 +77,75 @@ def list_shared_sessions(
     return ApiResponse.ok([SessionResponse.from_model(s) for s in rows])
 
 
-@router.get("/sessions/{session_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+@router.get("/sessions/{public_id}/shares", response_model=ApiResponse[list[GrantResponse]])
 def list_session_shares(
-    session_id: int,
+    public_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[list[GrantResponse]]:
-    rows = ChatService(session).list_shares(session_id, user)
+    svc = ChatService(session)
+    rows = svc.list_shares(svc.resolve_session_id(public_id), user)
     return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
 
 
-@router.put("/sessions/{session_id}/shares", response_model=ApiResponse[list[GrantResponse]])
+@router.put("/sessions/{public_id}/shares", response_model=ApiResponse[list[GrantResponse]])
 def set_session_shares(
-    session_id: int,
+    public_id: str,
     req: GrantsSetRequest,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[list[GrantResponse]]:
-    rows = ChatService(session).set_shares(session_id, user, req.grants)
+    svc = ChatService(session)
+    rows = svc.set_shares(svc.resolve_session_id(public_id), user, req.grants)
     return ApiResponse.ok([GrantResponse.from_model(g) for g in rows])
 
 
-@router.patch("/sessions/{session_id}", response_model=ApiResponse[SessionResponse])
+@router.patch("/sessions/{public_id}", response_model=ApiResponse[SessionResponse])
 def rename_session(
-    session_id: int,
+    public_id: str,
     req: SessionRenameRequest,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[SessionResponse]:
-    s = ChatService(session).rename_session(session_id, user, req.title)
+    svc = ChatService(session)
+    s = svc.rename_session(svc.resolve_session_id(public_id), user, req.title)
     return ApiResponse.ok(SessionResponse.from_model(s))
 
 
-@router.delete("/sessions/{session_id}", response_model=ApiResponse[None])
+@router.delete("/sessions/{public_id}", response_model=ApiResponse[None])
 async def delete_session(
-    session_id: int,
+    public_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[None]:
-    await ChatService(session).delete_session(session_id, user)
+    svc = ChatService(session)
+    await svc.delete_session(svc.resolve_session_id(public_id), user)
     return ApiResponse.ok(None)
 
 
-@router.get("/sessions/{session_id}/messages", response_model=ApiResponse[list[MessageResponse]])
+@router.get("/sessions/{public_id}/messages", response_model=ApiResponse[list[MessageResponse]])
 def get_messages(
-    session_id: int,
+    public_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[list[MessageResponse]]:
     svc = ChatService(session)
+    session_id = svc.resolve_session_id(public_id)
     rows = svc.messages(session_id, user)
     att_map = svc.attachments_for([m.id for m in rows])
     return ApiResponse.ok([MessageResponse.from_model(m, att_map.get(m.id)) for m in rows])
 
 
-@router.post("/sessions/{session_id}/messages")
+@router.post("/sessions/{public_id}/messages")
 async def send_message(
-    session_id: int,
+    public_id: str,
     req: MessageRequest,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
     """메시지 전송. CONFIRM 도구를 만나면 `event: approval_required`를 내고 스트림을 닫는다."""
     svc = ChatService(session)
+    session_id = svc.resolve_session_id(public_id)
     svc.validate_files(req.files)  # 스트림 시작 전 검증 → 깔끔한 400
     stream = svc.stream_message(
         session_id, user, req.content, req.llm_resource_id, req.rag_group_id, req.files, req.skill_ids
@@ -147,15 +153,16 @@ async def send_message(
     return _sse_response(stream)
 
 
-@router.post("/sessions/{session_id}/regenerate")
+@router.post("/sessions/{public_id}/regenerate")
 async def regenerate_message(
-    session_id: int,
+    public_id: str,
     req: RegenerateRequest,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
     """마지막 답변을 새로 생성(SSE) — 직전 assistant 턴 교체."""
-    stream = ChatService(session).regenerate(session_id, user, req.llm_resource_id)
+    svc = ChatService(session)
+    stream = svc.regenerate(svc.resolve_session_id(public_id), user, req.llm_resource_id)
     return _sse_response(stream)
 
 
@@ -207,27 +214,29 @@ def download_attachment(
     )
 
 
-@router.post("/sessions/{session_id}/approvals")
+@router.post("/sessions/{public_id}/approvals")
 async def submit_approvals(
-    session_id: int,
+    public_id: str,
     req: ApprovalResumeRequest,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
     """승인/거부 결정을 제출하고 그래프 실행을 이어서 스트림한다."""
-    stream = ChatService(session).resume(session_id, user, req.group_key, req.decisions)
+    svc = ChatService(session)
+    stream = svc.resume(svc.resolve_session_id(public_id), user, req.group_key, req.decisions)
     return _sse_response(stream)
 
 
-@router.post("/sessions/{session_id}/clarify")
+@router.post("/sessions/{public_id}/clarify")
 async def submit_clarification(
-    session_id: int,
+    public_id: str,
     req: ClarifyResumeRequest,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
     """되묻기(ask_user) 응답을 제출하고 그래프 실행을 이어서 스트림한다."""
-    stream = ChatService(session).resume_clarify(
-        session_id, user, req.tool_call_id, req.answer.text, req.answer.value
+    svc = ChatService(session)
+    stream = svc.resume_clarify(
+        svc.resolve_session_id(public_id), user, req.tool_call_id, req.answer.text, req.answer.value
     )
     return _sse_response(stream)

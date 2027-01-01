@@ -57,6 +57,7 @@ orchestration-v4의 주요 아키텍처 결정을 기록합니다. 각 ADR은 �
 | [0040](0040-hierarchical-organizations.md) | 조직(계층형) — user_group→organization 재편 + 테넌트 하위 계층·조상확장 grant (0034 §2·§4 대체) | Accepted |
 | [0041](0041-document-analysis-deep-agent.md) | 문서 분석 딥 에이전트 — LLM 주도 계획·컨텍스트 오프로드·서브에이전트 (domains/agent + engine, deepagents는 참조 설계) | Proposed |
 | [0042](0042-postgres-checkpointer-default.md) | Postgres 체크포인터 기본화 + 운영 숙제 마감 (주기 보존 스윕·기동 probe·버전 핀·풀/관측 — ADR-0028·0029 완성) | Accepted |
+| [0043](0043-chat-session-public-identifier.md) | chat 세션 외부 식별자 불투명화 — public_id(uuid) URL·API 경계, 내부 정수 id 유지 (B안 · 새로고침 복원·열거 차단) | Accepted |
 
 ## 관련 문서
 

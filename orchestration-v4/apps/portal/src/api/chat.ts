@@ -47,20 +47,20 @@ export const chatApi = {
         assistantId: assistantId ?? undefined,
       })
     ).data,
-  renameSession: async (id: number, title: string): Promise<ChatSession> =>
+  renameSession: async (id: string, title: string): Promise<ChatSession> =>
     (await api.patch<ChatSession>(`${BASE}/sessions/${id}`, { title })).data,
-  deleteSession: async (id: number): Promise<void> => {
+  deleteSession: async (id: string): Promise<void> => {
     await api.delete(`${BASE}/sessions/${id}`);
   },
-  getMessages: async (id: number): Promise<ChatMessage[]> =>
+  getMessages: async (id: string): Promise<ChatMessage[]> =>
     (await api.get<ChatMessage[]>(`${BASE}/sessions/${id}/messages`)).data,
 
   // 개인 공유 (ADR-0037 §C3) — 대화는 view 공유(읽기)
   listSharedSessions: async (): Promise<ChatSession[]> =>
     (await api.get<ChatSession[]>(`${BASE}/sessions/shared`)).data,
-  listShares: async (id: number): Promise<Share[]> =>
+  listShares: async (id: string): Promise<Share[]> =>
     (await api.get<Share[]>(`${BASE}/sessions/${id}/shares`)).data,
-  setShares: async (id: number, grants: ShareInput[]): Promise<Share[]> =>
+  setShares: async (id: string, grants: ShareInput[]): Promise<Share[]> =>
     (await api.put<Share[]>(`${BASE}/sessions/${id}/shares`, { grants })).data,
 
   /** 현재 사용자의 장기 메모리 전체 삭제. */
@@ -212,7 +212,7 @@ async function runStream(
 
 /** 메시지 전송 + 토큰 스트리밍(SSE). files는 base64 멀티모달 첨부. */
 export async function streamMessage(
-  sessionId: number,
+  sessionId: string,
   content: string,
   cb: StreamCallbacks,
   signal?: AbortSignal,
@@ -237,7 +237,7 @@ export async function streamMessage(
 
 /** 마지막 답변 재생성(SSE) — 직전 assistant 턴 교체. */
 export async function regenerate(
-  sessionId: number,
+  sessionId: string,
   cb: StreamCallbacks,
   signal?: AbortSignal,
   llmResourceId?: number
@@ -252,7 +252,7 @@ export async function regenerate(
 
 /** 승인/거부 결정 제출 → 그래프 재개 스트리밍(SSE). */
 export async function submitApprovals(
-  sessionId: number,
+  sessionId: string,
   groupKey: string,
   decisions: ApprovalDecision[],
   cb: StreamCallbacks,
@@ -268,7 +268,7 @@ export async function submitApprovals(
 
 /** 되묻기(ask_user) 응답 제출 → 그래프 재개 스트리밍(SSE). */
 export async function submitClarify(
-  sessionId: number,
+  sessionId: string,
   toolCallId: string,
   answer: ClarifyAnswer,
   cb: StreamCallbacks,

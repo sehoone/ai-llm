@@ -115,9 +115,13 @@ export default function ArtifactsPage() {
 
   function openOriginalChat() {
     if (!selected) return;
-    const sid = Number(selected.sessionId);
-    if (!Number.isNaN(sid)) selectSession(sid);
-    router.push('/chat');
+    const sid = selected.sessionId; // chat_session.public_id ('' = standalone, 세션 미소속)
+    if (!sid) {
+      router.push('/chat');
+      return;
+    }
+    selectSession(sid);
+    router.push(`/chat/${sid}`); // 대화 public_id를 경로에 실어 새로고침 시 유지.
   }
 
   usePageHeader(
