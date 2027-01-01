@@ -1,8 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   ChevronsUpDown,
   FolderKanban,
@@ -22,6 +21,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useChatStore } from '@/stores/chat-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { cn } from '@/lib/utils';
+import { stripTenantBase } from '@/lib/tenant-path';
+import { TenantLink, useTenantRouter } from '@/components/tenant-nav';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -70,8 +71,9 @@ export function ChatSidebar({
   const activeId = useChatStore((s) => s.activeId);
   const { auth } = useAuthStore();
   const openSettings = useSettingsStore((s) => s.setOpen);
-  const router = useRouter();
-  const pathname = usePathname();
+  const router = useTenantRouter();
+  // active 비교는 테넌트 프리픽스를 벗긴 경로로 — NAV href는 프리픽스 없는 원본(ADR-0037 §A3).
+  const pathname = stripTenantBase(usePathname() ?? '');
 
   // 인증 스토어는 쿠키에서 클라이언트에서만 시드된다 → SSR(user=null)과 첫 클라이언트 페인트가
   // 어긋나 hydration 불일치(계정 이니셜 '사' vs 'P')가 난다. mount 이후에만 사용자 식별을 채운다.
@@ -173,7 +175,7 @@ export function ChatSidebar({
             <PanelLeft className='size-4' />
           </Button>
         )}
-        <Link
+        <TenantLink
           href='/'
           onClick={onNavigate}
           className='flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 font-semibold hover:bg-accent'
@@ -182,7 +184,7 @@ export function ChatSidebar({
             <Sparkles className='size-3.5' />
           </span>
           <span className='truncate'>AI 포털</span>
-        </Link>
+        </TenantLink>
       </div>
 
       <div className='px-3 pt-2 pb-3'>
@@ -202,7 +204,7 @@ export function ChatSidebar({
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
-            <Link
+            <TenantLink
               key={href}
               href={href}
               onClick={onNavigate}
@@ -214,7 +216,7 @@ export function ChatSidebar({
               )}
             >
               <Icon className='size-4' /> {label}
-            </Link>
+            </TenantLink>
           );
         })}
       </div>
@@ -238,7 +240,7 @@ export function ChatSidebar({
           const projActive = pathname === `/projects/${pid}`;
           return (
             <div key={pid}>
-              <Link
+              <TenantLink
                 href={`/projects/${pid}`}
                 onClick={onNavigate}
                 className={cn(
@@ -253,7 +255,7 @@ export function ChatSidebar({
                   style={{ color: meta?.color }}
                 />
                 <span className='truncate'>{meta?.name || '프로젝트'}</span>
-              </Link>
+              </TenantLink>
               <div className='ms-3 mt-1 space-y-1 border-s border-sidebar-border ps-1.5'>
                 {byProject[pid].map((s) => (
                   <ConversationItem

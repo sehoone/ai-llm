@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, type JSX } from 'react';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { stripTenantBase } from '@/lib/tenant-path';
+import { TenantLink, useTenantRouter } from '@/components/tenant-nav';
 import { buttonVariants } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
@@ -23,8 +24,9 @@ type SidebarNavProps = React.HTMLAttributes<HTMLElement> & {
 };
 
 export function SidebarNav({ className, items, ...props }: SidebarNavProps) {
-  const pathname = usePathname();
-  const router = useRouter();
+  // active 비교는 테넌트 프리픽스를 벗긴 경로로 — item.href는 프리픽스 없는 원본(ADR-0037 §A3).
+  const pathname = stripTenantBase(usePathname() ?? '');
+  const router = useTenantRouter();
   const [val, setVal] = useState(pathname ?? '/settings');
 
   const handleSelect = (e: string) => {
@@ -65,7 +67,7 @@ export function SidebarNav({ className, items, ...props }: SidebarNavProps) {
           {...props}
         >
           {items.map((item) => (
-            <Link
+            <TenantLink
               key={item.href}
               href={item.href}
               className={cn(
@@ -78,7 +80,7 @@ export function SidebarNav({ className, items, ...props }: SidebarNavProps) {
             >
               <span className='me-2'>{item.icon}</span>
               {item.title}
-            </Link>
+            </TenantLink>
           ))}
         </nav>
       </ScrollArea>

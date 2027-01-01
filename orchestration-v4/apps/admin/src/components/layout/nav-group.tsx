@@ -2,9 +2,10 @@
 
 import { type ReactNode, useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { logger } from '@/lib/logger';
+import { stripTenantBase } from '@/lib/tenant-path';
+import { TenantLink } from '@/components/tenant-nav';
 import {
   Collapsible,
   CollapsibleContent,
@@ -39,7 +40,8 @@ import {
 
 export function NavGroup({ title, items }: NavGroupProps) {
   const { state, isMobile } = useSidebar();
-  const href = usePathname();
+  // active 비교는 테넌트 프리픽스를 벗긴 경로로 — 메뉴 url은 프리픽스 없는 원본이다(ADR-0037 §A3).
+  const href = stripTenantBase(usePathname() ?? '');
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{title}</SidebarGroupLabel>
@@ -72,7 +74,7 @@ function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
-        <Link
+        <TenantLink
           href={item.url}
           onClick={(e) => {
             logger.debug(
@@ -88,7 +90,7 @@ function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
           {item.icon && <item.icon />}
           <span>{item.title}</span>
           {item.badge && <NavBadge>{item.badge}</NavBadge>}
-        </Link>
+        </TenantLink>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
@@ -133,7 +135,7 @@ function SidebarMenuCollapsible({
                   asChild
                   isActive={checkIsActive(href, subItem)}
                 >
-                  <Link
+                  <TenantLink
                     href={subItem.url}
                     onClick={(e) => {
                       if (checkIsActive(href, subItem)) e.preventDefault();
@@ -143,7 +145,7 @@ function SidebarMenuCollapsible({
                     {subItem.icon && <subItem.icon />}
                     <span>{subItem.title}</span>
                     {subItem.badge && <NavBadge>{subItem.badge}</NavBadge>}
-                  </Link>
+                  </TenantLink>
                 </SidebarMenuSubButton>
               </SidebarMenuSubItem>
             ))}
@@ -180,7 +182,7 @@ function SidebarMenuCollapsedDropdown({
           <DropdownMenuSeparator />
           {item.items.map((sub) => (
             <DropdownMenuItem key={`${sub.title}-${sub.url}`} asChild>
-              <Link
+              <TenantLink
                 href={sub.url}
                 className={`${checkIsActive(href, sub) ? 'bg-secondary' : ''}`}
               >
@@ -189,7 +191,7 @@ function SidebarMenuCollapsedDropdown({
                 {sub.badge && (
                   <span className='ms-auto text-xs'>{sub.badge}</span>
                 )}
-              </Link>
+              </TenantLink>
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>

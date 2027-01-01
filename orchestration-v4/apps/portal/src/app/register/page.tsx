@@ -1,18 +1,20 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth-store';
-import { getCookie } from '@/lib/cookies';
+import { tenantBaseFromPathname, tenantFromPathname } from '@/lib/tenant-path';
+import { TenantLink } from '@/components/tenant-nav';
 
 // 셀프 가입(ADR-0020): 백엔드가 role=USER로 계정 생성 후 즉시 JWT 발급.
 // 전역 401 인터셉터를 피하려고 기본 axios로 직접 호출(로그인과 동일 패턴).
-// 테넌트는 `/t/<tenant>` 진입 시 proxy가 심은 쿠키(tenant_path)에서 읽어 함께 전송한다(ADR-0037 §A3).
+// 테넌트는 URL path `/t/<tenant>`에서 읽어 함께 전송한다(ADR-0037 §A3 개정, 플랜 C).
 const REGISTER_URL = `${process.env.NEXT_PUBLIC_API_URL || ''}/api/v1/auth/register`;
 
 export default function RegisterPage() {
   const router = useRouter();
+  const pathname = usePathname();
   const { auth } = useAuthStore();
 
   const [username, setUsername] = useState('');
@@ -32,14 +34,14 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       const res = await axios.post(REGISTER_URL, {
-        tenant_path: getCookie('tenant_path') || undefined,
+        tenant_path: tenantFromPathname(pathname ?? '') || undefined,
         username,
         email,
         password,
       });
       const data = res.data?.data ?? res.data; // ApiResponse<T> 수동 언랩
       auth.setSession(data.access_token);
-      router.replace('/');
+      router.replace(`${tenantBaseFromPathname(pathname ?? '')}/`);
     } catch (err) {
       const status = axios.isAxiosError(err) ? err.response?.status : undefined;
       const detail = axios.isAxiosError(err)
@@ -147,9 +149,12 @@ export default function RegisterPage() {
 
         <p className='text-center text-sm text-slate-500'>
           이미 계정이 있으신가요?{' '}
-          <a href='/login' className='font-medium text-slate-900 underline'>
+          <TenantLink
+            href='/login'
+            className='font-medium text-slate-900 underline'
+          >
             로그인
-          </a>
+          </TenantLink>
         </p>
       </form>
     </div>

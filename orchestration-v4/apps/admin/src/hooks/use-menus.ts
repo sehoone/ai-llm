@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import { type MenuNode } from '@/api/menus';
 import { menuIcon } from '@/lib/menu-icons';
+import { stripTenantBase } from '@/lib/tenant-path';
 import type { NavGroup, NavLink } from '@/components/layout/types';
 import { useMenuTree } from '@/context/menu-provider';
 
@@ -21,7 +22,8 @@ export function useActiveMenu(): Pick<MenuNode, 'title' | 'description'> | null 
   const pathname = usePathname();
   return useMemo(() => {
     if (!tree) return null;
-    const node = findByPath(flatten(tree), pathname);
+    // 메뉴 path는 테넌트 프리픽스가 없으므로 현재 경로에서 `/t/<tenant>`를 벗겨 비교한다(ADR-0037 §A3).
+    const node = findByPath(flatten(tree), stripTenantBase(pathname ?? ''));
     return node ? { title: node.title, description: node.description } : null;
   }, [tree, pathname]);
 }

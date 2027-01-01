@@ -33,6 +33,8 @@ class MeResponse(BaseModel):
     user: UserResponse
     tenant_id: str | None = None
     tenant_slug: str | None = None
+    # `/t/<path>` 진입 주소 (ADR-0037 §A3). 로그아웃·401 재인증 시 테넌트 로그인 화면으로 복귀하기 위해 노출.
+    tenant_path: str | None = None
     tenant_name: str | None = None
     role_slug: str | None = None
     capabilities: list[str] = Field(default_factory=list)

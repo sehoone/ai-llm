@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
+import { useTenantRouter } from '@/components/tenant-nav';
 import {
   ArrowLeft,
   FileText,
@@ -23,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 
 export default function ProjectDetailPage() {
-  const router = useRouter();
+  const router = useTenantRouter();
   const { id } = useParams<{ id: string }>();
   const { selectSession, newChat } = useChat();
   const setActiveProjectId = useChatStore((s) => s.setActiveProjectId);

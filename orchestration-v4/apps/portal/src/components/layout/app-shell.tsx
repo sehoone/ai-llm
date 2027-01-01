@@ -1,10 +1,10 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
 import { useChatStore } from '@/stores/chat-store';
 import { useUiStore } from '@/stores/ui-store';
 import { useChat } from '@/hooks/use-chat';
+import { useTenantRouter } from '@/components/tenant-nav';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { ChatSidebar } from '@/components/chat/chat-sidebar';
 import { AppHeader } from '@/components/layout/app-header';
@@ -14,7 +14,7 @@ import { SettingsDialog } from '@/components/settings/settings-dialog';
 // 본문(children)만 교체. 세션 목록 로드·사이드바 콜백은 여기서 전역 스토어(use-chat)로 연결한다.
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { loadSessions, selectSession, newChat, rename, remove } = useChat();
-  const router = useRouter();
+  const router = useTenantRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   // 데스크톱 사이드바 접힘 상태(claude.ai식). 공유 스토어 — AppHeader의 펼치기 버튼과 함께 쓴다.
   const collapsed = useUiStore((s) => s.sidebarCollapsed);

@@ -1,8 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
 import { Plus, Search as SearchIcon, Shapes } from 'lucide-react';
+import { useTenantRouter } from '@/components/tenant-nav';
 import { toast } from 'sonner';
 import {
   artifactApi,
@@ -38,7 +38,7 @@ const TYPE_FILTERS: { value: string; label: string }[] = [
 ];
 
 export default function ArtifactsPage() {
-  const router = useRouter();
+  const router = useTenantRouter();
   const { selectSession } = useChat();
 
   const [artifacts, setArtifacts] = React.useState<ArtifactSummary[]>([]);

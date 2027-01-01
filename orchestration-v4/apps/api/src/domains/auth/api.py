@@ -151,6 +151,7 @@ def me(
             user=UserResponse.model_validate(current),
             tenant_id=target_tid,
             tenant_slug=target_tenant.slug if target_tenant else None,
+            tenant_path=target_tenant.path if target_tenant else None,
             tenant_name=target_tenant.name if target_tenant else None,
             role_slug=current.role.value.lower(),
             capabilities=sorted(capabilities_var.get()),
