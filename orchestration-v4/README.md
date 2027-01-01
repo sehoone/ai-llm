@@ -4,6 +4,7 @@
 아티팩트·프로젝트·어시스턴트·플러그인을 제공한다. **단일 Python 백엔드(FastAPI) + Next.js 프론트엔드
 (관리자 admin · 사용자 portal)** 구성이며, 테넌트별 격리·커스텀 역할(RBAC)을 기본으로 한다.
 
+- **처음이라면 → 프로젝트 분석 가이드**: [`docs/project-analysis.md`](docs/project-analysis.md) — 분석 순서·요청 흐름 추적·과업별 진입점
 - **아키텍처 1장 요약**: [`docs/architecture.md`](docs/architecture.md)
 - **설계 결정(근거)**: [`docs/adr/`](docs/adr/) — 시작점은 [ADR-0003](docs/adr/0003-single-python-backend.md)(단일 백엔드)·[0005](docs/adr/0005-ai-engine-layer.md)(엔진 레이어)·[0037](docs/adr/0037-multi-tenancy.md)(멀티테넌시)
 - **구조↔표준 정렬·참조 소스**: [`docs/structure-and-references.md`](docs/structure-and-references.md)
