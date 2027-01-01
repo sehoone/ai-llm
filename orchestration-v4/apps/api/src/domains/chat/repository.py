@@ -44,6 +44,15 @@ class ChatRepository:
     def get_session(self, session_id: int) -> ChatSession | None:
         return self.session.get(ChatSession, session_id)
 
+    def get_session_by_public_id(self, public_id: str) -> ChatSession | None:
+        # 외부 식별자(uuid) 진입 — 현재 테넌트 불일치면 None(교차 테넌트 IDOR 차단, ADR-0037 §A4).
+        s = self.session.exec(
+            select(ChatSession).where(ChatSession.public_id == public_id)
+        ).first()
+        if s is None or s.tenant_id != current_tenant_id():
+            return None
+        return s
+
     def list_sessions(self, user_id: int) -> list[ChatSession]:
         return list(
             self.session.exec(

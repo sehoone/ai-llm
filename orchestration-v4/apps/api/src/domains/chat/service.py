@@ -64,7 +64,7 @@ from src.engine.artifact import ArtifactStreamParser, EventType
 from src.engine.extraction import ExtractResult, extract_text
 from src.engine.graph.chat_graph import build_chat_graph
 from src.engine.graph.checkpointer import build_checkpointer, open_postgres_checkpointer
-from src.engine.graph.fake_model import FakeToolCallingModel
+from src.engine.graph.fake_model import NoLlmConfiguredModel
 from src.engine.llm import build_model_for, generate_title
 from src.engine.llm.config import LlmConfig
 from src.engine.observability import TraceContext, build_run_config
@@ -74,8 +74,8 @@ logger = logging.getLogger(__name__)
 
 
 # LLM 선택은 전적으로 `llm_resource` 테이블에서 온다(env 미참조). 활성 chat 리소스가 하나도
-# 없을 때만 외부 호출 없는 결정적 데모 모델로 폴백(로컬·CI·HITL 테스트 불변).
-_default_model = FakeToolCallingModel()
+# 없으면 외부 호출 없이 "리소스 미설정" 안내만 내는 폴백 모델을 쓴다(ADR-0010 §3).
+_default_model = NoLlmConfiguredModel()
 # per-request 모델 캐시. 키 = (LlmConfig, 바인드된 external 도구 이름 튜플). LlmConfig는 frozen →
 # 해시 가능. 커넥터·플러그인 도구 집합이 다르면 다른 bind 모델이 필요하므로 도구 이름을 키에 포함한다.
 _model_cache: dict[tuple[LlmConfig, tuple[str, ...]], Any] = {}
@@ -367,6 +367,16 @@ class ChatService:
         self.repo.delete_session(s)
         # LangGraph 체크포인트 thread 정리 — DB/스토리지 정리 후, best-effort.
         await cleanup_session_threads(session_id, thread_rev)
+
+    def resolve_session_id(self, public_id: str) -> int:
+        """외부 식별자(uuid) → 내부 정수 id. 테넌트 스코프 미일치·부재는 404(IDOR 차단).
+
+        인가(소유/공유)는 호출 측의 get_session_owned/accessible가 정수 id로 수행한다(방어 심층).
+        """
+        s = self.repo.get_session_by_public_id(public_id)
+        if s is None:
+            raise HTTPException(status_code=404, detail="Chat session not found")
+        return s.id
 
     def get_session_owned(self, session_id: int, user: User) -> ChatSession:
         s = self.repo.get_session(session_id)
@@ -696,7 +706,7 @@ class ChatService:
     def _resolve_llm_config(self, llm_resource_id: int | None) -> LlmConfig | None:
         """요청 llm_resource_id → LlmConfig. 미지정/무효면 기본(최고 priority 활성 chat 리소스).
 
-        LLM 선택은 전적으로 DB에서 온다(env 미참조). 활성 chat 리소스가 없으면 None → Fake 폴백.
+        LLM 선택은 전적으로 DB에서 온다(env 미참조). 활성 chat 리소스가 없으면 None → 안내 폴백.
         """
         repo = LlmResourceRepository(self.session)
         resource = None
@@ -769,7 +779,7 @@ class ChatService:
     async def _registry_for_run(
         self, user: User, llm_config: LlmConfig | None, assistant: Assistant | None = None
     ) -> ToolRegistry | None:
-        """실모델(llm_config 있음)에서만 요청별 레지스트리를 조립. Fake 폴백은 None(기본 레지스트리).
+        """실모델(llm_config 있음)에서만 요청별 레지스트리를 조립. 안내 폴백은 None(기본 레지스트리).
 
         MCP 로드는 blocking(네트워크)이라 스레드풀로 격리한다.
         """
@@ -817,7 +827,7 @@ class ChatService:
 
         yield _sse("status", {"phase": "thinking"})  # 재개 후 모델 재호출 대기
         # 재개 시에도 실모델을 쓰도록 llm_config를 재해석해 주입한다. 생략하면 _resolve_model이
-        # 기본(Fake)로 폴백해 재개 답변이 가짜가 된다. 원 요청의 모델 선택은 미영속이라 기본 chat 리소스를 쓴다.
+        # 안내 폴백으로 떨어져 재개 답변이 "리소스 미설정" 안내가 된다. 원 요청의 모델 선택은 미영속이라 기본 chat 리소스를 쓴다.
         # 레지스트리도 재조립 — 승인된 커넥터·플러그인 도구가 tools 노드에서 실제 핸들러로 실행되게 한다.
         assistant = self._resolve_assistant(session)
         llm_config = self._resolve_llm_config(assistant.llm_resource_id if assistant else None)
@@ -840,7 +850,7 @@ class ChatService:
         session = self.get_session_owned(session_id, user)
         resume_value = {tool_call_id: {"text": text, "value": value}}
         yield _sse("status", {"phase": "thinking"})
-        # 재개 답변도 실모델로 생성 — llm_config 미주입 시 Fake 폴백(위 resume와 동일 이유).
+        # 재개 답변도 실모델로 생성 — llm_config 미주입 시 안내 폴백(위 resume와 동일 이유).
         # 레지스트리 재조립 — 되묻기 후 모델이 재계획하며 커넥터·플러그인 도구를 다시 호출할 수 있다.
         assistant = self._resolve_assistant(session)
         llm_config = self._resolve_llm_config(assistant.llm_resource_id if assistant else None)
@@ -933,7 +943,8 @@ class ChatService:
                         ident = current_artifact["identifier"]
                         try:
                             res = art_repo.upsert_version(
-                                session_id=session.id,
+                                # 세션 public_id로 묶음(프론트 조회 키, B안)
+                                session_id=session.public_id,
                                 user_id=user.id,
                                 identifier=ident,
                                 artifact_type=current_artifact["type"],
@@ -1018,7 +1029,7 @@ class ChatService:
                 )
                 if title:
                     yield _sse("title", {"title": title})
-            yield _sse("done", {"session_id": session.id})
+            yield _sse("done", {"session_id": session.public_id})
             # done 이후 장기 메모리 적재 — 블로킹(LLM+벡터)이라 스레드로 격리.
             # LLM·임베더는 DB 리소스에서 해석(env 미참조).
             if user_content and full_answer.strip() and memory.is_enabled():

@@ -5,6 +5,7 @@ import { Bot } from 'lucide-react';
 import { toast } from 'sonner';
 import { assistantsApi, type AssistantCatalogItem } from '@/api/assistants';
 import { useChatStore } from '@/stores/chat-store';
+import { useTenantRouter } from '@/components/tenant-nav';
 import { Skeleton } from '@/components/ui/skeleton';
 
 // "일반 대화" 진입 화면 = admin 저작 어시스턴트 카탈로그 (ADR-0033 §7).
@@ -13,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export function AssistantCatalog({ onSelected }: { onSelected?: () => void }) {
   const [items, setItems] = React.useState<AssistantCatalogItem[] | null>(null);
   const setActiveAssistant = useChatStore((s) => s.setActiveAssistant);
+  const router = useTenantRouter();
 
   React.useEffect(() => {
     let alive = true;
@@ -32,6 +34,8 @@ export function AssistantCatalog({ onSelected }: { onSelected?: () => void }) {
 
   function pick(a: AssistantCatalogItem) {
     setActiveAssistant(a.id, a.name);
+    // 어시스턴트 새 대화 컨텍스트를 URL(`?a=<id>`)에 반영 — 새로고침 시 유지.
+    router.push(`/chat?a=${a.id}`);
     onSelected?.();
   }
 

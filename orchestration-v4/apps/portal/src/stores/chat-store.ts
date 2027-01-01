@@ -7,18 +7,18 @@ import type {
 } from '@/api/chat';
 
 export interface PendingApproval extends ApprovalRequiredData {
-  sessionId: number;
+  sessionId: string; // chat_session.public_id (외부 식별자)
 }
 
 // 되묻기 대기 — ask_user interrupt를 받으면 설정, 응답 제출 시 클리어.
 export interface PendingClarification extends ClarificationRequiredData {
-  sessionId: number;
+  sessionId: string; // chat_session.public_id (외부 식별자)
 }
 
 // 챗 화면 상태(세션 목록·활성 세션·메시지·전송중). 오케스트레이션은 hooks/use-chat.ts.
 interface ChatStore {
   sessions: ChatSession[];
-  activeId: number | null;
+  activeId: string | null; // 활성 대화의 public_id (외부 식별자)
   messages: ChatMessage[];
   messagesLoading: boolean;
   sending: boolean;
@@ -34,7 +34,7 @@ interface ChatStore {
   activeAssistantName: string | null;
 
   setSessions: (s: ChatSession[]) => void;
-  setActiveId: (id: number | null) => void;
+  setActiveId: (id: string | null) => void;
   setMessages: (m: ChatMessage[]) => void;
   setMessagesLoading: (b: boolean) => void;
   setSending: (b: boolean) => void;
@@ -52,8 +52,8 @@ interface ChatStore {
   dropLastAssistant: () => void;
 
   upsertSessionFront: (s: ChatSession) => void;
-  patchSessionTitle: (id: number, title: string) => void;
-  removeSession: (id: number) => void;
+  patchSessionTitle: (id: string, title: string) => void;
+  removeSession: (id: string) => void;
 }
 
 export const useChatStore = create<ChatStore>((set) => ({

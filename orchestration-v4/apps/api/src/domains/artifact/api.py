@@ -31,15 +31,6 @@ router = APIRouter()
 public_router = APIRouter()
 
 
-def _parse_session_id(raw: str | None) -> int | None:
-    if raw is None:
-        return None
-    try:
-        return int(raw)
-    except ValueError:
-        return None
-
-
 # ── 인증 ──
 @router.post("", response_model=ApiResponse[ArtifactDetail])
 def create_artifact(
@@ -53,11 +44,11 @@ def create_artifact(
 
 @router.get("", response_model=ApiResponse[ArtifactListResponse])
 def list_artifacts(
-    session_id: str | None = Query(default=None),
+    session_id: str | None = Query(default=None),  # chat_session.public_id
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> ApiResponse[ArtifactListResponse]:
-    arts = ArtifactService(session).list_artifacts(user, _parse_session_id(session_id))
+    arts = ArtifactService(session).list_artifacts(user, session_id)
     return ApiResponse.ok(ArtifactListResponse(items=[ArtifactSummary.from_model(a) for a in arts]))
 
 

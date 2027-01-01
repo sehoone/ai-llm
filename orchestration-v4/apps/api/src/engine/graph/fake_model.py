@@ -39,3 +39,24 @@ class FakeToolCallingModel:
     async def ainvoke(self, messages: list[BaseMessage], config: Any = None) -> AIMessage:
         """async 그래프(ADR-0026)용 — 결정적 스텁이라 동기 invoke로 위임한다."""
         return self.invoke(messages, config)
+
+
+# 리소스 미설정 시 사용자에게 보여줄 안내(ADR-0010 §3 폴백 — 데모 send_email 흐름 대체).
+NO_LLM_MESSAGE = (
+    "현재 사용할 수 있는 LLM 모델이 설정되어 있지 않습니다.\n"
+    "관리자 설정에서 chat용 LLM 리소스를 등록·활성화한 뒤 다시 시도해 주세요."
+)
+
+
+class NoLlmConfiguredModel:
+    """활성 chat `llm_resource`가 없을 때의 폴백 모델.
+
+    도구를 호출하지 않고(= 데모 send_email 흐름 없음) 입력과 무관하게 항상 안내 메시지만
+    낸다. 그래프는 model→(tool_calls 없음)→end로 끝나 사용자에게 안내가 그대로 전달된다.
+    """
+
+    def invoke(self, messages: list[BaseMessage], config: Any = None) -> AIMessage:
+        return AIMessage(content=NO_LLM_MESSAGE)
+
+    async def ainvoke(self, messages: list[BaseMessage], config: Any = None) -> AIMessage:
+        return self.invoke(messages, config)

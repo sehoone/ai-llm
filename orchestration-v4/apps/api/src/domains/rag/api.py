@@ -1,7 +1,7 @@
 """rag 도메인 라우터 (ADR-0012). 그룹·키 CRUD + 문서 수집·검색.
 
-web `src/api/rag-groups.ts` 계약과 경로·필드 정렬(그룹/키 update는 PUT).
-chat 사전 주입(`rag_group`)은 Phase 2b에서 연결.
+web `src/api/rag.ts` 계약과 경로·필드 정렬(그룹/키 update는 PUT).
+chat 사전 주입은 `domains/chat.ChatService._augment_with_rag`로 연결됨(group_id 기준 — ADR-0039).
 """
 
 from __future__ import annotations
@@ -49,7 +49,9 @@ def list_groups(
     )
 
 
-@router.post("/groups", status_code=status.HTTP_201_CREATED, response_model=ApiResponse[GroupResponse])
+@router.post(
+    "/groups", status_code=status.HTTP_201_CREATED, response_model=ApiResponse[GroupResponse]
+)
 def create_group(
     req: GroupCreateRequest,
     user: User = _require_rag_manage,
@@ -183,7 +185,11 @@ def delete_key(
 
 
 # ── 문서 ──
-@router.post("/documents", status_code=status.HTTP_201_CREATED, response_model=ApiResponse[DocumentUploadResponse])
+@router.post(
+    "/documents",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ApiResponse[DocumentUploadResponse],
+)
 def upload_document(
     req: DocumentUploadRequest,
     user: User = Depends(get_current_user),

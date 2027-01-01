@@ -5,7 +5,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth-store';
 import { tenantBaseFromPathname, tenantFromPathname } from '@/lib/tenant-path';
-import { TenantLink } from '@/components/tenant-nav';
 
 // 백엔드가 ID/PW를 검증하고 HS256 JWT를 발급 (ADR-0009). 전역 401 인터셉터를 피하려고
 // 로그인 요청은 기본 axios로 직접 호출한다. (admin 로그인 흐름과 동일)
@@ -144,16 +143,6 @@ function LoginForm() {
       >
         {loading ? '로그인 중…' : '로그인'}
       </button>
-
-      <p className='text-center text-sm text-slate-500'>
-        계정이 없으신가요?{' '}
-        <TenantLink
-          href='/register'
-          className='font-medium text-slate-900 underline'
-        >
-          회원가입
-        </TenantLink>
-      </p>
     </form>
   );
 }

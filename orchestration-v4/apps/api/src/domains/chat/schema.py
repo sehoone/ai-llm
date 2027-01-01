@@ -58,7 +58,8 @@ class SessionRenameRequest(BaseModel):
 
 
 class SessionResponse(BaseModel):
-    id: int
+    # 외부 식별자는 public_id(uuid) — URL·후속 API 호출의 키. 내부 정수 id는 노출하지 않는다(B안).
+    id: str
     title: str
     project_id: str | None = None
     assistant_id: str | None = None
@@ -66,7 +67,7 @@ class SessionResponse(BaseModel):
     @classmethod
     def from_model(cls, s: ChatSession) -> "SessionResponse":
         return cls(
-            id=s.id, title=s.title, project_id=s.project_id, assistant_id=s.assistant_id
+            id=s.public_id, title=s.title, project_id=s.project_id, assistant_id=s.assistant_id
         )
 
 

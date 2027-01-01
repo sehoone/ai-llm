@@ -60,10 +60,10 @@ export function ChatSidebar({
   onNavigate,
   onToggleCollapse,
 }: {
-  onSelect: (id: number) => void;
+  onSelect: (id: string) => void;
   onNewChat: () => void;
-  onRename: (id: number, title: string) => void;
-  onRemove: (id: number) => void;
+  onRename: (id: string, title: string) => void;
+  onRemove: (id: string) => void;
   onNavigate?: () => void;
   onToggleCollapse?: () => void;
 }) {

@@ -11,6 +11,7 @@ import {
 import { projectsApi } from '@/api/projects';
 import { useChatStore } from '@/stores/chat-store';
 import { useChat } from '@/hooks/use-chat';
+import { useTenantRouter } from '@/components/tenant-nav';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -159,6 +160,7 @@ export function ChatHeaderTitle() {
 /** 액션 슬롯 — 새 대화(사이드바와 동일: 일반 대화이므로 프로젝트 스코프 해제). */
 export function ChatHeaderActions() {
   const { newChat } = useChat();
+  const router = useTenantRouter();
   return (
     <Button
       variant='ghost'
@@ -166,6 +168,7 @@ export function ChatHeaderActions() {
       onClick={() => {
         useChatStore.getState().setActiveProjectId(null);
         newChat();
+        router.push('/chat'); // URL 쿼리(?c/?a/?p) 제거 — 새로고침 시 일반 새 대화 유지.
       }}
     >
       <Plus className='size-4' /> 새 대화

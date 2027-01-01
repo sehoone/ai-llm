@@ -56,9 +56,9 @@ class ProjectResponse(BaseModel):
 
 
 class ProjectSessionResponse(BaseModel):
-    """프로젝트 소속 대화(세션) — chat_session 투영."""
+    """프로젝트 소속 대화(세션) — chat_session 투영. id는 외부 식별자 public_id(uuid)."""
 
-    id: int
+    id: str
     title: str
 
 

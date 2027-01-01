@@ -82,7 +82,9 @@ services:
       # 기본 postgres(ADR-0042 승격). 테이블은 db의 llmonl에 선재(init.sql) — 부재 시 기동 실패(probe).
       # memory로 내리려면 shell/compose.env에서 CHAT_CHECKPOINTER=memory 설정.
       - CHAT_CHECKPOINTER=${CHAT_CHECKPOINTER:-postgres}
-      # 작업 큐 워커(ADR-0032 Phase 2)는 아래 전용 worker 컨테이너가 담당 → api는 in-process 워커 off.
+      # 작업 큐(ADR-0032 Phase 2)는 현재 inert(등록된 producer·handler 없음) → 어떤 워커도 띄우지 않는다.
+      # 전용 worker 컨테이너는 비활성(아래 참고). 비동기 장기작업을 실제로 쓰게 되면 worker 컨테이너를
+      # 복원하거나 이 값을 true로 돌린다.
       - WORKER_IN_PROCESS=false
     volumes:
       - api-uploads:/data/uploads
@@ -101,27 +103,21 @@ services:
       start_period: 15s
 
   # ─────────────────────────────────────────────
-  # worker (작업 큐 소비 — ADR-0032 Phase 2)
-  # api와 동일 이미지·env(앵커 *api_env)를 쓰되 command만 다름(python -m src.worker).
-  # Postgres SKIP LOCKED라 여러 worker를 띄워도 안전(각자 다른 작업 claim). 장기작업을
-  # api 프로세스에서 분리해 격리한다. uploads 볼륨은 local 스토리지 폴백용으로만 공유(docker는 MinIO).
+  # worker (작업 큐 소비 — ADR-0032 Phase 2) — 현재 비활성.
+  # 큐에 등록된 producer·handler가 아직 없어(src/worker.py HANDLERS 비어 있음) 전용 worker
+  # 컨테이너를 띄우지 않는다(빈 폴링 루프 방지). 코드 토대(core/jobqueue·src.worker)는 보존.
+  # 복원: 아래 블록을 되살리고(동일 이미지·env 앵커 *api_env, command `python -m src.worker`),
+  # Postgres SKIP LOCKED라 다중 worker 안전. 장기작업을 api에서 분리·격리하려는 목적.
+  #   worker:
+  #     build: { context: ../apps/api }
+  #     command: ["uv", "run", "--no-dev", "python", "-m", "src.worker"]
+  #     env_file: [ ./environments/${DEPLOY_ENV}/api.env ]
+  #     environment: *api_env
+  #     volumes: [ api-uploads:/data/uploads ]
+  #     depends_on: { db: { condition: service_healthy }, minio: { condition: service_healthy } }
+  #     networks: [app-network]
+  #     restart: always
   # ─────────────────────────────────────────────
-  worker:
-    build:
-      context: ../apps/api
-    command: ["uv", "run", "--no-dev", "python", "-m", "src.worker"]
-    env_file:
-      - ./environments/${DEPLOY_ENV:?DEPLOY_ENV is required}/api.env
-    environment: *api_env
-    volumes:
-      - api-uploads:/data/uploads
-    depends_on:
-      db:
-        condition: service_healthy
-      minio:
-        condition: service_healthy
-    networks: [app-network]
-    restart: always
 
   # ─────────────────────────────────────────────
   # PostgreSQL + pgvector

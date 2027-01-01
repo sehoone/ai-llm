@@ -119,13 +119,14 @@ export default function ProjectDetailPage() {
   function startNewChat() {
     setActiveProjectId(id);
     newChat();
-    router.push('/chat');
+    // 프로젝트 새 대화 컨텍스트를 URL(`?p=<id>`)에 반영 — 새로고침 시 유지.
+    router.push(`/chat?p=${id}`);
   }
 
-  function openSession(sessionId: number) {
+  function openSession(sessionId: string) {
     setActiveProjectId(id);
     selectSession(sessionId);
-    router.push('/chat');
+    router.push(`/chat/${sessionId}`); // 대화 public_id를 경로에 실어 새로고침 시 유지.
   }
 
   if (!project) {

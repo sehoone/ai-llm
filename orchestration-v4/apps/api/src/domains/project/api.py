@@ -120,7 +120,7 @@ def list_project_sessions(
     session: Session = Depends(get_session),
 ) -> ApiResponse[list[ProjectSessionResponse]]:
     rows = ProjectService(session).list_sessions(project_id, user)
-    return ApiResponse.ok([ProjectSessionResponse(id=s.id, title=s.title) for s in rows])
+    return ApiResponse.ok([ProjectSessionResponse(id=s.public_id, title=s.title) for s in rows])
 
 
 @router.post(
@@ -135,7 +135,7 @@ def create_project_session(
     session: Session = Depends(get_session),
 ) -> ApiResponse[ProjectSessionResponse]:
     s = ProjectService(session).create_session(project_id, user, req.title)
-    return ApiResponse.ok(ProjectSessionResponse(id=s.id, title=s.title))
+    return ApiResponse.ok(ProjectSessionResponse(id=s.public_id, title=s.title))
 
 
 # ── 지식 (rag 재사용) ──

@@ -19,7 +19,7 @@ class ArtifactRepository:
     def upsert_version(
         self,
         *,
-        session_id: int,
+        session_id: str,
         user_id: int,
         identifier: str,
         artifact_type: str,
@@ -74,7 +74,7 @@ class ArtifactRepository:
         self.session.commit()
 
     # ── 조회 ──
-    def list_session_artifacts(self, session_id: int) -> list[Artifact]:
+    def list_session_artifacts(self, session_id: str) -> list[Artifact]:
         return list(
             self.session.exec(
                 select(Artifact).where(Artifact.session_id == session_id).order_by(Artifact.updated_at.desc())
@@ -157,6 +157,6 @@ class ArtifactRepository:
         self.session.delete(art)
         self.session.commit()
 
-    def delete_session_artifacts(self, session_id: int) -> None:
+    def delete_session_artifacts(self, session_id: str) -> None:
         for art in self.list_session_artifacts(session_id):
             self.delete_artifact(art)

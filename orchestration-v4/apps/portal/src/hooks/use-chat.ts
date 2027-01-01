@@ -15,9 +15,11 @@ import {
   type FileAttachment,
   type StreamCallbacks,
 } from '@/api/chat';
+import { assistantsApi } from '@/api/assistants';
 import { useArtifactStore } from '@/stores/artifact-store';
 import { useChatStore } from '@/stores/chat-store';
 import { fileToBase64 } from '@/lib/files';
+import { useTenantRouter } from '@/components/tenant-nav';
 
 const FLUSH_MS = 60; // 토큰 반영 throttle — 스트리밍 중 마크다운 재파싱 빈도 제한
 
@@ -25,7 +27,7 @@ const getState = useChatStore.getState;
 const getArt = useArtifactStore.getState;
 
 /** 세션의 아티팩트 요약을 로드해 스토어에 병합(실패는 무시 — 아티팩트는 선택적). */
-async function loadArtifacts(sessionId: number): Promise<void> {
+async function loadArtifacts(sessionId: string): Promise<void> {
   try {
     getArt().mergeSummaries(await artifactApi.listBySession(sessionId));
   } catch {
@@ -35,6 +37,7 @@ async function loadArtifacts(sessionId: number): Promise<void> {
 
 /** 챗 오케스트레이션: 로드·선택·전송·중단·재생성·이름변경·삭제. 상태는 chat-store. */
 export function useChat() {
+  const router = useTenantRouter();
   const abortRef = useRef<AbortController | null>(null);
   const bufferRef = useRef('');
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -61,7 +64,7 @@ export function useChat() {
   /** 스트리밍 1회 구동: throttle 시작 → 콜백 수집 → 종료 시 flush + sending 해제. */
   const drive = useCallback(
     async (
-      sessionId: number,
+      sessionId: string,
       call: (cb: StreamCallbacks, signal: AbortSignal) => Promise<void>
     ) => {
       const controller = new AbortController();
@@ -126,7 +129,7 @@ export function useChat() {
     }
   }, []);
 
-  const selectSession = useCallback(async (id: number) => {
+  const selectSession = useCallback(async (id: string) => {
     const st = getState();
     if (st.sending || st.activeId === id) return;
     st.setActiveId(id);
@@ -159,6 +162,53 @@ export function useChat() {
     getArt().reset();
   }, []);
 
+  /** 어시스턴트 "새 대화" 컨텍스트로 전환(세션은 첫 전송 때 생성). 이름 미지정 시 카탈로그에서 해석.
+   *  URL(`?a=<id>`) 복원·카탈로그 선택 공용. 기존 대화/전송 중이면 무시. */
+  const selectAssistant = useCallback(
+    async (id: string, name?: string | null) => {
+      const st = getState();
+      if (st.sending) return;
+      // 이미 같은 어시스턴트 새 대화 상태면 이름만 보강하고 종료(중복 리셋 방지).
+      if (st.activeAssistantId === id && st.activeId == null) {
+        if (name && st.activeAssistantName !== name)
+          st.setActiveAssistant(id, name);
+        return;
+      }
+      st.setActiveId(null);
+      st.setMessages([]);
+      st.setPendingApproval(null);
+      st.setPendingClarification(null);
+      getArt().reset();
+      st.setActiveAssistant(id, name ?? null);
+      if (!name) {
+        // URL 콜드 복원: 카탈로그에서 이름을 해석해 배지를 채운다(실패는 폴백 문구).
+        try {
+          const rows = await assistantsApi.catalog();
+          const found = rows.find((r) => r.id === id);
+          if (found && getState().activeAssistantId === id)
+            getState().setActiveAssistant(id, found.name);
+        } catch {
+          /* 이름 해석 실패는 무시 — 배지는 기본 문구로 표시 */
+        }
+      }
+    },
+    []
+  );
+
+  /** 프로젝트 "새 대화" 컨텍스트로 전환(세션은 첫 전송 때 생성). URL(`?p=<id>`) 복원·프로젝트 홈 공용. */
+  const openProject = useCallback((id: string) => {
+    const st = getState();
+    if (st.sending) return;
+    if (st.activeProjectId === id && st.activeId == null) return;
+    st.setActiveId(null);
+    st.setMessages([]);
+    st.setPendingApproval(null);
+    st.setPendingClarification(null);
+    getArt().reset();
+    st.setActiveAssistant(null); // 프로젝트와 어시스턴트는 상호 배타.
+    st.setActiveProjectId(id);
+  }, []);
+
   const send = useCallback(
     async (content: string, files: File[] = []) => {
       const text = content.trim();
@@ -181,6 +231,9 @@ export function useChat() {
           sessionId = s.id;
           getState().setActiveId(s.id);
           getState().upsertSessionFront(s);
+          // 새 세션 id를 경로(`/chat/<id>`)에 반영 — 전송 직후 새로고침해도 대화가 유지된다.
+          // 옵셔널 catch-all 단일 라우트라 리마운트 없이 URL만 갱신된다(스트리밍·중단 핸들 유지).
+          router.replace(`/chat/${s.id}`);
         } catch {
           toast.error('새 대화를 만들지 못했습니다.');
           getState().setSending(false);
@@ -236,7 +289,7 @@ export function useChat() {
         )
       );
     },
-    [drive]
+    [drive, router]
   );
 
   const regenerate = useCallback(async () => {
@@ -320,7 +373,7 @@ export function useChat() {
     abortRef.current?.abort();
   }, []);
 
-  const rename = useCallback(async (id: number, title: string) => {
+  const rename = useCallback(async (id: string, title: string) => {
     const t = title.trim();
     if (!t) return;
     try {
@@ -331,7 +384,7 @@ export function useChat() {
     }
   }, []);
 
-  const remove = useCallback(async (id: number) => {
+  const remove = useCallback(async (id: string) => {
     try {
       await chatApi.deleteSession(id);
       getState().removeSession(id);
@@ -343,6 +396,8 @@ export function useChat() {
   return {
     loadSessions,
     selectSession,
+    selectAssistant,
+    openProject,
     newChat,
     send,
     regenerate,
