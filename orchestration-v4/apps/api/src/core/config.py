@@ -64,11 +64,19 @@ class Settings(BaseSettings):
 
     # 챗 사용자 승인 (HITL)
     chat_approval_ttl_seconds: int = 900  # 승인 대기 만료 (15분)
-    chat_checkpointer: str = "memory"     # "memory"(인프로세스) | "postgres"(후속)
+    # 체크포인터(ADR-0028·0042): "postgres"(기본 — 재시작·다중 인스턴스 내구) |
+    # "memory"(인프로세스·테스트 전용).
+    chat_checkpointer: str = "postgres"
+    # 체크포인터 psycopg 풀 크기(ADR-0042 §D). 동시 스트리밍 부하에 맞춰 조정.
+    chat_checkpointer_pool_min: int = 1
+    chat_checkpointer_pool_max: int = 10
 
-    # 챗 유지보수 스윕 — 만료 승인 정리(+후속: 체크포인트 보존). 다중 인스턴스 안전(advisory lock).
+    # 챗 유지보수 스윕 — 만료 승인 정리 + 체크포인트 보존(ADR-0029·0042).
+    # 다중 인스턴스 안전(advisory lock).
     chat_maintenance_enabled: bool = True
     chat_maintenance_cron: str = "0 * * * *"  # 기본 매시 정각(UTC)
+    # 체크포인트 보존 — chat_session 비활성 기준(일). 초과 세션·고아 thread 스윕(ADR-0029 §B①).
+    chat_checkpoint_retention_days: int = 30
 
     # 작업 큐 — Postgres SKIP LOCKED. 장기작업을 API에서 분리.
     # worker_in_process: api 프로세스 안에서 워커 루프를 돌릴지(bare-metal/단일 인스턴스 기본 on).

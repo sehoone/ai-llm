@@ -331,9 +331,11 @@ CREATE INDEX IF NOT EXISTS idx_project_skill_project ON llmonl.project_skill (pr
 -- LangGraph 체크포인터 (ADR-0028): HITL 승인·되묻기·중단 세션의 재개 상태 저장소.
 -- 스키마는 langgraph-checkpoint-postgres가 소유하나, 본 프로젝트는 **DDL을 init.sql로만 관리**한다
 -- (AsyncPostgresSaver.setup() 런타임 DDL 미사용 — ADR-0028 개정). 아래는 v3.2.1 런타임이 쓰는 테이블.
--- 개발 단계 정책: **migration 버전 관리 없음**(checkpoint_migrations·seed 제외). 런타임(aput/aget/alist/
--- adelete)은 아래 3개 테이블만 쓰고 checkpoint_migrations는 setup() 전용이라 불요. 스키마가 바뀌면
--- (langgraph 업그레이드 등) **DB 볼륨을 재생성**한다(task deploy-down ENV=<e> → 재배포). 즉 "지우고 다시 생성".
+-- **migration 버전 관리 없음**(checkpoint_migrations·seed 제외). 런타임(aput/aget/alist/adelete)은 아래
+-- 3개 테이블만 쓰고 checkpoint_migrations는 setup() 전용이라 불요. 스키마가 바뀌면(langgraph 업그레이드 등):
+--   • local/dev: **DB 볼륨을 재생성**(task deploy-down ENV=<e> → 재배포). 즉 "지우고 다시 생성".
+--   • stg/prd(데이터 보존): **볼륨 재생성 금지** — ALTER 마이그레이션(ADR-0042 §C, 런북 docs/runbooks/checkpointer-upgrade.md).
+-- 기동 시 3-테이블 선재를 checkpointer.open_postgres_checkpointer가 probe(부재 시 기동 실패 — ADR-0042 §B).
 -- ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS llmonl.checkpoints (
     thread_id            TEXT  NOT NULL,

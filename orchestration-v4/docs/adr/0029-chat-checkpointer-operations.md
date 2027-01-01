@@ -1,6 +1,6 @@
 # ADR-0029: chat 체크포인터·승인 운영 (정리·기동 경쟁·관측)
 
-- 상태: Proposed
+- 상태: Accepted (§B①·§C는 ADR-0042로 완성 — 2027-01-01)
 - 날짜: 2026-11-21
 - 결정자: sehoon
 - 관련: [ADR-0028](0028-langgraph-postgres-checkpointer.md)(Postgres 체크포인터), [ADR-0008](0008-chat-human-approval.md)(승인 만료 스윕 후속), [ADR-0019](0019-workflow-engine.md)(APScheduler 패턴), [ADR-0018](0018-env-config-layout.md)(env)
@@ -132,6 +132,12 @@ CHAT_CHECKPOINT_RETENTION_DAYS=30        # 세션 비활성 보존 기간(일)
   검증: 체크포인트 6행 세션 API 삭제 → checkpoints/blobs/writes **0**, 타 세션 미영향.
 - 설정: `CHAT_MAINTENANCE_ENABLED`·`CHAT_MAINTENANCE_CRON`(config + api.env.example).
 
+**구현·검증됨 (Phase 2·3 — ADR-0042, 2027-01-01)**
+- **주기 체크포인트 보존 스윕**(§B①): `ChatRepository.checkpoint_sweep_candidates`(고아 = thread prefix가
+  `chat_session`에 없음, 비활성 = `COALESCE(updated_at, created_at) < now - retention_days`)를 유지보수 잡이
+  advisory lock 보유 중 스냅샷 → `ChatService.delete_checkpoint_threads`(활성 saver `adelete_thread`, 멱등)로 제거.
+  `CHAT_CHECKPOINT_RETENTION_DAYS`(기본 30). postgres 모드에서만 수행.
+- **관측(§C)**: `log_checkpointer_pool_stats`(psycopg 풀 `get_stats()`)를 유지보수 잡에서 구조적 로그로 기록.
+
 **미구현 (후속)**
-- 주기 스윕의 **체크포인트 보존**(고아·비활성 thread 제거) — 승인 스윕과 같은 잡에 추가 예정.
-- **관측·부하**(§C): psycopg 풀 통계 노출 + memory vs postgres 토큰 지연 비교.
+- **부하 비교 스크립트**(§C): memory vs postgres 토큰 지연 정량 비교(`tools/`) + Prometheus 게이지 전면화.

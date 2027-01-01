@@ -1,12 +1,11 @@
-"""chat 유지보수 잡 (ADR-0029 §B) — 승인 만료 스윕.
+"""chat 유지보수 잡 (ADR-0029 §B / ADR-0042 §A) — 승인 만료 + 체크포인트 보존 스윕.
 
-주기 실행(APScheduler 패턴 재사용)으로 방치된 PENDING 승인을 EXPIRED로 정리한다.
-다중 인스턴스 안전: `pg_try_advisory_lock`으로 한 인스턴스만 스윕(중복 방지).
+주기 실행(APScheduler 패턴 재사용)으로 ① 방치된 PENDING 승인을 EXPIRED로 정리하고,
+② postgres 체크포인터 모드면 고아·비활성 thread의 체크포인트를 제거한다(+ 풀 통계 관측).
+다중 인스턴스 안전: `pg_try_advisory_xact_lock`으로 한 인스턴스만 스윕(중복 방지).
 
 도메인 소유(ADR-0005): 스케줄은 AI 연산이 아니라 인프라 트리거. APScheduler는 선택 의존(lazy import,
 미설치 시 graceful no-op).
-
-후속: 체크포인트 보존(고아·비활성 thread) 스윕을 이 잡에 추가.
 """
 
 from __future__ import annotations
@@ -35,6 +34,7 @@ async def run_maintenance() -> None:
     from src.domains.auth.repository import RevokedTokenRepository
     from src.domains.chat.repository import ChatRepository
 
+    checkpoint_candidates: list[str] = []
     with Session(engine) as session:
         acquired = session.connection().execute(
             text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": _SWEEP_LOCK_KEY}
@@ -43,6 +43,12 @@ async def run_maintenance() -> None:
             return  # 다른 인스턴스가 스윕 중 — skip (트랜잭션 종료 시 lock 자동 해제)
         now = datetime.utcnow()
         try:
+            # 체크포인트 보존 후보는 **lock 보유 중**(expire commit이 lock 풀기 전) 스냅샷한다.
+            # 삭제는 async saver(별도 풀)로 lock 밖에서 — adelete_thread는 멱등(중복 무해).
+            if settings.chat_checkpointer == "postgres":
+                checkpoint_candidates = ChatRepository(session).checkpoint_sweep_candidates(
+                    now, settings.chat_checkpoint_retention_days
+                )
             n = ChatRepository(session).expire_pending_approvals(now)
             if n:
                 logger.info("chat_maintenance_expired_approvals count=%s", n)
@@ -52,6 +58,21 @@ async def run_maintenance() -> None:
                 logger.info("revoked_token_cleanup count=%s", r)
         except Exception:
             logger.exception("chat_maintenance_failed")
+
+    # 체크포인트 보존 스윕(ADR-0029 §B① / ADR-0042 §A) — 고아·비활성 thread 제거 + 풀 통계 관측.
+    if checkpoint_candidates:
+        from src.domains.chat.service import delete_checkpoint_threads
+
+        try:
+            d = await delete_checkpoint_threads(checkpoint_candidates)
+            if d:
+                logger.info("chat_maintenance_checkpoint_swept count=%s", d)
+        except Exception:
+            logger.exception("chat_maintenance_checkpoint_sweep_failed")
+    if settings.chat_checkpointer == "postgres":
+        from src.domains.chat.service import log_checkpointer_pool_stats
+
+        log_checkpointer_pool_stats()
 
 
 class ChatMaintenanceScheduler:

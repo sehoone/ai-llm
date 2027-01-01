@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, text
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import aliased
 from sqlmodel import Session, select
@@ -330,3 +330,25 @@ class ChatRepository:
         if rows:
             self.session.commit()
         return len(rows)
+
+    def checkpoint_sweep_candidates(self, now: datetime, retention_days: int) -> list[str]:
+        """스윕 대상 체크포인트 thread_id 목록 (ADR-0029 §B① / ADR-0042 §A).
+
+        - 고아: thread_id의 session id(prefix)가 chat_session에 없음(과거 삭제 잔재).
+        - 비활성: 해당 세션의 COALESCE(updated_at, created_at) < now - retention_days(기본 30일).
+        thread_id = f"{session_id}:{rev}". postgres 체크포인터 전용(checkpoints 테이블 존재 전제).
+        유지보수 잡은 전역(고아·비활성은 테넌트 무관) — tenant 스코프 없음.
+        """
+        cutoff = now - timedelta(days=retention_days)
+        rows = self.session.connection().execute(
+            text(
+                "SELECT DISTINCT c.thread_id AS tid "
+                "FROM llmonl.checkpoints c "
+                "LEFT JOIN llmonl.chat_session s "
+                "  ON s.id = split_part(c.thread_id, ':', 1)::bigint "
+                "WHERE s.id IS NULL "
+                "   OR COALESCE(s.updated_at, s.created_at) < :cutoff"
+            ),
+            {"cutoff": cutoff},
+        ).all()
+        return [r.tid for r in rows]

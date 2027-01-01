@@ -160,6 +160,37 @@ async def cleanup_session_threads(session_id: int, thread_rev: int) -> None:
             logger.exception("checkpoint_thread_delete_failed", extra={"thread": f"{session_id}:{rev}"})
 
 
+async def delete_checkpoint_threads(thread_ids: list[str]) -> int:
+    """주어진 thread_id들의 체크포인트를 활성 saver로 제거 (ADR-0029 §B① 주기 스윕).
+
+    후보 산출은 리포(SQL)가, 삭제는 여기서 활성 `_checkpointer`의 공식 `adelete_thread`로 한다
+    (3개 테이블 일괄). best-effort — 개별 실패는 로깅 후 계속. memory/미지원이면 no-op.
+    반환: 삭제 성공한 thread 수.
+    """
+    fn = getattr(_checkpointer, "adelete_thread", None)
+    if fn is None:
+        return 0
+    deleted = 0
+    for tid in thread_ids:
+        try:
+            await fn(tid)
+            deleted += 1
+        except Exception:
+            logger.exception("checkpoint_thread_sweep_failed", extra={"thread": tid})
+    return deleted
+
+
+def log_checkpointer_pool_stats() -> None:
+    """활성 postgres 풀 통계를 구조적 로그로 남김 (ADR-0042 §D 관측). memory면 no-op."""
+    pool = _pg_pool
+    if pool is None:
+        return
+    try:
+        logger.info("chat_checkpointer_pool_stats", extra={"pool": pool.get_stats()})
+    except Exception:
+        logger.exception("chat_checkpointer_pool_stats_failed")
+
+
 def _pg_conninfo() -> str:
     """psycopg DSN (SQLAlchemy URL 아님). 네트워크 좌표는 settings(=env, compose override)에서 온다."""
     s = settings
@@ -178,7 +209,11 @@ async def start_checkpointer() -> None:
     global _graph, _pg_pool, _checkpointer
     if settings.chat_checkpointer != "postgres":
         return
-    saver, pool = await open_postgres_checkpointer(_pg_conninfo())
+    saver, pool = await open_postgres_checkpointer(
+        _pg_conninfo(),
+        pool_min=settings.chat_checkpointer_pool_min,
+        pool_max=settings.chat_checkpointer_pool_max,
+    )
     _pg_pool = pool
     _checkpointer = saver  # 스레드 정리(cleanup_session_threads)가 활성 saver를 쓴다
     _graph = build_chat_graph(

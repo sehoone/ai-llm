@@ -54,6 +54,8 @@ orchestration-v4 작업 시 가이드. 현행 아키텍처 1장 요약은 [`docs
 | [0038](docs/adr/0038-rag-tenancy-and-permissions.md) | RAG 테넌시·권한 — 지식 격리 타입(user_isolated·chatbot_shared) |
 | [0039](docs/adr/0039-rag-group-identity-normalization.md) | RAG 그룹 식별 정규화 — 이름 조인 폐기, group_id 참조 |
 | [0040](docs/adr/0040-hierarchical-organizations.md) | 계층형 조직 — user_group→organization(본부>부서>팀), 조상확장 grant(`domains/access`) |
+| [0041](docs/adr/0041-document-analysis-deep-agent.md) | 문서 분석 딥 에이전트 — LLM 주도 계획·컨텍스트 오프로드·서브에이전트(`domains/agent`) |
+| [0042](docs/adr/0042-postgres-checkpointer-default.md) | **Postgres 체크포인터 기본화** — 기본값 승격 + 주기 보존 스윕·기동 probe·버전 핀·풀/관측(ADR-0028·0029 완성) |
 
 ## 구조
 
@@ -76,7 +78,7 @@ packages/contracts/     # api OpenAPI → admin·portal TS (생성물, 커밋 �
 
 - **api 구현·등록 완료**(`main.py`, `/api/v1/*`): `auth`·`users`·`api-keys`·`llm-resources`·`dashboard`·`organizations`·`directory`·`roles`·`permissions`·`tenants`·`platform`·`menus`·`chat`·`projects`·`assistants`·`skills`·`connectors`·`plugins`·`rag`·`artifacts`. 미인증 공개 라우터: `public/artifacts`(공개 링크)·`public/tenants`(by-path 브랜딩).
 - **인증(api) — 자체 ID/PW (ADR-0009)**: `POST /api/v1/auth/login`이 테넌트(path/slug/헤더로 해석) 내 username+password를 검증하고 **HS256 JWT**를 발급(subject=로컬 user id, 클레임에 `tid`·`tenant_slug`·`role_slug`). 비밀번호는 bcrypt. `dependencies.py get_current_user`가 ① `sk-` API 키, ② 자체 JWT를 처리하고 **테넌트·capability 컨텍스트(`core/tenant` contextvar)를 세팅**한다. 계정 생성은 관리자(`POST /api/v1/users`, 테넌트 스코프) + 기동 시 seed: **SYSADMIN**(기본 테넌트 `SEED_ADMIN_*`)·**PLATFORM_ADMIN**(시스템 테넌트 `SEED_PLATFORM_ADMIN_*`). 권한은 **capability 기반**(`require_permission`) + builtin 역할 술어(`require_admin` 등). **OIDC(`verify_token`·`provision_user`)는 보존된 비활성 코드**.
-- **chat(ADR-0008·0010·0011·0014·0015)**: HITL 승인 골격 + 실 LLM. `engine/agent`(정책·레지스트리)·`engine/graph`(interrupt 게이트). 모델 노드는 `_resolve_model` 리졸버(`domains/chat/service.py`)가 per-request `LlmConfig`로 실모델(`engine/llm.build_chat_model` — ChatLiteLLM)을 조립; `FakeToolCallingModel`(`fake_model.py`)은 리졸브 실패 시 기본 폴백. 스트리밍은 SSE + `stream_mode="messages"`(ADR-0011). 첨부(ADR-0014)는 `engine/extraction`(markitdown) 추출 + `core/storage`(MinIO) 저장. 장기 메모리(ADR-0015)는 `engine/memory`(mem0+pgvector, opt-in `MEMORY_ENABLED`). 체크포인터는 InMemory(`checkpointer.py`, `CHAT_CHECKPOINTER=postgres`는 후속).
+- **chat(ADR-0008·0010·0011·0014·0015)**: HITL 승인 골격 + 실 LLM. `engine/agent`(정책·레지스트리)·`engine/graph`(interrupt 게이트). 모델 노드는 `_resolve_model` 리졸버(`domains/chat/service.py`)가 per-request `LlmConfig`로 실모델(`engine/llm.build_chat_model` — ChatLiteLLM)을 조립; `FakeToolCallingModel`(`fake_model.py`)은 리졸브 실패 시 기본 폴백. 스트리밍은 SSE + `stream_mode="messages"`(ADR-0011). 첨부(ADR-0014)는 `engine/extraction`(markitdown) 추출 + `core/storage`(MinIO) 저장. 장기 메모리(ADR-0015)는 `engine/memory`(mem0+pgvector, opt-in `MEMORY_ENABLED`). 체크포인터는 **기본 Postgres**(ADR-0028·0042 — `AsyncPostgresSaver`, import 시점 InMemory → lifespan 교체, 기동 시 테이블 probe). `CHAT_CHECKPOINTER=memory`는 테스트·오프라인 전용. 보존은 유지보수 스윕(ADR-0029 — 승인 만료 + 고아·비활성 thread 제거, advisory lock).
 - **rag(ADR-0012)**: `domains/rag`(그룹·키·문서 CRUD + 검색)가 `engine/rag`(chunk·embed, pgvector) 위임. 수직 슬라이스 구현됨.
 - **artifact(ADR-0013)**: `domains/artifact`(스트리밍 산출물·버전관리·공개 링크) + `engine/artifact`(parser). publish 시 토큰 발급, 공개 라우터로 미인증 조회.
 - **관측(ADR-0007)**: `engine/observability` 구현(`context`·`langfuse`·`runconfig`). `main.py` lifespan 종료 시 `observability_shutdown()`로 Langfuse 트레이스 flush(비활성이면 no-op). 엔진 경계 준수 — 도메인이 컨텍스트 값을 주입.
