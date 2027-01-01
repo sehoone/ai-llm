@@ -3,7 +3,7 @@ from sqlmodel import Session
 
 from src.core.db import get_session
 from src.core.response import ApiResponse
-from src.domains.auth.dependencies import get_current_user, require_admin, require_superadmin
+from src.domains.auth.dependencies import get_current_user, require_admin
 from src.domains.user.model import User
 from src.domains.user.schema import (
     AdminUserUpdateRequest,
@@ -92,7 +92,7 @@ def admin_update_user(
 @router.delete("/{user_id}", response_model=ApiResponse[None])
 def deactivate_user(
     user_id: int,
-    _: User = Depends(require_superadmin),
+    _: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ) -> ApiResponse[None]:
     UserService(session).deactivate(user_id)

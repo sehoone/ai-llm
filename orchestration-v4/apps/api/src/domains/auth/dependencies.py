@@ -120,12 +120,6 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-def require_superadmin(user: User = Depends(get_current_user)) -> User:
-    if not user.role.is_admin:
-        raise HTTPException(status_code=403, detail="Superadmin privileges required")
-    return user
-
-
 def require_permission(capability: str):
     """capability 게이트 의존성 팩토리 (ADR-0037 §B4).
 

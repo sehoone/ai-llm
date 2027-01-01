@@ -10,6 +10,7 @@ from sqlalchemy.engine import Row
 from sqlalchemy.orm import aliased
 from sqlmodel import Session, select
 
+from src.core.tenant import current_tenant_id
 from src.domains.chat.model import (
     ApprovalStatus,
     ChatApproval,
@@ -99,7 +100,11 @@ class ChatRepository:
         return a
 
     def get_attachment(self, attachment_id: int) -> ChatAttachment | None:
-        return self.session.get(ChatAttachment, attachment_id)
+        # by-id 진입 — 현재 테넌트 불일치면 None(교차 테넌트 IDOR 차단, ADR-0037 §A4).
+        att = self.session.get(ChatAttachment, attachment_id)
+        if att is None or att.tenant_id != current_tenant_id():
+            return None
+        return att
 
     def attachments_by_message_ids(self, message_ids: list[int]) -> dict[int, list[ChatAttachment]]:
         if not message_ids:
@@ -202,7 +207,8 @@ class ChatRepository:
             )
             .join(ChatSession, ChatSession.id == ChatMessage.session_id)
             .join(User, User.id == ChatSession.user_id)
-            .where(ChatMessage.role == "user")
+            # 관리자 이력은 현재 테넌트로 스코프 (ADR-0037 §A4 — 교차 테넌트 누수 차단).
+            .where(ChatMessage.role == "user", ChatMessage.tenant_id == current_tenant_id())
         )
         if search:
             stmt = stmt.where(self._search_filter(search, answer_subq))
@@ -220,7 +226,8 @@ class ChatRepository:
             .select_from(ChatMessage)
             .join(ChatSession, ChatSession.id == ChatMessage.session_id)
             .join(User, User.id == ChatSession.user_id)
-            .where(ChatMessage.role == "user")
+            # 관리자 이력은 현재 테넌트로 스코프 (ADR-0037 §A4 — 교차 테넌트 누수 차단).
+            .where(ChatMessage.role == "user", ChatMessage.tenant_id == current_tenant_id())
         )
         if search:
             stmt = stmt.where(self._search_filter(search, answer_subq))
@@ -240,7 +247,11 @@ class ChatRepository:
             )
             .join(ChatSession, ChatSession.id == ChatMessage.session_id)
             .join(User, User.id == ChatSession.user_id)
-            .where(ChatMessage.id == message_id, ChatMessage.role == "user")
+            .where(
+                ChatMessage.id == message_id,
+                ChatMessage.role == "user",
+                ChatMessage.tenant_id == current_tenant_id(),  # 교차 테넌트 IDOR 차단(§A4)
+            )
         )
         return self.session.exec(stmt).first()
 

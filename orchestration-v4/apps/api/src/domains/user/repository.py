@@ -17,9 +17,6 @@ class UserRepository:
             select(User).where(User.idp_subject == idp_subject)
         ).first()
 
-    def get_by_username(self, username: str) -> User | None:
-        return self.session.exec(select(User).where(User.username == username)).first()
-
     def get_by_username_in_tenant(self, tenant_id: str, username: str) -> User | None:
         """테넌트 스코프 username 조회 — 로그인·seed용(컨텍스트 미설정 시점)."""
         return self.session.exec(
