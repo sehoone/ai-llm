@@ -573,8 +573,8 @@ CREATE INDEX IF NOT EXISTS idx_chat_session_assistant_id ON llmonl.chat_session 
 
 -- ─────────────────────────────────────────────────────────────
 -- 멀티테넌시 + 테넌트 RBAC (ADR-0037): 회사 단위 격리·커스텀 역할·권한·교차위임·메뉴·감사.
--- Phase 1(가산적): 신규 테이블 + 전 테넌트 소유 테이블 tenant_id(nullable) backfill + 시드.
--- tenant_id NOT NULL 승격·RLS는 Phase 2(§A4·§D). 멱등 — 유지 볼륨 재실행 안전.
+-- Phase 1(가산적): 신규 테이블 + 전 테넌트 소유 테이블 tenant_id backfill + **NOT NULL 승격**(§D DO 블록) + 시드.
+-- RLS(심층 방어 백스톱)는 Phase 2(§A4(c)). 멱등 — 유지 볼륨 재실행 안전.
 -- ─────────────────────────────────────────────────────────────
 
 -- 테넌트(회사). slug=내부 불변 식별자, path=`/t/<path>` 진입 주소(편집가능). deleted_at=소프트 삭제(§A6).

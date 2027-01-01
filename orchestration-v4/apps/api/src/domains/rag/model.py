@@ -36,7 +36,7 @@ class RagGroupConfig(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     user_id: int = Field(index=True)
     name: str = Field(index=True)
     description: str | None = Field(default=None)
@@ -52,7 +52,7 @@ class RagKeyConfig(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     user_id: int = Field(index=True)
     rag_key: str = Field(index=True)
     group_id: str = Field(index=True)  # ADR-0039 A4 — 소속 그룹 id (이름 조인 폐기)
@@ -67,7 +67,7 @@ class Document(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: int | None = Field(default=None, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     user_id: int | None = Field(default=None, index=True)  # NULL = chatbot_shared
     rag_key: str = Field(index=True)
     # ADR-0039 A4: 그룹 참조 컬럼(논리 FK, DB 제약 없음). 이름 컬럼 드롭 — 조인/스코프는 id.

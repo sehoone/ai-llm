@@ -30,7 +30,7 @@ class PluginCategory(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     slug: str = Field(index=True)
     name: str
     description: str | None = Field(default=None)
@@ -45,7 +45,7 @@ class Plugin(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     category_id: str | None = Field(default=None, index=True)  # → plugin_category.id (nullable)
     name: str
     description: str | None = Field(default=None)
@@ -65,7 +65,7 @@ class PluginItem(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     plugin_id: str = Field(index=True)
     item_type: str  # connector | skill | rag | tool_policy
     ref_id: str | None = Field(default=None)  # 참조 원시 id (tool_policy면 None)
@@ -78,7 +78,7 @@ class PluginInstallation(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     plugin_id: str = Field(index=True)
     user_id: int = Field(index=True)
     enabled: bool = Field(default=True)

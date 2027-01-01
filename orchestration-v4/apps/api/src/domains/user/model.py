@@ -41,9 +41,10 @@ class User(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: int | None = Field(default=None, primary_key=True)
-    # 테넌트 소속 (ADR-0037 §A2). Phase 1 nullable(backfill 후 NOT NULL 승격, §D).
+    # 테넌트 소속 (ADR-0037 §A2). NOT NULL 승격 완료 — DB도 NOT NULL(init.sql §D DO 블록).
+    # 모든 생성 경로가 테넌트를 스탬프한다(요청=get_current_user, 생성=명시, 워커=컨텍스트 복원).
     # username/email의 전역 UNIQUE는 (tenant_id, …) 스코프로 전환된다(init.sql).
-    tenant_id: str | None = Field(default=None, index=True)
+    tenant_id: str = Field(index=True)
     username: str = Field(index=True)
     email: str = Field(index=True)
     hashed_password: str | None = Field(default=None)
