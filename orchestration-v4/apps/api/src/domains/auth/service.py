@@ -53,27 +53,6 @@ def _builtin_role_id(session: Session, tenant_id: str, slug: str) -> str | None:
     return role.id if role else None
 
 
-def register(
-    session: Session, tenant_id: str, username: str, email: str, password: str
-) -> User:
-    """사용자 셀프 가입 — role=USER로 생성(테넌트 스코프, ADR-0037 §A3).
-
-    role은 서버가 USER로 고정(권한 상승 방지). 중복은 테넌트 내 기준 409.
-    """
-    repo = UserRepository(session)
-    if repo.get_by_username_in_tenant(tenant_id, username) is not None:
-        raise HTTPException(status_code=409, detail="이미 사용 중인 아이디입니다.")
-    user = User(
-        tenant_id=tenant_id,
-        username=username,
-        email=email,
-        hashed_password=hash_password(password),
-        role=UserRole.USER,
-        role_id=_builtin_role_id(session, tenant_id, "user"),
-    )
-    return repo.save(user)
-
-
 def authenticate(
     session: Session, tenant_id: str, username: str, password: str
 ) -> User | None:

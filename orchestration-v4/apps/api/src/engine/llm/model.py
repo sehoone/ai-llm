@@ -22,7 +22,9 @@ def _chunk_text(content: Any) -> str:
         return content
     if isinstance(content, list):
         return "".join(
-            str(p.get("text", "")) for p in content if isinstance(p, dict) and p.get("type") == "text"
+            str(p.get("text", ""))
+            for p in content
+            if isinstance(p, dict) and p.get("type") == "text"
         )
     return ""
 
@@ -39,7 +41,10 @@ class LlmChatModel:
         if self._system_prompt and not any(isinstance(m, SystemMessage) for m in msgs):
             msgs = [SystemMessage(content=self._system_prompt), *msgs]
         # config 포워딩 → LangGraph stream_mode="messages" 토큰 콜백 전파.
-        result = self._runnable.invoke(msgs, config=config) if config is not None else self._runnable.invoke(msgs)
+        if config is not None:
+            result = self._runnable.invoke(msgs, config=config)
+        else:
+            result = self._runnable.invoke(msgs)
         if isinstance(result, AIMessage):
             return result
         # chat model은 AIMessage를 반환하지만 방어적으로 변환.
@@ -90,7 +95,8 @@ def build_chat_model(
 ) -> LlmChatModel:
     """`LlmConfig`로 ChatLiteLLM을 조립해 `LlmChatModel`로 감싼다.
 
-    `tools`가 있으면 bind_tools(Phase 2+ 실도구용 — Phase 0 chat 기본 경로는 비움).
+    `tools`가 있으면 bind_tools — 도메인이 요청별 레지스트리(ask_user + MCP 커넥터·플러그인)의
+    EXTERNAL 스키마를 주입한다(`domains/chat.ChatService._build_registry`). 도구 없으면 순수 대화.
     """
     # streaming=True → .invoke()도 토큰 콜백을 발생시켜 messages 모드가 조각을 포착.
     params: dict[str, Any] = {"model": config.model_id, "streaming": True}
