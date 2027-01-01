@@ -2,8 +2,9 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import axios from 'axios';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { sessionApi } from '@/api/session';
+import { tenantBaseFromPathname, tenantFromPathname } from '@/lib/tenant-path';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
 import { isAdminRole } from '@/lib/auth';
@@ -15,7 +16,9 @@ import { PasswordInput } from '@/components/password-input';
 
 // 백엔드가 ID/PW를 검증하고 JWT(HS256)를 발급 (ADR-0003 전환, 자체 로그인).
 // 인터셉터의 전역 401 처리를 피하려고 로그인 요청은 기본 axios로 직접 호출한다.
-// 테넌트는 `/admin/t/<tenant>` 진입 시 proxy가 쿠키(tenant_path)로 전달한다(ADR-0037 §A3).
+// 테넌트는 URL path `/admin/t/<tenant>/login`에 상주한다(ADR-0037 §A3 개정, 플랜 C).
+// proxy가 rewrite로 실제 라우트(/login)를 서빙하지만 브라우저 경로는 테넌트 path를 유지하므로,
+// 로그인 페이지는 usePathname에서 테넌트를 읽는다. 로그아웃·401도 이 URL 베이스를 보존한다.
 // admin은 테넌트 미지정(bare /admin)이면 **시스템(platform) 테넌트**로 인증한다(플랫폼 운영 콘솔).
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
 const LOGIN_URL = `${API_BASE}/api/v1/auth/login`;
@@ -23,6 +26,7 @@ const PLATFORM_SLUG = 'platform';
 
 function LoginForm() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const { auth } = useAuthStore();
   const setMe = useTenantStore((s) => s.setMe);
@@ -31,8 +35,8 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  // 테넌트 식별자 + 브랜딩(회사명). proxy가 redirect로 실어 준 `?tenant`에서만 읽는다(쿠키 없음).
-  // 쿼리가 없으면 테넌트 미지정 → 시스템(platform) 테넌트로 로그인(admin 기본값).
+  // 테넌트 식별자 + 브랜딩(회사명). URL path `/t/<tenant>`에서 읽는다(쿠키·쿼리 없음).
+  // path가 없으면 테넌트 미지정 → 시스템(platform) 테넌트로 로그인(admin 기본값).
   const [tenant, setTenant] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState<string | null>(null);
   // 존재하지 않는 테넌트 path로 진입하면 로그인 폼 대신 안내를 띄운다.
@@ -41,7 +45,7 @@ function LoginForm() {
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    const t = searchParams.get('tenant') || null;
+    const t = tenantFromPathname(pathname ?? '');
     setTenant(t);
     if (!t) {
       // 테넌트 미지정 → 시스템(platform) 테넌트 로그인(브랜딩 조회 없음).
@@ -59,7 +63,7 @@ function LoginForm() {
         setInvalidTenant(true);
       })
       .finally(() => setChecking(false));
-  }, [searchParams]);
+  }, [pathname]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -88,7 +92,9 @@ function LoginForm() {
         return;
       }
       setMe(me);
-      const returnTo = searchParams.get('redirect') || '/';
+      // redirect 파라미터가 있으면 그 경로로, 없으면 현재 테넌트 홈(`/t/<tenant>/` 또는 플랫폼 `/`)으로.
+      const base = tenantBaseFromPathname(pathname ?? '');
+      const returnTo = searchParams.get('redirect') || `${base}/`;
       router.replace(returnTo);
     } catch (err) {
       logger.error({ err }, '로그인 실패');

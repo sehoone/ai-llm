@@ -1,8 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
 import { FolderKanban, Plus, Share2, Trash2 } from 'lucide-react';
+import { useTenantRouter } from '@/components/tenant-nav';
 import { toast } from 'sonner';
 import { projectsApi, type Project } from '@/api/projects';
 import { usePageHeader } from '@/hooks/use-page-header';
@@ -22,7 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
 export default function ProjectsPage() {
-  const router = useRouter();
+  const router = useTenantRouter();
   const [projects, setProjects] = React.useState<Project[]>([]);
   const [shared, setShared] = React.useState<Project[]>([]);
   const [shareTarget, setShareTarget] = React.useState<Project | null>(null);

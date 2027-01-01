@@ -1,7 +1,6 @@
 'use client';
 
 import { BadgeCheck, ChevronsUpDown, LogOut } from 'lucide-react';
-import Link from 'next/link';
 import useDialogState from '@/hooks/use-dialog-state';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -20,6 +19,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { SignOutDialog } from '@/components/sign-out-dialog';
+import { TenantLink } from '@/components/tenant-nav';
 
 type NavUserProps = {
   user: {
@@ -82,10 +82,10 @@ export function NavUser({ user }: NavUserProps) {
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuItem asChild>
-                  <Link href='/settings/account'>
+                  <TenantLink href='/settings/account'>
                     <BadgeCheck />
                     Account
-                  </Link>
+                  </TenantLink>
                 </DropdownMenuItem>
                 {/* <DropdownMenuItem asChild>
                   <Link href='/settings'>

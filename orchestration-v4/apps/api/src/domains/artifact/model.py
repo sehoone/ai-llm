@@ -18,7 +18,7 @@ class Artifact(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     session_id: int = Field(index=True)
     user_id: int = Field(index=True)
     identifier: str = Field(index=True)  # LLM이 준 식별자(세션 내 고유)
@@ -36,7 +36,7 @@ class ArtifactVersion(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: int | None = Field(default=None, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     artifact_id: str = Field(index=True)
     version: int
     content: str
@@ -49,6 +49,6 @@ class ArtifactData(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     artifact_id: str = Field(primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     data: str = Field(default="{}")
     updated_at: NaiveDatetime = Field(default_factory=datetime.utcnow)

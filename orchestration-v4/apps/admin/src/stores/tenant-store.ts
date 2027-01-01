@@ -11,6 +11,7 @@ interface TenantState {
   platformScope: string | string[]; // 'NONE' | 'ALL' | tenantId[]
   tenantId: string | null;
   tenantSlug: string | null;
+  tenantPath: string | null; // 세션의 테넌트 진입 주소 — URL `/t/<path>`와 대조(불일치 가드·표시)용
   tenantName: string | null;
   actAsTenant: string | null;
   setMe: (me: Me) => void;
@@ -24,6 +25,7 @@ export const useTenantStore = create<TenantState>()((set, get) => ({
   platformScope: 'NONE',
   tenantId: null,
   tenantSlug: null,
+  tenantPath: null,
   tenantName: null,
   actAsTenant:
     typeof window !== 'undefined' ? getCookie(ACT_AS) || null : null,
@@ -34,6 +36,7 @@ export const useTenantStore = create<TenantState>()((set, get) => ({
       platformScope: me.platformScope ?? 'NONE',
       tenantId: me.tenantId ?? null,
       tenantSlug: me.tenantSlug ?? null,
+      tenantPath: me.tenantPath ?? null,
       tenantName: me.tenantName ?? null,
     }),
 
@@ -56,6 +59,7 @@ export const useTenantStore = create<TenantState>()((set, get) => ({
         platformScope: 'NONE',
         tenantId: null,
         tenantSlug: null,
+        tenantPath: null,
         tenantName: null,
         actAsTenant: null,
       };

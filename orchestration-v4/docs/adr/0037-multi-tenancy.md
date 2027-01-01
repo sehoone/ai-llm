@@ -108,7 +108,9 @@ def current_tenant_id() -> str: ...        # 미설정이면 예외(fail-closed)
 
 #### A5. 전 도메인 테이블에 `tenant_id` (심층 방어)
 
-`users·api_key·llm_resource·chat_*·rag_*·document·artifact_*·project·project_skill·connector·skill·plugin_*·assistant_*·user_group·user_group_member·resource_grant·tenant_role·tenant_role_permission` — 전부 `tenant_id TEXT NOT NULL` + 인덱스.
+> **갱신(ADR-0040)**: 아래의 `user_group`·`user_group_member`는 ADR-0040에서 `organization`·`organization_member`로 리네임됨(본부>부서>팀 계층화). 코드·`init.sql`은 `organization*` 기준이며, 이 표기는 역사적 기록이다. 또 `tenant_id` NOT NULL 승격은 구현 완료(`init.sql` §D DO 블록 + SQLModel 모델 `str`).
+
+`users·api_key·llm_resource·chat_*·rag_*·document·artifact_*·project·project_skill·connector·skill·plugin_*·assistant_*·organization·organization_member·resource_grant·tenant_role·tenant_role_permission` — 전부 `tenant_id TEXT NOT NULL` + 인덱스.
 
 **누수 1순위(공유·가시성·권한)**: `resource_grant`·`user_group`·`tenant_role`·`assistant`·`plugin`·`llm_resource`는 반드시 테넌트 스코프 — wildcard/role/all/group 매칭이 테넌트를 넘지 않도록.
 

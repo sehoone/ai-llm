@@ -1,19 +1,22 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth-store';
-import { getCookie, removeCookie } from '@/lib/cookies';
+import { tenantBaseFromPathname, tenantFromPathname } from '@/lib/tenant-path';
+import { TenantLink } from '@/components/tenant-nav';
 
 // 백엔드가 ID/PW를 검증하고 HS256 JWT를 발급 (ADR-0009). 전역 401 인터셉터를 피하려고
-// 로그인 요청은 기본 axios로 직접 호출한다. (web 로그인 흐름과 동일)
-// 테넌트는 `/t/<tenant>` 진입 시 proxy가 쿼리(?tenant)·쿠키(tenant_path)로 전달한다(ADR-0037 §A3).
+// 로그인 요청은 기본 axios로 직접 호출한다. (admin 로그인 흐름과 동일)
+// 테넌트는 URL path `/t/<tenant>/login`에 상주한다(ADR-0037 §A3 개정, 플랜 C). proxy가 rewrite로
+// 실제 라우트(/login)를 서빙하지만 브라우저 경로는 테넌트 path를 유지하므로 usePathname에서 읽는다.
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
 const LOGIN_URL = `${API_BASE}/api/v1/auth/login`;
 
 function LoginForm() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const { auth } = useAuthStore();
 
@@ -21,7 +24,7 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  // 테넌트 식별자 + 브랜딩(회사명). proxy가 쿼리(?tenant)·쿠키(tenant_path)로 전달. 미지정=기본.
+  // 테넌트 식별자 + 브랜딩(회사명). URL path `/t/<tenant>`에서 읽는다(쿠키·쿼리 없음). 미지정=기본.
   const [tenant, setTenant] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState<string | null>(null);
   // 존재하지 않는 테넌트 path로 진입하면 로그인 폼 대신 안내를 띄운다.
@@ -32,7 +35,7 @@ function LoginForm() {
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    const t = searchParams.get('tenant') || getCookie('tenant_path') || null;
+    const t = tenantFromPathname(pathname ?? '');
     setTenant(t);
     if (!t) {
       setChecking(false);
@@ -45,12 +48,11 @@ function LoginForm() {
         setCompanyName(data?.name ?? null);
       })
       .catch(() => {
-        // 존재하지 않는 테넌트 path → 로그인 폼을 숨기고 안내. 쿠키는 정리(이후 기본 진입 복구).
+        // 존재하지 않는 테넌트 path → 로그인 폼을 숨기고 안내.
         setInvalidTenant(true);
-        removeCookie('tenant_path');
       })
       .finally(() => setChecking(false));
-  }, [searchParams]);
+  }, [pathname]);
 
   if (invalidTenant) {
     return (
@@ -78,7 +80,9 @@ function LoginForm() {
       });
       const data = res.data?.data ?? res.data; // ApiResponse<T> 수동 언랩
       auth.setSession(data.access_token);
-      router.replace(searchParams.get('redirect') || '/');
+      // redirect 있으면 그 경로로, 없으면 현재 테넌트 홈(`/t/<tenant>/` 또는 기본 `/`)으로.
+      const base = tenantBaseFromPathname(pathname ?? '');
+      router.replace(searchParams.get('redirect') || `${base}/`);
     } catch {
       setError('아이디 또는 비밀번호가 올바르지 않습니다.');
       setLoading(false);
@@ -143,9 +147,12 @@ function LoginForm() {
 
       <p className='text-center text-sm text-slate-500'>
         계정이 없으신가요?{' '}
-        <a href='/register' className='font-medium text-slate-900 underline'>
+        <TenantLink
+          href='/register'
+          className='font-medium text-slate-900 underline'
+        >
           회원가입
-        </a>
+        </TenantLink>
       </p>
     </form>
   );

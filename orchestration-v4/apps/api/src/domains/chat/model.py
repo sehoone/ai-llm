@@ -29,7 +29,7 @@ class ChatSession(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: int | None = Field(default=None, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     user_id: int = Field(index=True)
     title: str = Field(default="New chat")
     # 소속 프로젝트. NULL = 일반 대화. 설정 시 project.instructions·지식(rag_group)이
@@ -50,7 +50,7 @@ class ChatMessage(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: int | None = Field(default=None, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     session_id: int = Field(index=True)
     role: str  # "user" | "assistant" | "tool"
     content: str = Field(default="")
@@ -68,7 +68,7 @@ class ChatAttachment(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: int | None = Field(default=None, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     message_id: int = Field(index=True)
     session_id: int = Field(index=True)
     filename: str
@@ -83,7 +83,7 @@ class ChatApproval(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: int | None = Field(default=None, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     session_id: int = Field(index=True)
     user_id: int = Field(index=True)
     group_key: str = Field(index=True)  # 한 번의 interrupt로 묶인 요청 묶음 식별자

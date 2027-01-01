@@ -2,9 +2,9 @@
 
 import React from 'react';
 import { ArrowRight, ChevronRight, Laptop, Moon, Sun } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useSearch } from '@/context/search-provider';
 import { useTheme } from '@/context/theme-provider';
+import { useTenantRouter } from '@/components/tenant-nav';
 import {
   CommandDialog,
   CommandEmpty,
@@ -18,7 +18,7 @@ import { useMenus } from '@/hooks/use-menus';
 import { ScrollArea } from './ui/scroll-area';
 
 export function CommandMenu() {
-  const router = useRouter();
+  const router = useTenantRouter();
   const { setTheme } = useTheme();
   const { open, setOpen } = useSearch();
   // ⌘K도 사이드바와 동일한 서버 메뉴(capability 필터·DB 트리)를 쓴다 — 구 정적 메뉴 불일치 제거.

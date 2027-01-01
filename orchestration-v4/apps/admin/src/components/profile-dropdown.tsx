@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import useDialogState from '@/hooks/use-dialog-state';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -15,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SignOutDialog } from '@/components/sign-out-dialog';
+import { TenantLink } from '@/components/tenant-nav';
 
 export function ProfileDropdown() {
   const [open, setOpen] = useDialogState();
@@ -43,10 +43,10 @@ export function ProfileDropdown() {
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuItem asChild>
-              <Link href='/settings'>
+              <TenantLink href='/settings'>
                 Profile
                 <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut>
-              </Link>
+              </TenantLink>
             </DropdownMenuItem>
             {/* <DropdownMenuItem asChild>
               <Link href='/settings'>

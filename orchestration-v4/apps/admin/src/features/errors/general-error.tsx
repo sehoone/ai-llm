@@ -1,8 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useTenantRouter } from '@/components/tenant-nav';
 
 type GeneralErrorProps = React.HTMLAttributes<HTMLDivElement> & {
   minimal?: boolean;
@@ -14,7 +14,7 @@ export function GeneralError({
   minimal = false,
   onReset,
 }: GeneralErrorProps) {
-  const router = useRouter();
+  const router = useTenantRouter();
   return (
     <div className={cn('h-svh w-full', className)}>
       <div className='m-auto flex h-full w-full flex-col items-center justify-center gap-2'>

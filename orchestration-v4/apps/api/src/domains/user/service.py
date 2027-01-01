@@ -47,8 +47,19 @@ class UserService:
             raise HTTPException(status_code=404, detail="User not found")
         return user
 
-    def list(self, limit: int = 20, offset: int = 0) -> list[User]:
-        return self.repo.list(limit=limit, offset=offset)
+    def list_page(
+        self,
+        *,
+        limit: int = 20,
+        offset: int = 0,
+        q: str | None = None,
+        status: str | None = None,
+    ) -> tuple[list[User], int]:
+        return self.repo.list_page(limit=limit, offset=offset, q=q, status=status)
+
+    def list_all(self) -> list[User]:
+        """셀렉터·picker용 — 현재 테넌트 사용자 전체(페이지네이션 없음)."""
+        return self.repo.list_all_in_tenant()
 
     def update_me(self, user_id: int, req: UserUpdateRequest) -> User:
         user = self.get(user_id)

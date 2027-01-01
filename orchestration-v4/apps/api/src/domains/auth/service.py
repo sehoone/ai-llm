@@ -34,7 +34,10 @@ def resolve_tenant_id(session: Session, slug: str | None) -> str | None:
 
 
 def resolve_tenant_by_path(session: Session, path: str | None) -> str | None:
-    """path(`/t/<path>`) → 활성 테넌트 id (ADR-0037 §A3 개정). path 미지정이면 None(상위에서 폴백)."""
+    """path(`/t/<path>`) → 활성 테넌트 id (ADR-0037 §A3 개정).
+
+    path 미지정이면 None(상위에서 폴백).
+    """
     if not path:
         return None
     tenant = session.exec(select(Tenant).where(Tenant.path == path)).first()
@@ -161,7 +164,12 @@ def provision_user(session: Session, claims: dict) -> User:
 
     user = repo.get_by_subject(subject)
     if user is None:
+        # tenant_id는 NOT NULL(§A2) — OIDC 복귀 시 테넌트 매핑 정교화 전까지 기본 테넌트로 스탬프.
+        tenant_id = resolve_tenant_id(session, DEFAULT_TENANT_SLUG)
+        if tenant_id is None:
+            raise HTTPException(status_code=500, detail="기본 테넌트가 없습니다.")
         user = User(
+            tenant_id=tenant_id,
             idp_subject=subject,
             username=str(claims.get(settings.oidc_username_claim) or subject),
             email=str(claims.get(settings.oidc_email_claim) or ""),

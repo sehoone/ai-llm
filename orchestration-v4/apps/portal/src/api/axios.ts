@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/stores/auth-store';
+import { tenantBaseFromPathname } from '@/lib/tenant-path';
 import { keysToCamel, keysToSnake } from '@/lib/case';
 
 // 단일 백엔드(ADR-0003) — 모든 호출은 /api 로. next.config rewrite가 API_URL로 프록시.
@@ -17,10 +18,12 @@ function reauthenticate() {
   redirecting = true;
   useAuthStore.getState().auth.reset();
   toast.error('인증이 만료되었습니다. 다시 로그인하세요.');
+  // 현재 경로에 `/t/<tenant>` 프리픽스가 있으면 같은 테넌트 로그인으로 복귀(URL이 테넌트 원천, ADR-0037 §A3).
+  const base = tenantBaseFromPathname(window.location.pathname);
   const redirect = encodeURIComponent(
     window.location.pathname + window.location.search
   );
-  window.location.href = `/login?redirect=${redirect}`;
+  window.location.href = `${base}/login?redirect=${redirect}`;
 }
 
 // 요청: access token을 Bearer로 첨부 + 바디 camelCase→snake_case (FormData는 제외)

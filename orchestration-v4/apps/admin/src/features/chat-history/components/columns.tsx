@@ -4,9 +4,21 @@ import { format } from 'date-fns';
 import { type ColumnDef } from '@tanstack/react-table';
 import { type ChatHistoryResponse } from '@/types/chat-api';
 import { ArrowRight, Paperclip } from 'lucide-react';
-import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { DataTableColumnHeader } from '@/components/data-table';
+import { TenantLink } from '@/components/tenant-nav';
+
+// 컬럼 cell은 렌더 함수라 훅을 직접 못 쓴다 — 테넌트 프리픽스 링크를 작은 컴포넌트로 분리(ADR-0037 §A3).
+function DetailLink({ id }: { id: string | number }) {
+  return (
+    <Button variant='ghost' size='icon' asChild>
+      <TenantLink href={`/chat-history/${id}`}>
+        <ArrowRight className='h-4 w-4' />
+        <span className='sr-only'>View detail</span>
+      </TenantLink>
+    </Button>
+  );
+}
 
 export const chatHistoryColumns: ColumnDef<ChatHistoryResponse>[] = [
   {
@@ -79,15 +91,6 @@ export const chatHistoryColumns: ColumnDef<ChatHistoryResponse>[] = [
   },
   {
     id: 'actions',
-    cell: ({ row }) => {
-      return (
-        <Button variant='ghost' size='icon' asChild>
-          <Link href={`/chat-history/${row.original.id}`}>
-            <ArrowRight className='h-4 w-4' />
-            <span className='sr-only'>View detail</span>
-          </Link>
-        </Button>
-      );
-    },
+    cell: ({ row }) => <DetailLink id={row.original.id} />,
   },
 ];

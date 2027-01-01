@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
+import { TenantLink } from '@/components/tenant-nav';
 import {
   Database,
   KeyRound,
@@ -238,20 +238,20 @@ export function SettingsPanel({ onNavigate }: { onNavigate?: () => void }) {
           <div className='max-w-xl space-y-4'>
             <h2 className='text-base font-semibold'>스킬·커넥터</h2>
             <div className='flex flex-col gap-2'>
-              <Link
+              <TenantLink
                 href='/skills'
                 onClick={onNavigate}
                 className='flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-accent'
               >
                 <Sparkles className='size-4' /> 스킬 관리 — 재사용 지침 프리셋
-              </Link>
-              <Link
+              </TenantLink>
+              <TenantLink
                 href='/connectors'
                 onClick={onNavigate}
                 className='flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-accent'
               >
                 <Plug className='size-4' /> 커넥터 관리 — 사내 MCP 서버
-              </Link>
+              </TenantLink>
             </div>
           </div>
         )}

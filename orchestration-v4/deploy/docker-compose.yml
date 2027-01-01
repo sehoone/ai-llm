@@ -78,9 +78,10 @@ services:
       - UPLOAD_DIR=/data/uploads   # local 폴백용 (storage_backend=local일 때만)
       # 네트워크 좌표는 compose가 서비스 DNS로 override. api.env의 localhost 값은 bare-metal 전용.
       - LANGFUSE_HOST=http://langfuse-web:3000
-      # chat 체크포인터(ADR-0028): postgres면 HITL/중단 세션이 재시작·다중 인스턴스에서 내구적.
-      # 기본 memory. 배포 시 CHAT_CHECKPOINTER=postgres로 토글(shell/compose.env). 테이블은 db의 llmonl에 생성.
-      - CHAT_CHECKPOINTER=${CHAT_CHECKPOINTER:-memory}
+      # chat 체크포인터(ADR-0028·0042): postgres면 HITL/중단 세션이 재시작·다중 인스턴스에서 내구적.
+      # 기본 postgres(ADR-0042 승격). 테이블은 db의 llmonl에 선재(init.sql) — 부재 시 기동 실패(probe).
+      # memory로 내리려면 shell/compose.env에서 CHAT_CHECKPOINTER=memory 설정.
+      - CHAT_CHECKPOINTER=${CHAT_CHECKPOINTER:-postgres}
       # 작업 큐 워커(ADR-0032 Phase 2)는 아래 전용 worker 컨테이너가 담당 → api는 in-process 워커 off.
       - WORKER_IN_PROCESS=false
     volumes:

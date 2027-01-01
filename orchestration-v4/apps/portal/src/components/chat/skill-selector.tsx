@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
 import { ChevronDown, Plus, Search, Sparkles } from 'lucide-react';
 import { skillsApi, type Skill } from '@/api/skills';
 import { useChatStore } from '@/stores/chat-store';
@@ -12,11 +11,12 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useTenantRouter } from '@/components/tenant-nav';
 
 // 스킬(지침 프리셋) 선택 (ADR-0024) — 활성 스킬 본문이 chat system prompt에 합성된다.
 // 멀티셀렉트: 항목 선택 시 메뉴를 닫지 않고 토글. 검색·새 스킬 만들기는 claude.ai 컴포저 참고(§4).
 export function SkillSelector() {
-  const router = useRouter();
+  const router = useTenantRouter();
   const [skills, setSkills] = React.useState<Skill[]>([]);
   const [query, setQuery] = React.useState('');
   const selected = useChatStore((s) => s.selectedSkillIds);

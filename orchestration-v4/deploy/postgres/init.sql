@@ -331,9 +331,11 @@ CREATE INDEX IF NOT EXISTS idx_project_skill_project ON llmonl.project_skill (pr
 -- LangGraph 체크포인터 (ADR-0028): HITL 승인·되묻기·중단 세션의 재개 상태 저장소.
 -- 스키마는 langgraph-checkpoint-postgres가 소유하나, 본 프로젝트는 **DDL을 init.sql로만 관리**한다
 -- (AsyncPostgresSaver.setup() 런타임 DDL 미사용 — ADR-0028 개정). 아래는 v3.2.1 런타임이 쓰는 테이블.
--- 개발 단계 정책: **migration 버전 관리 없음**(checkpoint_migrations·seed 제외). 런타임(aput/aget/alist/
--- adelete)은 아래 3개 테이블만 쓰고 checkpoint_migrations는 setup() 전용이라 불요. 스키마가 바뀌면
--- (langgraph 업그레이드 등) **DB 볼륨을 재생성**한다(task deploy-down ENV=<e> → 재배포). 즉 "지우고 다시 생성".
+-- **migration 버전 관리 없음**(checkpoint_migrations·seed 제외). 런타임(aput/aget/alist/adelete)은 아래
+-- 3개 테이블만 쓰고 checkpoint_migrations는 setup() 전용이라 불요. 스키마가 바뀌면(langgraph 업그레이드 등):
+--   • local/dev: **DB 볼륨을 재생성**(task deploy-down ENV=<e> → 재배포). 즉 "지우고 다시 생성".
+--   • stg/prd(데이터 보존): **볼륨 재생성 금지** — ALTER 마이그레이션(ADR-0042 §C, 런북 docs/runbooks/checkpointer-upgrade.md).
+-- 기동 시 3-테이블 선재를 checkpointer.open_postgres_checkpointer가 probe(부재 시 기동 실패 — ADR-0042 §B).
 -- ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS llmonl.checkpoints (
     thread_id            TEXT  NOT NULL,
@@ -573,8 +575,8 @@ CREATE INDEX IF NOT EXISTS idx_chat_session_assistant_id ON llmonl.chat_session 
 
 -- ─────────────────────────────────────────────────────────────
 -- 멀티테넌시 + 테넌트 RBAC (ADR-0037): 회사 단위 격리·커스텀 역할·권한·교차위임·메뉴·감사.
--- Phase 1(가산적): 신규 테이블 + 전 테넌트 소유 테이블 tenant_id(nullable) backfill + 시드.
--- tenant_id NOT NULL 승격·RLS는 Phase 2(§A4·§D). 멱등 — 유지 볼륨 재실행 안전.
+-- Phase 1(가산적): 신규 테이블 + 전 테넌트 소유 테이블 tenant_id backfill + **NOT NULL 승격**(§D DO 블록) + 시드.
+-- RLS(심층 방어 백스톱)는 Phase 2(§A4(c)). 멱등 — 유지 볼륨 재실행 안전.
 -- ─────────────────────────────────────────────────────────────
 
 -- 테넌트(회사). slug=내부 불변 식별자, path=`/t/<path>` 진입 주소(편집가능). deleted_at=소프트 삭제(§A6).
@@ -632,6 +634,7 @@ CREATE TABLE IF NOT EXISTS llmonl.menu (
     id                  TEXT      PRIMARY KEY,             -- uuid
     parent_id           TEXT,                              -- 자기참조. NULL=최상위 그룹
     title               TEXT      NOT NULL,
+    description         TEXT,                              -- 메뉴 용도 설명(페이지 진입 시 ⓘ tooltip, §H3)
     path                TEXT,                              -- 라우트 경로(그룹이면 NULL)
     icon                TEXT,                              -- lucide 아이콘 이름
     sort_order          INT       NOT NULL DEFAULT 0,
@@ -642,6 +645,8 @@ CREATE TABLE IF NOT EXISTS llmonl.menu (
     updated_at          TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_menu_parent ON llmonl.menu (parent_id);
+-- 기존 DB 호환: 컬럼이 없던 시절에 생성된 menu에도 description 보강(멱등).
+ALTER TABLE llmonl.menu ADD COLUMN IF NOT EXISTS description TEXT;
 
 -- 권한 변경 감사 (§J). append-only. 플랫폼 전역(tenant_id=대상 표시용).
 CREATE TABLE IF NOT EXISTS llmonl.audit_log (
@@ -705,32 +710,57 @@ ON CONFLICT (role_id, capability) DO NOTHING;
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM llmonl.menu) THEN
-    INSERT INTO llmonl.menu (id, parent_id, title, path, icon, sort_order, required_capability, is_system, enabled) VALUES
+    INSERT INTO llmonl.menu (id, parent_id, title, description, path, icon, sort_order, required_capability, is_system, enabled) VALUES
       -- General
-      ('a0000000-0000-0000-0000-000000000001', NULL, 'Dashboard', '/', 'LayoutDashboard', 10, NULL, true, true),
-      -- Workspace 그룹
-      ('b0000000-0000-0000-0000-000000000000', NULL, 'Workspace', NULL, NULL, 20, NULL, true, true),
-      ('b0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000000', 'Assistants', '/assistants', 'Bot', 21, 'assistant:author', true, true),
-      ('b0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000000', 'Plugins', '/plugins', 'Puzzle', 22, 'plugin:author', true, true),
-      ('b0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000000', 'RAG Documents', '/rag-documents', 'FileText', 23, 'rag:manage', true, true),
-      ('b0000000-0000-0000-0000-000000000005', 'b0000000-0000-0000-0000-000000000000', 'Chat History', '/chat-history', 'ListTodo', 25, 'user:manage', true, true),
-      -- Access 그룹(인가)
-      ('c0000000-0000-0000-0000-000000000000', NULL, 'Access', NULL, NULL, 30, NULL, true, true),
-      ('c0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000000', 'User Management', '/users', 'Users', 31, 'user:manage', true, true),
-      ('c0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000000', '조직관리', '/organizations', 'Building2', 32, 'organization:manage', true, true),
-      ('c0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000000', 'Roles & Permissions', '/roles', 'ShieldCheck', 33, 'role:manage', true, true),
-      -- Configuration 그룹
-      ('d0000000-0000-0000-0000-000000000000', NULL, 'Configuration', NULL, NULL, 40, NULL, true, true),
-      ('d0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000000', 'LLM Resources', '/llm-resources', 'Settings', 41, 'llm_resource:manage', true, true),
-      ('d0000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0000-000000000000', 'Auth Keys', '/api-keys', 'Key', 42, 'user:manage', true, true),
-      -- Platform 그룹(교차·플랫폼 스코프)
-      ('e0000000-0000-0000-0000-000000000000', NULL, 'Platform', NULL, NULL, 50, NULL, true, true),
-      ('e0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000000', 'Tenants', '/tenants', 'Building2', 51, 'tenant:manage', true, true),
-      ('e0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000000', 'Cross-tenant Grants', '/platform/grants', 'KeyRound', 52, 'tenant:provision', true, true),
-      ('e0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000000', 'Menus', '/menus', 'Menu', 53, 'menu:manage', true, true),
-      ('e0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000000', 'Permissions', '/permissions', 'ShieldCheck', 54, 'permission:manage', true, true);
+      ('a0000000-0000-0000-0000-000000000001', NULL, '대시보드', '전체 사용 현황과 지표 요약', '/', 'LayoutDashboard', 10, NULL, true, true),
+      -- 워크스페이스 그룹
+      ('b0000000-0000-0000-0000-000000000000', NULL, '워크스페이스', '챗·지식 작업 공간', NULL, NULL, 20, NULL, true, true),
+      ('b0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000000', '어시스턴트', '챗 어시스턴트 생성·편집', '/assistants', 'Bot', 21, 'assistant:author', true, true),
+      ('b0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000000', '플러그인', '도구 플러그인 저작·관리', '/plugins', 'Puzzle', 22, 'plugin:author', true, true),
+      ('b0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000000', 'RAG 문서', '지식베이스 문서 업로드·색인', '/rag-documents', 'FileText', 23, 'rag:manage', true, true),
+      ('b0000000-0000-0000-0000-000000000005', 'b0000000-0000-0000-0000-000000000000', '대화 기록', '사용자 대화 이력 조회', '/chat-history', 'ListTodo', 25, 'user:manage', true, true),
+      -- 접근 제어 그룹(인가)
+      ('c0000000-0000-0000-0000-000000000000', NULL, '접근 제어', '사용자·역할·조직 권한 관리', NULL, NULL, 30, NULL, true, true),
+      ('c0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000000', '사용자 관리', '사용자 계정·역할 관리', '/users', 'Users', 31, 'user:manage', true, true),
+      ('c0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000000', '조직관리', '계층형 조직(본부·부서·팀) 관리', '/organizations', 'Building2', 32, 'organization:manage', true, true),
+      ('c0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000000', '역할·권한', '역할별 기능 권한(capability) 부여', '/roles', 'ShieldCheck', 33, 'role:manage', true, true),
+      -- 환경 설정 그룹
+      ('d0000000-0000-0000-0000-000000000000', NULL, '환경 설정', '리소스·키 등 시스템 구성', NULL, NULL, 40, NULL, true, true),
+      ('d0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000000', 'LLM 리소스', 'LLM 공급자·엔드포인트 설정', '/llm-resources', 'Settings', 41, 'llm_resource:manage', true, true),
+      ('d0000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0000-000000000000', '인증 키', 'API 키 발급·관리', '/api-keys', 'Key', 42, 'user:manage', true, true),
+      -- 플랫폼 그룹(교차·플랫폼 스코프)
+      ('e0000000-0000-0000-0000-000000000000', NULL, '플랫폼', '테넌트·메뉴·권한 등 플랫폼 운영', NULL, NULL, 50, NULL, true, true),
+      ('e0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000000', '테넌트', '테넌트(회사) 생성·관리', '/tenants', 'Building2', 51, 'tenant:manage', true, true),
+      ('e0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000000', '교차 테넌트 위임', '다른 테넌트 접근 권한 위임', '/platform/grants', 'KeyRound', 52, 'tenant:provision', true, true),
+      ('e0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000000', '메뉴 관리', '사이드바 메뉴 구성·노출 권한', '/menus', 'Menu', 53, 'menu:manage', true, true),
+      ('e0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000000', '권한 카탈로그', 'capability 어휘 정의·관리', '/permissions', 'ShieldCheck', 54, 'permission:manage', true, true);
   END IF;
 END $$;
+
+-- 기존 DB 마이그레이션: builtin 메뉴(시드 UUID)를 한국어 라벨 + 설명으로 갱신(멱등).
+-- 사용자가 편집한 커스텀 메뉴는 대상이 아님(시드 id만 매칭). 재실행해도 동일 값으로 수렴.
+UPDATE llmonl.menu AS m SET title = v.title, description = v.description
+FROM (VALUES
+  ('a0000000-0000-0000-0000-000000000001', '대시보드', '전체 사용 현황과 지표 요약'),
+  ('b0000000-0000-0000-0000-000000000000', '워크스페이스', '챗·지식 작업 공간'),
+  ('b0000000-0000-0000-0000-000000000001', '어시스턴트', '챗 어시스턴트 생성·편집'),
+  ('b0000000-0000-0000-0000-000000000002', '플러그인', '도구 플러그인 저작·관리'),
+  ('b0000000-0000-0000-0000-000000000003', 'RAG 문서', '지식베이스 문서 업로드·색인'),
+  ('b0000000-0000-0000-0000-000000000005', '대화 기록', '사용자 대화 이력 조회'),
+  ('c0000000-0000-0000-0000-000000000000', '접근 제어', '사용자·역할·조직 권한 관리'),
+  ('c0000000-0000-0000-0000-000000000001', '사용자 관리', '사용자 계정·역할 관리'),
+  ('c0000000-0000-0000-0000-000000000002', '조직관리', '계층형 조직(본부·부서·팀) 관리'),
+  ('c0000000-0000-0000-0000-000000000003', '역할·권한', '역할별 기능 권한(capability) 부여'),
+  ('d0000000-0000-0000-0000-000000000000', '환경 설정', '리소스·키 등 시스템 구성'),
+  ('d0000000-0000-0000-0000-000000000001', 'LLM 리소스', 'LLM 공급자·엔드포인트 설정'),
+  ('d0000000-0000-0000-0000-000000000002', '인증 키', 'API 키 발급·관리'),
+  ('e0000000-0000-0000-0000-000000000000', '플랫폼', '테넌트·메뉴·권한 등 플랫폼 운영'),
+  ('e0000000-0000-0000-0000-000000000001', '테넌트', '테넌트(회사) 생성·관리'),
+  ('e0000000-0000-0000-0000-000000000002', '교차 테넌트 위임', '다른 테넌트 접근 권한 위임'),
+  ('e0000000-0000-0000-0000-000000000003', '메뉴 관리', '사이드바 메뉴 구성·노출 권한'),
+  ('e0000000-0000-0000-0000-000000000004', '권한 카탈로그', 'capability 어휘 정의·관리')
+) AS v(id, title, description)
+WHERE m.id = v.id AND m.is_system = true;
 
 -- ── 전 테넌트 소유 테이블에 tenant_id + backfill(기본 테넌트) + NOT NULL (최종형) ──
 -- 멱등: ADD COLUMN IF NOT EXISTS → 기본 테넌트로 backfill(NULL만) → SET NOT NULL.

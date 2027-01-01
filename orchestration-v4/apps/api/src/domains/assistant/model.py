@@ -27,7 +27,7 @@ class Assistant(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     category_id: str | None = Field(default=None, index=True)  # → plugin_category.id (FK 없음)
     name: str
     description: str | None = Field(default=None)
@@ -48,7 +48,7 @@ class AssistantItem(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)  # ADR-0037 §A5
+    tenant_id: str = Field(index=True)  # ADR-0037 §A5
     assistant_id: str = Field(index=True)
     item_type: str  # connector | skill | tool_policy
     ref_id: str | None = Field(default=None)  # connector/skill id (tool_policy면 None)

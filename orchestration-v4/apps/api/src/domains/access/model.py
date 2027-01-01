@@ -139,15 +139,15 @@ class AccessLevel(StrEnum):
     EDIT = "edit"
 
 
-# tenant_id는 ADR-0037 §A5로 전 테넌트 소유 테이블에 추가된다. Phase 1은 nullable(마이그레이션
-# backfill 후 Phase 2에서 NOT NULL 승격). 신규 삽입은 core/db.py before_flush 이벤트가 스탬프한다.
+# tenant_id는 ADR-0037 §A5로 전 테넌트 소유 테이블에 추가된다. backfill 후 NOT NULL 승격 완료(§D DO 블록).
+# 신규 삽입은 명시 스탬프 또는 core/db.py before_flush 이벤트가 채운다.
 # 조직(ADR-0040): 테넌트 하위 계층. parent_id=NULL=테넌트 직속 루트(조직↔조직 자기참조, FK 없음).
 class Organization(SQLModel, table=True):
     __tablename__ = "organization"
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)
+    tenant_id: str = Field(index=True)
     parent_id: str | None = Field(default=None, index=True)  # 상위 조직(NULL=테넌트 직속)
     name: str
     description: str | None = Field(default=None)
@@ -160,7 +160,7 @@ class OrganizationMember(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)
+    tenant_id: str = Field(index=True)
     org_id: str = Field(index=True)
     user_id: int = Field(index=True)
     created_at: NaiveDatetime = Field(default_factory=datetime.utcnow)
@@ -171,7 +171,7 @@ class ResourceGrant(SQLModel, table=True):
     __table_args__ = {"schema": "llmonl"}
 
     id: str = Field(default_factory=_uuid, primary_key=True)
-    tenant_id: str | None = Field(default=None, index=True)
+    tenant_id: str = Field(index=True)
     resource_type: str = Field(index=True)  # ResourceType
     resource_id: str = Field(index=True)
     subject_type: str  # SubjectType

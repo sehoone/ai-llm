@@ -73,8 +73,10 @@ AsyncConnectionPool** 위에 올려 체크포인트를 `llmonl`에 영속한다.
   (`checkpoints`·`checkpoint_blobs`·`checkpoint_writes` + 인덱스). `checkpoint_migrations`와 버전 seed는 **두지 않는다**
   (그 테이블은 `setup()` 전용이고 런타임 aput/aget/alist/adelete는 참조하지 않음 — 패키지 소스로 확인).
 - **개발 단계 정책 — migration 버전 관리 없음**: 스키마가 바뀌면(langgraph 업그레이드 등) 버전 추적·마이그레이션
-  대신 **DB 볼륨을 재생성**한다(`task deploy-down ENV=<e>` → 재배포). 즉 "지우고 다시 생성". 운영 단계 진입 시
-  정식 마이그레이션 전략은 별도 재검토.
+  대신 **DB 볼륨을 재생성**한다(`task deploy-down ENV=<e>` → 재배포). 즉 "지우고 다시 생성".
+  > **개정(ADR-0042 §C)**: 이 "볼륨 재생성" 정책은 **local/dev 한정**. postgres 기본화로 stg/prd는 데이터
+  > 보존이 필요하므로 볼륨 재생성 금지 — 버전 상한 핀(`>=3.2,<4`) + ALTER 마이그레이션 런북
+  > (`docs/runbooks/checkpointer-upgrade.md`)으로 처리한다.
 - env(ADR-0018): `api.env.example`에 `CHAT_CHECKPOINTER=memory` 기본 문서화. 운영(stg/prd)에서 `postgres`로 토글.
 - 동일 DB 컨테이너를 재사용(별도 인프라 불필요) — 좌표는 기존 `POSTGRES_*`.
 

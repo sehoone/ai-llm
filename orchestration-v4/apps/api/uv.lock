@@ -2412,7 +2412,7 @@ requires-dist = [
     { name = "langchain-litellm", specifier = ">=0.2" },
     { name = "langfuse", specifier = ">=3" },
     { name = "langgraph", specifier = ">=0.2" },
-    { name = "langgraph-checkpoint-postgres", specifier = ">=2.0" },
+    { name = "langgraph-checkpoint-postgres", specifier = ">=3.2,<4" },
     { name = "markitdown", extras = ["pdf", "docx", "pptx", "xlsx"], specifier = ">=0.0.1" },
     { name = "mem0ai", specifier = ">=1.0" },
     { name = "minio", specifier = ">=7.2" },
