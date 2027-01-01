@@ -1,28 +1,68 @@
 # orchestration-v4
 
-LLM 오케스트레이션 플랫폼 v4. **단일 Python 백엔드(FastAPI) + Next.js 프론트엔드** 구성.
-설계 결정은 [`docs/adr/`](docs/adr/) 참고 — 특히 [ADR-0003](docs/adr/0003-single-python-backend.md).
+**LLM 오케스트레이션 플랫폼** v4 — 멀티테넌트 환경에서 챗(HITL 승인·스트리밍)·지식(RAG)·
+아티팩트·프로젝트·어시스턴트·플러그인을 제공한다. **단일 Python 백엔드(FastAPI) + Next.js 프론트엔드
+(관리자 admin · 사용자 portal)** 구성이며, 테넌트별 격리·커스텀 역할(RBAC)을 기본으로 한다.
+
+- **아키텍처 1장 요약**: [`docs/architecture.md`](docs/architecture.md)
+- **설계 결정(근거)**: [`docs/adr/`](docs/adr/) — 시작점은 [ADR-0003](docs/adr/0003-single-python-backend.md)(단일 백엔드)·[0005](docs/adr/0005-ai-engine-layer.md)(엔진 레이어)·[0037](docs/adr/0037-multi-tenancy.md)(멀티테넌시)
+- **구조↔표준 정렬·참조 소스**: [`docs/structure-and-references.md`](docs/structure-and-references.md)
+- **기여자·에이전트 가이드**: [`CLAUDE.md`](CLAUDE.md)
+
+## 주요 기능
+
+- **멀티테넌시 + RBAC** (ADR-0037) — 테넌트 단위 격리(전 테이블 `tenant_id`), 커스텀 역할+capability 권한, 교차 테넌트 위임, `/t/<path>` 경로 로그인, 계층형 조직(ADR-0040), 감사 로그.
+- **챗** (ADR-0008·0011) — 실 LLM(ChatLiteLLM 멀티 provider) + tool call **HITL 승인**(3-티어) + SSE 토큰 스트리밍 + 멀티모달 첨부(ADR-0014) + 장기 메모리(ADR-0015).
+- **RAG** (ADR-0012·0038) — 지식베이스 그룹·문서·검색(pgvector), 테넌트·격리 타입별 스코프.
+- **아티팩트** (ADR-0013) — 스트리밍 산출물 + 버전관리 + 공개 링크(토큰).
+- **프로젝트·어시스턴트·스킬·커넥터·플러그인** — 대화/지침/지식 작업공간(0021), admin 저작 챗 서비스(0033), 재사용 지침 프리셋(0024), MCP 도구 확장(0022), 설치형 능력 번들(0030).
+- **관측** (ADR-0007) — Langfuse(self-host) 트레이싱, opt-in.
+- **인증** (ADR-0009) — 자체 ID/PW + HS256 JWT(OIDC 위임은 보존·비활성).
 
 ## 구조
+
+모노레포 레이아웃(ADR-0004) — 배포 단위 기준 `apps/*` + `packages/*`.
 
 ```
 orchestration-v4/
 ├─ apps/
-│  ├─ api/       FastAPI 단일 백엔드 (uv) — LLM + 플랫폼 도메인 + 작업 큐 워커(ADR-0032)
+│  ├─ api/       FastAPI 단일 백엔드 (uv) — 아래 레이어 구조 참고
 │  ├─ admin/     Next.js (TS) — 관리자 UI (shadcn-admin, basePath=/admin — ADR-0006·0020)
-│  └─ portal/    Next.js (TS) — 사용자 UI (ADR-0020)
+│  └─ portal/    Next.js (TS) — 사용자 UI (린 구성, nginx 루트 `/` — ADR-0020)
 ├─ packages/
-│  └─ contracts/ api OpenAPI → admin·portal TS 타입 (단방향 생성물)
-├─ deploy/       Docker Compose · Nginx · 관측 스택
-├─ tools/        OpenAPI export 등 유틸
-├─ docs/adr/     아키텍처 결정 기록
+│  └─ contracts/ api OpenAPI → admin·portal TS 타입 (단방향 생성물, gitignore)
+├─ deploy/       Docker Compose · Nginx · Postgres(init.sql) · 관측 스택 · 환경 파일(ADR-0018)
+├─ tools/        OpenAPI export · 배포 · 로컬 env 부트스트랩 등 유틸
+├─ docs/         architecture.md · adr/ · structure-and-references.md
 └─ Taskfile.yml  루트 태스크 러너 (go-task)
 ```
+
+### 백엔드 레이어 (`apps/api/src`) — 단방향 `domains → engine → core` (ADR-0005)
+
+```
+apps/api/src/
+├─ domains/<d>/   # 수직 슬라이스 = HTTP 경계. 계층: api(라우터)·service·repository·schema
+│    auth user tenant access menu dashboard api_key llm_resource   # 플랫폼·멀티테넌시·RBAC
+│    chat project assistant skill connector plugin rag artifact     # 제품 기능
+│    agent(골격)                                                     # 이식 대기
+├─ engine/        # AI 실행 능력(재사용·provider 추상화). domains·FastAPI를 import하지 않음(import-linter 강제)
+│    llm prompts graph agent rag memory artifact extraction observability
+├─ core/          # 횡단 인프라: config · security(bcrypt·JWT) · tenant(contextvar·capability) ·
+│                 # db(세션+before_flush 테넌트 스탬프) · response(ApiResponse) · storage(MinIO) ·
+│                 # logging · middleware(request_id) · jobqueue(in-process 워커) · errors
+└─ main.py        # 도메인 라우터 등록 + lifespan(관측 flush 등)
+```
+
+- **도메인**은 HTTP 경계 + 관계형 영속화만 — AI 연산은 `engine/`에 위임. 새 기능은 `domains/<name>/`에 수직 슬라이스로 추가 후 `main.py`에 라우터 등록.
+- **계약은 단방향**: api가 유일 진실원 → `task gen-types`가 OpenAPI를 `packages/contracts`로 뽑고 admin·portal TS 타입을 생성(수기 DTO 금지, ADR-0003).
+- **응답/케이싱 경계**: 백엔드는 `ApiResponse[T]`(snake_case) → 프론트 axios 인터셉터가 언랩 + camelCase 변환.
+- 프론트 레이어·컨벤션 상세는 [`CLAUDE.md`](CLAUDE.md), 각 레이어 규칙은 `apps/api/src/{domains,engine}/README.md` 참고.
 
 ## 핵심 설계 (ADR-0003)
 
 - **백엔드 단일 언어(Python)** — 폴리글랏의 계약 중복·drift 비용 제거.
-- **인증은 사내 기존 IdP(OIDC)에 위임** — FastAPI는 JWKS로 토큰 검증만. SSO/SAML/LDAP는 IdP 담당.
+- **인증 = 자체 ID/PW (ADR-0009)** — 백엔드가 자격 검증 후 HS256 JWT 발급(0003의 OIDC 위임 대체). OIDC(JWKS 검증) 코드는 보존·비활성.
+- **멀티테넌시 + RBAC (ADR-0037)** — 테넌트 단위 격리(전 테이블 `tenant_id`), 커스텀 역할+capability, `/t/<path>` 경로 로그인. 신뢰 원천은 JWT·DB.
 - **moon·교차언어 codegen 불필요** — 얇은 Taskfile + 단방향 OpenAPI→TS 생성.
 
 ## 개발
@@ -81,7 +121,10 @@ uv run poe dev        # --reload 포함, 로그가 터미널에 출력. in-proce
 ```
 
 - health 확인: `curl http://127.0.0.1:8000/health` → `{"status":"ok","env":"local"}`
-- seed 로그인 계정: **admin / admin1234** (`POST /api/v1/auth/login` → HS256 JWT)
+- seed 로그인 계정(ADR-0037 멀티테넌시, 비밀번호는 `api.env`의 `SEED_*_PASSWORD`):
+  - **플랫폼 운영자**: `platform-admin`(시스템 테넌트) — bare `/admin` 진입
+  - **테넌트 관리자**: `admin`(기본 테넌트, SYSADMIN) — 테넌트 path로 진입
+  - 로그인은 `POST /api/v1/auth/login {tenant_path?, tenant_slug?, username, password}` → HS256 JWT
 
 ### 4. (선택) 프론트엔드
 
@@ -90,7 +133,7 @@ cd ../admin;  pnpm install; pnpm dev   # http://localhost:3000/admin  (/api → 
 cd ../portal; pnpm install; pnpm dev   # http://localhost:3100        (/api → :8000 프록시)
 ```
 
-> admin은 basePath=/admin이라 루트(`/`)는 404 — 진입은 `/admin/login`. portal은 `/` → `/login` 리다이렉트.
+> admin은 basePath=/admin이라 루트(`/`)는 404 — 진입은 `/admin/login`(플랫폼) 또는 `/admin/t/<path>`(테넌트). portal은 `/`(기본) 또는 `/t/<path>`(테넌트) → 로그인 리다이렉트. 테넌트 path는 URL에 상주한다(ADR-0037 §A3, `proxy.ts` rewrite).
 
 ### 종료
 
