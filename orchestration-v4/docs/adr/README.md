@@ -55,6 +55,7 @@ orchestration-v4의 주요 아키텍처 결정을 기록합니다. 각 ADR은 �
 | [0038](0038-rag-tenancy-and-permissions.md) | RAG 테넌시·권한·공유 정합 — rag 도메인을 ADR-0037 격리 계약(읽기 스코프·capability·grant)에 맞춤 | Accepted (§G는 0039가 개정) |
 | [0039](0039-rag-group-identity-normalization.md) | RAG 그룹 식별자 정규화 — 이름 조인 → rag_group_config.id 참조(논리 FK) (프로젝트 config-backed, 0038 §G 대체) | Accepted |
 | [0040](0040-hierarchical-organizations.md) | 조직(계층형) — user_group→organization 재편 + 테넌트 하위 계층·조상확장 grant (0034 §2·§4 대체) | Accepted |
+| [0041](0041-document-analysis-deep-agent.md) | 문서 분석 딥 에이전트 — LLM 주도 계획·컨텍스트 오프로드·서브에이전트 (domains/agent + engine, deepagents는 참조 설계) | Proposed |
 
 ## 관련 문서
 
