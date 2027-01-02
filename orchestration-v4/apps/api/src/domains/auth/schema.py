@@ -13,8 +13,7 @@ class LoginRequest(BaseModel):
 
 
 class LoginResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
+    # ADR-0045: 토큰은 httpOnly 쿠키(Set-Cookie)로만 전달 — 바디엔 사용자 정보만(클라가 토큰을 쥐지 않음).
     user: UserResponse
 
 

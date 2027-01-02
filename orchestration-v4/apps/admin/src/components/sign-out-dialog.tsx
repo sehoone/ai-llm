@@ -1,9 +1,9 @@
 'use client';
 
+import api from '@/api/axios';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
 import { useTenantRouter } from '@/components/tenant-nav';
-import { buildLogoutUrl } from '@/lib/oidc';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 
 interface SignOutDialogProps {
@@ -18,16 +18,15 @@ export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
   const tenantReset = useTenantStore((s) => s.reset);
 
   const handleSignOut = async () => {
-    const idToken = auth.idToken;
+    // httpOnly 쿠키(ADR-0045)는 JS가 못 지우므로 **서버 /auth/logout**이 쿠키 제거 + 토큰 폐기한다.
+    try {
+      await api.post('v1/auth/logout');
+    } catch {
+      /* 멱등 — 실패해도 로컬 상태는 비우고 로그인으로 */
+    }
     auth.reset();
     tenantReset();
-    // IdP 세션 종료 지원 시 그쪽으로, 아니면 로컬 로그아웃 후 테넌트 로그인으로(ADR-0037 §A3).
-    const logoutUrl = await buildLogoutUrl(idToken);
-    if (logoutUrl) {
-      window.location.href = logoutUrl;
-    } else {
-      router.replace('/login');
-    }
+    router.replace('/login');
   };
 
   return (

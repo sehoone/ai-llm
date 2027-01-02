@@ -60,11 +60,13 @@ function Attachments({
 export const MessageBubble = React.memo(function MessageBubble({
   message,
   streaming,
+  resuming = false,
   showActions,
   onRegenerate,
 }: {
   message: ChatMessage;
   streaming: boolean;
+  resuming?: boolean;
   showActions: boolean;
   onRegenerate?: () => void;
 }) {
@@ -91,6 +93,10 @@ export const MessageBubble = React.memo(function MessageBubble({
         ) : streaming ? (
           <TypingIndicator />
         ) : null}
+        {resuming && (
+          // 새로고침 후 폴링 복원 중 — 생성이 서버에서 진행 중임을 표시(ADR-0044).
+          <div className='mt-1.5 text-xs text-muted-foreground'>생성 중…</div>
+        )}
         {message.status === 'aborted' && (
           <div className='mt-1.5 text-xs text-muted-foreground'>
             중단됨 — 재생성하여 이어갈 수 있습니다.

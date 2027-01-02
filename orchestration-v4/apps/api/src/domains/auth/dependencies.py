@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import jwt
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -27,7 +29,12 @@ from src.domains.tenant.model import Tenant
 from src.domains.user.model import User
 from src.domains.user.repository import UserRepository
 
-_bearer = HTTPBearer()
+logger = logging.getLogger(__name__)
+
+# auto_error=False: Authorization 헤더가 없어도 통과시키고, 쿠키(access_token)로 폴백한다(ADR-0045).
+_bearer = HTTPBearer(auto_error=False)
+
+_AUTH_COOKIE = "access_token"
 
 
 def _establish_context(session: Session, user: User, request: Request | None) -> None:
@@ -49,9 +56,16 @@ def _establish_context(session: Session, user: User, request: Request | None) ->
             raise HTTPException(status_code=403, detail="해당 테넌트에 대한 교차 권한이 없습니다.")
         tenant = session.exec(select(Tenant).where(Tenant.id == act_as)).first()
         if tenant is None or not tenant.is_active:
-            raise HTTPException(status_code=404, detail="대상 테넌트를 찾을 수 없습니다.")
-        target = act_as
-        caps = psvc.platform_capabilities_for(user, act_as)
+            # stale/무효 act-as 선택(예: 대상 테넌트 삭제·재시드) — 하드 404로 세션을 brick하지 않고
+            # **홈 테넌트로 폴백**한다. /me 등 모든 요청이 막혀 재로그인조차 불가해지는 것을 방지
+            # (클라이언트는 X-Act-As-Tenant를 정리해 해소). 범위 밖(403)과는 구분 — 여긴 부재/비활성만.
+            logger.warning(
+                "act_as_target_unresolved_fallback_home",
+                extra={"act_as": act_as, "user_id": user.id, "home_tenant_id": home},
+            )
+        else:
+            target = act_as
+            caps = psvc.platform_capabilities_for(user, act_as)
 
     set_request_context(
         tenant_id=target, home_tenant_id=home, platform_scope=scope, capabilities=caps
@@ -66,10 +80,14 @@ _INVALID_CREDS = HTTPException(
 
 # 사용자 자격 해석(sync) — 동기 Session으로 블로킹 DB 호출. 컨텍스트 세팅은 async 래퍼가 수행.
 def _resolve_user(
-    credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     session: Session = Depends(get_session),
 ) -> User:
-    token = credentials.credentials
+    # 토큰 원천 이원화(ADR-0045): Authorization 헤더(API 키·프로그래매틱) 우선, 없으면 httpOnly 쿠키(브라우저).
+    token = credentials.credentials if credentials else request.cookies.get(_AUTH_COOKIE)
+    if not token:
+        raise _INVALID_CREDS
 
     # 1) API 키
     if token.startswith("sk-"):

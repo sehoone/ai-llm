@@ -102,9 +102,13 @@ class SmokeTests(unittest.TestCase):
             self.assertEqual(urlopen.call_count, 1)
 
     def test_matching_environment_and_login(self):
-        def response(data):
+        def response(data, cookies=None):
+            # ADR-0045: 토큰은 httpOnly 쿠키(Set-Cookie)로 — res.headers.get_all 제공.
+            res = unittest.mock.MagicMock()
+            res.read.return_value = json.dumps(data).encode()
+            res.headers.get_all.return_value = cookies or []
             context = unittest.mock.MagicMock()
-            context.__enter__.return_value = io.BytesIO(json.dumps(data).encode())
+            context.__enter__.return_value = res
             return context
 
         with (
@@ -114,7 +118,11 @@ class SmokeTests(unittest.TestCase):
                 "SMOKE_PASSWORD": "secret",
             }, clear=True),
             patch.object(smoke_login.urllib.request, "urlopen", side_effect=[
-                response({"env": "local"}), response({"data": {"access_token": "token"}})
+                response({"env": "local"}),
+                response(
+                    {"success": True, "data": {"user": {"id": 1, "username": "test"}}},
+                    cookies=["access_token=token; HttpOnly; Path=/"],
+                ),
             ]) as urlopen,
         ):
             self.assertEqual(smoke_login.main("local"), 0)

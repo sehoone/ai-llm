@@ -83,7 +83,13 @@ function LoginForm() {
         password,
       });
       const data = res.data?.data ?? res.data; // ApiResponse<T> 수동 언랩
-      auth.setSession(data.access_token);
+      // 토큰은 httpOnly 쿠키(Set-Cookie)로 받았다(ADR-0045) — 앱은 표시용 사용자 정보만 저장.
+      auth.setUser({
+        sub: String(data.user.id),
+        username: data.user.username,
+        email: data.user.email,
+        roles: [data.user.role],
+      });
       // redirect 있으면 그 경로로, 없으면 현재 테넌트 홈(`/t/<tenant>/` 또는 기본 `/`)으로.
       const base = tenantBaseFromPathname(pathname ?? '');
       router.replace(searchParams.get('redirect') || `${base}/`);

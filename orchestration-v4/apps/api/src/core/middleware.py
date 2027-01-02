@@ -4,6 +4,10 @@
 여기서 set한 request_id가 하위(동기 의존성 포함)에 보인다. user_id는 DB 없이 JWT sub로 best-effort
 주입한다(실제 인증은 핸들러 의존성이 수행).
 
+부가로 **`/api` 응답에 `Cache-Control: no-store`를 보장**한다(ADR-0044 후속): 인증·데이터 API 응답이
+브라우저·중간 프록시에 캐시되어 stale 응답/일시 404가 고착되는 것을 막는다. 이미 cache-control을
+지정한 응답(SSE의 `no-cache` 등)은 존중한다. 헤더만 덧붙이는 start 훅이라 스트리밍을 방해하지 않는다.
+
 액세스 로그는 요청 1건당 1줄. `LOG_LEVEL=DEBUG`이면 요청/응답 본문 상세를 추가로 남긴다. 단
 **안전 경계**를 둔다:
 - **SSE 스트리밍**(text/event-stream) 응답 본문은 미캡처(메모리 폭증·스트리밍 방해 방지).
@@ -117,6 +121,7 @@ class RequestLoggingMiddleware:
 
         method = scope.get("method", "-")
         path = scope.get("path", "-")
+        is_api = path.startswith("/api")  # /api 응답에 no-store 보장(아래 send_wrapper)
         query = scope.get("query_string", b"").decode("latin-1")
         client = _client_ip(headers, scope)
         req_ct = _header(headers, b"content-type") or ""
@@ -156,6 +161,9 @@ class RequestLoggingMiddleware:
                 state["status"] = message["status"]
                 resp_headers = message.setdefault("headers", [])
                 resp_headers.append((b"x-request-id", request_id.encode("latin-1")))
+                # /api 응답은 캐시 금지(인증·데이터) — 이미 지정된 cache-control(SSE no-cache 등)은 존중.
+                if is_api and _header(resp_headers, b"cache-control") is None:
+                    resp_headers.append((b"cache-control", b"no-store"))
                 if debug:
                     resp_ct = _header(resp_headers, b"content-type") or ""
                     if "text/event-stream" in resp_ct.lower():

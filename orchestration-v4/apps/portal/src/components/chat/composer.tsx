@@ -34,6 +34,9 @@ export function Composer({
   textareaRef?: React.Ref<HTMLTextAreaElement>;
 }) {
   const sending = useChatStore((s) => s.sending);
+  // 새로고침 폴링 복원 중(ADR-0044)도 "작업 중"으로 취급 — 전송 잠금 + 중단 버튼 노출.
+  const resuming = useChatStore((s) => s.resuming);
+  const busy = sending || resuming;
   // 한정 이용(ADR-0033 §5): 어시스턴트 세션이면 컴포저를 잠근다 — 모델·지식·스킬 선택기를 숨기고
   // 어시스턴트 배지만 표시(설정은 관리자 소유, 서버가 강제). 새 대화는 activeAssistantId, 기존
   // 세션은 세션 자신의 assistantId로 판정.
@@ -61,7 +64,7 @@ export function Composer({
   }
 
   function submit() {
-    if ((!value.trim() && files.length === 0) || sending) return;
+    if ((!value.trim() && files.length === 0) || busy) return;
     onSubmit(files);
     setFiles([]);
   }
@@ -73,7 +76,7 @@ export function Composer({
     }
   }
 
-  const canSend = sending || value.trim().length > 0 || files.length > 0;
+  const canSend = busy || value.trim().length > 0 || files.length > 0;
 
   return (
     <div className='border-t border-border bg-background'>
@@ -176,11 +179,11 @@ export function Composer({
               type='button'
               size='icon'
               className='size-9 shrink-0 rounded-full'
-              onClick={sending ? onStop : submit}
+              onClick={busy ? onStop : submit}
               disabled={!canSend}
-              aria-label={sending ? '중단' : '전송'}
+              aria-label={busy ? '중단' : '전송'}
             >
-              {sending ? (
+              {busy ? (
                 <Square className='size-4' />
               ) : (
                 <ArrowUp className='size-4' />

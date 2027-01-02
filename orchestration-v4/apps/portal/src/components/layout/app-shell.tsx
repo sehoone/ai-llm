@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import { usersApi } from '@/api/users';
+import { useAuthStore } from '@/stores/auth-store';
 import { useChatStore } from '@/stores/chat-store';
 import { useUiStore } from '@/stores/ui-store';
 import { useChat } from '@/hooks/use-chat';
@@ -9,7 +11,6 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { ChatSidebar } from '@/components/chat/chat-sidebar';
 import { AppHeader } from '@/components/layout/app-header';
 import { SettingsDialog } from '@/components/settings/settings-dialog';
-import { TokenExpiryGuard } from '@/components/token-expiry-guard';
 
 // 인증 구역 공통 앱 셸(ADR-0020 포털). claude.ai식 고정 사이드바 — 모든 화면에서 유지되고
 // 본문(children)만 교체. 세션 목록 로드·사이드바 콜백은 여기서 전역 스토어(use-chat)로 연결한다.
@@ -24,6 +25,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     loadSessions();
   }, [loadSessions]);
+
+  // 콜드 로드 시 사용자 정보 복원(ADR-0045): httpOnly 토큰은 JS가 못 읽으므로 /me로 표시용 user를 채운다.
+  // 실패(401)는 axios 인터셉터가 로그인으로 보낸다.
+  React.useEffect(() => {
+    let cancelled = false;
+    usersApi
+      .me()
+      .then((me) => {
+        if (cancelled) return;
+        useAuthStore.getState().auth.setUser({
+          sub: String(me.id),
+          username: me.username,
+          email: me.email,
+          roles: [me.role],
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 챗 외 화면(아티팩트·설정)에서 대화를 선택/새로 시작하면 챗으로 이동시킨다.
   // 대화 id를 경로(`/chat/<id>`)에 실어 새로고침 시에도 활성 대화가 복원되게 한다.
@@ -54,7 +76,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className='flex h-svh'>
-      <TokenExpiryGuard />
       {!collapsed && (
         <aside className='hidden w-72 shrink-0 border-e border-sidebar-border md:block'>
           {sidebar({ onToggleCollapse: () => setCollapsed(true) })}

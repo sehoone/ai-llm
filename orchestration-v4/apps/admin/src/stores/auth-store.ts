@@ -1,13 +1,13 @@
 import { create } from 'zustand';
-import { getCookie, removeCookie, setCookie } from '@/lib/cookies';
+import { removeCookie } from '@/lib/cookies';
 
-// 인증은 자체 ID/PW (ADR-0009): 백엔드가 자격 검증 후 HS256 JWT 발급. 앱은 access token을 쿠키에
-// 보관하고 Bearer로 첨부만 한다. refresh 자작 없음 — 만료/401 시 /login으로 재로그인.
-// id_token·setSession(idToken)·setUser는 OIDC(ADR-0003) 잔재로 보존·미사용 — IdP 복귀 시 재활성.
+// 인증(ADR-0009·0045): 백엔드가 ID/PW 검증 후 JWT를 **httpOnly 쿠키**로 발급한다. 토큰은 JS가 읽지
+// 못한다(XSS 탈취 차단) — 실제 인증은 브라우저가 자동 전송하는 쿠키로, 앱은 표시용 user만 보관한다.
+// setSession/idToken/decodeClaims는 OIDC(ADR-0003) 보존 경로 호환용(자체 로그인은 setUser 사용).
 const ACCESS_TOKEN = 'access_token';
 const ID_TOKEN = 'id_token';
 
-interface AuthUser {
+export interface AuthUser {
   sub: string;
   email?: string;
   username?: string;
@@ -18,7 +18,6 @@ interface AuthUser {
 interface AuthState {
   auth: {
     user: AuthUser | null;
-    accessToken: string;
     idToken: string;
     setSession: (accessToken: string, idToken?: string) => void;
     setUser: (user: AuthUser | null) => void;
@@ -26,7 +25,7 @@ interface AuthState {
   };
 }
 
-/** JWT payload를 디코드(검증 아님 — 표시용. 권위는 백엔드 JWKS 검증). */
+/** JWT payload 디코드(검증 아님 — 표시용). OIDC 보존 경로에서만 사용. */
 function decodeClaims(token: string): AuthUser | null {
   try {
     const payload = JSON.parse(atob(token.split('.')[1]));
@@ -43,52 +42,33 @@ function decodeClaims(token: string): AuthUser | null {
   }
 }
 
-export const useAuthStore = create<AuthState>()((set) => {
-  const initToken =
-    typeof window !== 'undefined' ? getCookie(ACCESS_TOKEN) || '' : '';
-  const initIdToken =
-    typeof window !== 'undefined' ? getCookie(ID_TOKEN) || '' : '';
+// 레거시 정리 — 과거 JS 쿠키 잔재 제거(httpOnly 전환, best-effort 1회).
+if (typeof document !== 'undefined') {
+  removeCookie(ACCESS_TOKEN);
+  removeCookie(ID_TOKEN);
+}
 
-  return {
-    auth: {
-      user: initToken ? decodeClaims(initToken) : null,
-      accessToken: initToken,
-      idToken: initIdToken,
-      setSession: (accessToken, idToken) =>
-        set((state) => {
-          const user = decodeClaims(accessToken);
-          if (typeof window !== 'undefined') {
-            // 쿠키 수명을 JWT 만료에 맞춘다 — 토큰이 죽으면 쿠키도 사라져 서버 가드가
-            // 재로그인으로 보낸다(만료 후 화면 유지 방지). exp 없으면 기본 수명.
-            const maxAge = user?.exp
-              ? Math.max(0, user.exp - Math.floor(Date.now() / 1000))
-              : undefined;
-            setCookie(ACCESS_TOKEN, accessToken, maxAge);
-            if (idToken) setCookie(ID_TOKEN, idToken, maxAge);
-          }
-          return {
-            ...state,
-            auth: {
-              ...state.auth,
-              accessToken,
-              idToken: idToken ?? state.auth.idToken,
-              user,
-            },
-          };
-        }),
-      setUser: (user) =>
-        set((state) => ({ ...state, auth: { ...state.auth, user } })),
-      reset: () =>
-        set((state) => {
-          if (typeof window !== 'undefined') {
-            removeCookie(ACCESS_TOKEN);
-            removeCookie(ID_TOKEN);
-          }
-          return {
-            ...state,
-            auth: { ...state.auth, user: null, accessToken: '', idToken: '' },
-          };
-        }),
-    },
-  };
-});
+export const useAuthStore = create<AuthState>()((set) => ({
+  auth: {
+    user: null,
+    idToken: '',
+    // OIDC 보존 경로 전용(자체 로그인은 setUser). 쿠키는 쓰지 않는다.
+    setSession: (accessToken, idToken) =>
+      set((s) => ({
+        auth: {
+          ...s.auth,
+          user: decodeClaims(accessToken),
+          idToken: idToken ?? s.auth.idToken,
+        },
+      })),
+    setUser: (user) => set((s) => ({ auth: { ...s.auth, user } })),
+    reset: () =>
+      set((s) => {
+        if (typeof document !== 'undefined') {
+          removeCookie(ACCESS_TOKEN);
+          removeCookie(ID_TOKEN);
+        }
+        return { auth: { ...s.auth, user: null, idToken: '' } };
+      }),
+  },
+}));

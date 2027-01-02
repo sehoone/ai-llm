@@ -26,7 +26,11 @@ from src.domains.auth.api import router as auth_router
 from src.domains.auth.service import ensure_seed_admin, ensure_seed_platform_admin
 from src.domains.chat.api import router as chat_router
 from src.domains.chat.maintenance import chat_maintenance_scheduler
-from src.domains.chat.service import start_checkpointer, stop_checkpointer
+from src.domains.chat.service import (
+    abort_stale_generating_runs,
+    start_checkpointer,
+    stop_checkpointer,
+)
 from src.domains.connector.api import router as connector_router
 from src.domains.dashboard.api import router as dashboard_router
 from src.domains.llm_resource.api import router as llm_resource_router
@@ -60,6 +64,9 @@ async def lifespan(app: FastAPI):
     # chat 체크포인터: postgres 모드면 AsyncPostgresSaver 풀을 열고 그래프를 교체(내구화).
     # memory 모드(기본)면 no-op. 풀 open 실패 시 기동 실패(내구성 상실을 숨기지 않음).
     await start_checkpointer()
+    # chat 생성 reaper(ADR-0044 §E) — 재시작으로 고아가 된 generating 메시지를 aborted로 정리.
+    # 인메모리 생성 태스크는 재시작 후 재개 불가. 단일 인스턴스 가정(§F).
+    abort_stale_generating_runs()
     # chat 유지보수 스윕 — 만료 승인 정리. 비활성/미설치면 no-op.
     chat_maintenance_scheduler.start()
     # 작업 큐 워커 — in-process면 asyncio 태스크로 기동(bare-metal·단일 인스턴스).

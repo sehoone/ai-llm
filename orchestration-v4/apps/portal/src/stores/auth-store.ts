@@ -1,80 +1,36 @@
 import { create } from 'zustand';
-import { getCookie, removeCookie, setCookie } from '@/lib/cookies';
+import { removeCookie } from '@/lib/cookies';
 
-// 사용자 포털 인증(ADR-0009·0020): 백엔드가 ID/PW 검증 후 HS256 JWT 발급.
-// 앱은 access token을 쿠키에 보관하고 Bearer로 첨부만 한다. refresh 자작 없음 — 만료/401 시 재로그인.
+// 사용자 포털 인증(ADR-0009·0020·0045): 백엔드가 ID/PW 검증 후 JWT를 **httpOnly 쿠키**로 발급한다.
+// 토큰은 JS가 읽지 못한다(XSS 탈취 차단) — 실제 인증은 브라우저가 자동 전송하는 쿠키로 이뤄지고,
+// 앱은 표시용 사용자 정보만 보관한다. 사용자 정보는 로그인 응답·/me에서 받아 setUser로 채운다.
 const ACCESS_TOKEN = 'access_token';
 
-interface AuthUser {
+export interface AuthUser {
   sub: string;
   email?: string;
   username?: string;
   roles: string[];
-  exp?: number;
 }
 
 interface AuthState {
   auth: {
     user: AuthUser | null;
-    accessToken: string;
-    setSession: (accessToken: string) => void;
+    setUser: (user: AuthUser | null) => void;
     reset: () => void;
   };
 }
 
-/** JWT payload 디코드(검증 아님 — 표시용. 권위는 백엔드). */
-function decodeClaims(token: string): AuthUser | null {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    const rawRoles = payload.roles ?? payload.role ?? [];
-    return {
-      sub: payload.sub,
-      email: payload.email,
-      username: payload.preferred_username ?? payload.name ?? payload.username,
-      roles: Array.isArray(rawRoles) ? rawRoles : [rawRoles].filter(Boolean),
-      exp: payload.exp,
-    };
-  } catch {
-    return null;
-  }
-}
+// 레거시 정리 — 과거 JS 쿠키(access_token) 잔재 제거(httpOnly 전환, best-effort 1회).
+if (typeof document !== 'undefined') removeCookie(ACCESS_TOKEN);
 
-export const useAuthStore = create<AuthState>()((set) => {
-  const initToken =
-    typeof window !== 'undefined' ? getCookie(ACCESS_TOKEN) || '' : '';
-
-  return {
-    auth: {
-      user: initToken ? decodeClaims(initToken) : null,
-      accessToken: initToken,
-      setSession: (accessToken) =>
-        set((state) => {
-          const user = decodeClaims(accessToken);
-          if (typeof window !== 'undefined') {
-            // 쿠키 수명을 JWT 만료에 맞춘다 — 토큰이 죽으면 쿠키도 사라져 서버 가드가
-            // 재로그인으로 보낸다(만료 후 화면 유지 방지). exp 없으면 기본 수명.
-            const maxAge = user?.exp
-              ? Math.max(0, user.exp - Math.floor(Date.now() / 1000))
-              : undefined;
-            setCookie(ACCESS_TOKEN, accessToken, maxAge);
-          }
-          return {
-            ...state,
-            auth: {
-              ...state.auth,
-              accessToken,
-              user,
-            },
-          };
-        }),
-      reset: () =>
-        set((state) => {
-          if (typeof window !== 'undefined') removeCookie(ACCESS_TOKEN);
-          return {
-            ...state,
-            auth: { ...state.auth, user: null, accessToken: '' },
-          };
-        }),
+export const useAuthStore = create<AuthState>()((set) => ({
+  auth: {
+    user: null,
+    setUser: (user) => set((s) => ({ auth: { ...s.auth, user } })),
+    reset: () => {
+      if (typeof document !== 'undefined') removeCookie(ACCESS_TOKEN);
+      return set((s) => ({ auth: { ...s.auth, user: null } }));
     },
-  };
-});
+  },
+}));

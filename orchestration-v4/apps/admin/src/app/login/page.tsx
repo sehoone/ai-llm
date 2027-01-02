@@ -85,7 +85,17 @@ function LoginForm() {
       });
       // ApiResponse<T> 래퍼 → data 언랩 (기본 axios라 수동)
       const data = res.data?.data ?? res.data;
-      auth.setSession(data.access_token);
+      // 토큰은 httpOnly 쿠키(Set-Cookie)로 받았다(ADR-0045) — 앱은 표시용 사용자 정보만 저장.
+      auth.setUser({
+        sub: String(data.user.id),
+        username: data.user.username,
+        email: data.user.email,
+        roles: [data.user.role],
+      });
+      // 새 로그인 = 새 세션 → 이전 교차테넌트 선택(act-as)을 초기화한다. 남아 있으면 axios가
+      // X-Act-As-Tenant로 첨부하는데, 그 대상이 stale(삭제·재시드)이면 /me부터 막혀 로그인이
+      // 실패한다(ADR-0037 §F 회귀 방지). act-as는 로그인 후 테넌트 스위처로 다시 고른다.
+      useTenantStore.getState().setActAsTenant(null);
       // 테넌트·권한 컨텍스트 로드 (§G2). admin 접근은 관리 capability 보유 또는 admin 역할.
       const me = await sessionApi.me();
       const hasAdminAccess =

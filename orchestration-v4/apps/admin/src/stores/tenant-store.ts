@@ -1,10 +1,35 @@
 import { create } from 'zustand';
-import { getCookie, removeCookie, setCookie } from '@/lib/cookies';
+import { removeCookie } from '@/lib/cookies';
 import type { Me } from '@/api/session';
 
 // 테넌트·권한 컨텍스트 (ADR-0037 §G). /auth/me 결과를 보관 — 메뉴·게이트 원천.
-// actAsTenant(교차 주체의 작업 대상, §F)는 쿠키 보존 → axios가 X-Act-As-Tenant로 첨부.
+// actAsTenant(교차 주체의 작업 대상, §F)는 **sessionStorage**에 보존한다(쿠키 아님) → axios가
+// X-Act-As-Tenant로 첨부. sessionStorage라 탭을 닫거나 새 탭을 열면 자동 초기화되어(홈 컨텍스트로),
+// stale 선택이 세션·재시작을 넘어 들러붙지 않는다(쿠키 시절 회귀 방지). 새로고침(F5)엔 유지된다.
+// 서버는 이 값을 쿠키로 읽지 않고 헤더(X-Act-As-Tenant)만 보므로 클라 전용 저장으로 충분하다.
 const ACT_AS = 'act_as_tenant';
+
+// 레거시 정리 — 과거 쿠키로 저장하던 시절의 잔재가 남아 있으면 제거(best-effort, 1회).
+if (typeof document !== 'undefined') removeCookie(ACT_AS);
+
+function readActAs(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage.getItem(ACT_AS);
+  } catch {
+    return null;
+  }
+}
+
+function writeActAs(id: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (id) window.sessionStorage.setItem(ACT_AS, id);
+    else window.sessionStorage.removeItem(ACT_AS);
+  } catch {
+    /* sessionStorage 접근 불가(프라이버시 모드 등) — 무시 */
+  }
+}
 
 interface TenantState {
   capabilities: string[];
@@ -27,8 +52,7 @@ export const useTenantStore = create<TenantState>()((set, get) => ({
   tenantSlug: null,
   tenantPath: null,
   tenantName: null,
-  actAsTenant:
-    typeof window !== 'undefined' ? getCookie(ACT_AS) || null : null,
+  actAsTenant: readActAs(),
 
   setMe: (me) =>
     set({
@@ -42,10 +66,7 @@ export const useTenantStore = create<TenantState>()((set, get) => ({
 
   setActAsTenant: (tenantId) =>
     set(() => {
-      if (typeof window !== 'undefined') {
-        if (tenantId) setCookie(ACT_AS, tenantId);
-        else removeCookie(ACT_AS);
-      }
+      writeActAs(tenantId);
       return { actAsTenant: tenantId };
     }),
 
@@ -53,7 +74,7 @@ export const useTenantStore = create<TenantState>()((set, get) => ({
 
   reset: () =>
     set(() => {
-      if (typeof window !== 'undefined') removeCookie(ACT_AS);
+      writeActAs(null);
       return {
         capabilities: [],
         platformScope: 'NONE',

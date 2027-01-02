@@ -12,7 +12,6 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { PageHeaderBar } from '@/components/layout/page-header-bar';
 import { SkipToMain } from '@/components/skip-to-main';
-import { TokenExpiryGuard } from '@/components/token-expiry-guard';
 
 type AuthenticatedLayoutProps = {
   children: React.ReactNode;
@@ -35,7 +34,6 @@ export function AuthenticatedLayout({
       >
         <MenuProvider>
           <SidebarProvider defaultOpen={defaultOpen}>
-            <TokenExpiryGuard />
             <SkipToMain />
             <AppSidebar />
             <SidebarInset
