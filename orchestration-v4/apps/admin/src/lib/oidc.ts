@@ -139,19 +139,3 @@ export async function completeLogin(): Promise<TokenResult> {
     returnTo,
   };
 }
-
-/** IdP 세션 종료 URL (있으면). 없으면 null → 로컬 로그아웃만. */
-export async function buildLogoutUrl(idToken?: string): Promise<string | null> {
-  try {
-    const cfg = await discover();
-    if (!cfg.end_session_endpoint) return null;
-    const params = new URLSearchParams({
-      post_logout_redirect_uri:
-        typeof window !== 'undefined' ? window.location.origin : '',
-    });
-    if (idToken) params.set('id_token_hint', idToken);
-    return `${cfg.end_session_endpoint}?${params.toString()}`;
-  } catch {
-    return null;
-  }
-}

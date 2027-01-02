@@ -132,7 +132,10 @@ task deploy-down ENV=local   # 스택 종료 (prd는 CONFIRM_PRD=prd 필요)
 # api (FastAPI, uv)
 # env는 deploy/environments/local/api.env 단일 소스(ADR-0018). poe dev가 ENV_FILE로 주입.
 # localhost 좌표를 쓰므로 로컬 스택(task deploy ENV=local)이 떠 있어야 DB·관측에 붙는다.
-cd apps/api && uv sync --group dev && uv run poe dev     # :8000
+cd apps/api && uv sync --group dev && uv run poe dev     # :8000 (리로드, Proactor)
+# ⚠️ Windows bare-metal: `poe dev`(Proactor)는 postgres 체크포인터 풀이 PoolTimeout이라 뜨지 않는다.
+#   → postgres 체크포인터까지 쓰려면 `uv run poe dev-pg`(SelectorEventLoop, src/devserver.py, 리로드 없음).
+#   → 리로드가 필요하면 `poe dev` + CHAT_CHECKPOINTER=memory. (Linux/Docker는 `poe dev`로도 postgres 정상.)
 uv run poe lint            # ruff check + lint-imports(레이어 경계)
 uv run poe format
 uv run poe test            # pytest (tests/ — health + HITL 정책)
