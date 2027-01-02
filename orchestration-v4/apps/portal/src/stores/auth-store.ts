@@ -49,14 +49,21 @@ export const useAuthStore = create<AuthState>()((set) => {
       accessToken: initToken,
       setSession: (accessToken) =>
         set((state) => {
-          if (typeof window !== 'undefined')
-            setCookie(ACCESS_TOKEN, accessToken);
+          const user = decodeClaims(accessToken);
+          if (typeof window !== 'undefined') {
+            // 쿠키 수명을 JWT 만료에 맞춘다 — 토큰이 죽으면 쿠키도 사라져 서버 가드가
+            // 재로그인으로 보낸다(만료 후 화면 유지 방지). exp 없으면 기본 수명.
+            const maxAge = user?.exp
+              ? Math.max(0, user.exp - Math.floor(Date.now() / 1000))
+              : undefined;
+            setCookie(ACCESS_TOKEN, accessToken, maxAge);
+          }
           return {
             ...state,
             auth: {
               ...state.auth,
               accessToken,
-              user: decodeClaims(accessToken),
+              user,
             },
           };
         }),

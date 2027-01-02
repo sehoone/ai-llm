@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { ChatSidebar } from '@/components/chat/chat-sidebar';
 import { AppHeader } from '@/components/layout/app-header';
 import { SettingsDialog } from '@/components/settings/settings-dialog';
+import { TokenExpiryGuard } from '@/components/token-expiry-guard';
 
 // 인증 구역 공통 앱 셸(ADR-0020 포털). claude.ai식 고정 사이드바 — 모든 화면에서 유지되고
 // 본문(children)만 교체. 세션 목록 로드·사이드바 콜백은 여기서 전역 스토어(use-chat)로 연결한다.
@@ -53,6 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className='flex h-svh'>
+      <TokenExpiryGuard />
       {!collapsed && (
         <aside className='hidden w-72 shrink-0 border-e border-sidebar-border md:block'>
           {sidebar({ onToggleCollapse: () => setCollapsed(true) })}

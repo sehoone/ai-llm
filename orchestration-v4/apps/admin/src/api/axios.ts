@@ -15,8 +15,9 @@ const api = axios.create({
 
 let redirecting = false;
 
-/** 토큰 만료/무효 → 로그인 페이지로 이동. refresh 자작 없음 — 재로그인. */
-function reauthenticate() {
+/** 토큰 만료/무효 → 로그인 페이지로 이동. refresh 자작 없음 — 재로그인.
+ *  401 인터셉터와 클라이언트 만료 워처(TokenExpiryGuard)가 함께 호출한다(redirecting 가드로 1회). */
+export function reauthenticate() {
   if (redirecting || typeof window === 'undefined') return;
   redirecting = true;
   useAuthStore.getState().auth.reset();
