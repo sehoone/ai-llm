@@ -20,9 +20,12 @@ export function VersionSwitcher({
   const [versions, setVersions] = React.useState<ArtifactVersionItem[]>([]);
   const [selected, setSelected] = React.useState<number>(currentVersion);
 
-  React.useEffect(() => {
+  // currentVersion prop이 바뀌면 선택을 동기화 — 렌더 중 이전값 비교(effect 불필요).
+  const [prevVersion, setPrevVersion] = React.useState(currentVersion);
+  if (currentVersion !== prevVersion) {
+    setPrevVersion(currentVersion);
     setSelected(currentVersion);
-  }, [currentVersion]);
+  }
 
   React.useEffect(() => {
     let cancelled = false;

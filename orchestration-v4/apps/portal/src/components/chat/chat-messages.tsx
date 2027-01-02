@@ -42,6 +42,7 @@ export function ChatMessages({
 }) {
   const messages = useChatStore((s) => s.messages);
   const sending = useChatStore((s) => s.sending);
+  const resuming = useChatStore((s) => s.resuming);
   const messagesLoading = useChatStore((s) => s.messagesLoading);
   const activeId = useChatStore((s) => s.activeId);
   const activeProjectId = useChatStore((s) => s.activeProjectId);
@@ -94,7 +95,9 @@ export function ChatMessages({
       <div className='mx-auto max-w-3xl space-y-5 px-4 py-6'>
         {messages.map((m, i) => {
           const isLast = i === lastIndex;
-          const streaming = sending && isLast && m.role === 'assistant';
+          const lastAssistant = isLast && m.role === 'assistant';
+          // 새로고침 폴링 복원 중(resuming)에도 마지막 버블은 진행 중 표기를 유지한다(ADR-0044).
+          const streaming = (sending || resuming) && lastAssistant;
           const showActions =
             m.role === 'assistant' && !streaming && m.content.length > 0;
           return (
@@ -102,8 +105,9 @@ export function ChatMessages({
               key={m.id}
               message={m}
               streaming={streaming}
+              resuming={resuming && lastAssistant}
               showActions={showActions}
-              onRegenerate={isLast && !sending ? onRegenerate : undefined}
+              onRegenerate={isLast && !sending && !resuming ? onRegenerate : undefined}
             />
           );
         })}

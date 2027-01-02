@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     jwt_secret_key: str = ""
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24  # 24h
+    # 인증 쿠키(httpOnly) Secure 플래그 (ADR-0045). 운영(https) true, 로컬(http) false —
+    # http에서 Secure면 브라우저가 쿠키를 저장하지 않는다.
+    auth_cookie_secure: bool = False
 
     # 최초 로그인용 seed 관리자 — 앱 기동 시 없으면 생성(기본 테넌트의 SYSADMIN 역할).
     # 비밀번호가 비어 있으면 seed 생성을 건너뛴다.

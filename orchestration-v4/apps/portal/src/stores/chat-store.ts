@@ -22,6 +22,8 @@ interface ChatStore {
   messages: ChatMessage[];
   messagesLoading: boolean;
   sending: boolean;
+  // 새로고침 후 진행 중 생성 폴링 복원 중(ADR-0044). "생성 중" 표기에 쓰인다.
+  resuming: boolean;
   pendingApproval: PendingApproval | null;
   pendingClarification: PendingClarification | null; // 되묻기 대기
   selectedModelId: number | null; // null = 기본 모델
@@ -38,6 +40,7 @@ interface ChatStore {
   setMessages: (m: ChatMessage[]) => void;
   setMessagesLoading: (b: boolean) => void;
   setSending: (b: boolean) => void;
+  setResuming: (b: boolean) => void;
   setPendingApproval: (p: PendingApproval | null) => void;
   setPendingClarification: (p: PendingClarification | null) => void;
   setSelectedModelId: (id: number | null) => void;
@@ -62,6 +65,7 @@ export const useChatStore = create<ChatStore>((set) => ({
   messages: [],
   messagesLoading: false,
   sending: false,
+  resuming: false,
   pendingApproval: null,
   pendingClarification: null,
   selectedModelId: null,
@@ -76,6 +80,7 @@ export const useChatStore = create<ChatStore>((set) => ({
   setMessages: (messages) => set({ messages }),
   setMessagesLoading: (messagesLoading) => set({ messagesLoading }),
   setSending: (sending) => set({ sending }),
+  setResuming: (resuming) => set({ resuming }),
   setPendingApproval: (pendingApproval) => set({ pendingApproval }),
   setPendingClarification: (pendingClarification) =>
     set({ pendingClarification }),

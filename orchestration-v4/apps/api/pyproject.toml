@@ -44,6 +44,13 @@ test = "pytest"
 cmd = "uvicorn src.main:app --reload --host 0.0.0.0 --port 8000"
 env = { ENV_FILE = "../../deploy/environments/local/api.env" }
 
+# bare-metal + postgres 체크포인터(ADR-0042). Windows는 psycopg 비동기 풀이 SelectorEventLoop를
+# 요구해 uvicorn CLI(dev, Proactor)로는 PoolTimeout — devserver가 Selector 루프로 띄운다(핫리로드 없음).
+# 리로드가 필요하면 `poe dev` + CHAT_CHECKPOINTER=memory. (Linux/Docker는 dev로도 postgres 정상.)
+[tool.poe.tasks.dev-pg]
+cmd = "python -m src.devserver"
+env = { ENV_FILE = "../../deploy/environments/local/api.env" }
+
 [tool.poe.tasks.lint]
 # ruff + 레이어 경계(import-linter) 순차 실행
 sequence = ["ruff check .", "lint-imports"]

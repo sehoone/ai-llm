@@ -1,6 +1,5 @@
 // fetch 응답 본문(ReadableStream)에서 event-SSE 프레임을 파싱한다(ADR-0011).
 // 프레임 구분은 빈 줄(\n\n), 각 프레임은 `event:`/`data:` 라인으로 구성. data는 JSON 우선 파싱.
-import { useAuthStore } from '@/stores/auth-store';
 
 type OnEvent = (event: string, data: unknown) => void;
 
@@ -13,9 +12,8 @@ export interface StreamOptions {
 }
 
 /**
- * 공용 SSE 전송 — fetch는 axios 인터셉터를 안 타므로 Bearer를 직접 첨부.
- * 토큰·baseURL·상태코드·중단 처리 같은 횡단 관심사를 여기에 모으고,
- * 도메인별 이벤트 매핑은 onEvent 콜백으로 위임한다.
+ * 공용 SSE 전송 — 인증은 httpOnly 쿠키 자동 전송(ADR-0045, 동일출처라 credentials 포함).
+ * baseURL·상태코드·중단 처리 같은 횡단 관심사를 여기에 모으고, 이벤트 매핑은 onEvent로 위임한다.
  */
 export async function postStream(
   path: string,
@@ -23,15 +21,12 @@ export async function postStream(
   onEvent: OnEvent,
   opts: StreamOptions = {}
 ): Promise<void> {
-  const token = useAuthStore.getState().auth.accessToken;
   const base = process.env.NEXT_PUBLIC_API_URL || '';
   try {
     const res = await fetch(`${base}/api/${path}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
       body: JSON.stringify(body),
       signal: opts.signal,
     });

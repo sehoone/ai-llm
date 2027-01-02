@@ -150,6 +150,53 @@ class ChatRepository:
         self.session.refresh(m)
         return m
 
+    def finalize_message(
+        self,
+        message_id: int,
+        content: str,
+        tool_calls: list[dict[str, Any]] | None,
+        status: str,
+    ) -> ChatMessage | None:
+        """generating placeholder를 최종 content·status로 확정 (ADR-0044 §C)."""
+        m = self.session.get(ChatMessage, message_id)
+        if m is None:
+            return None
+        m.content = content
+        m.tool_calls = tool_calls
+        m.status = status
+        self.session.add(m)
+        self.session.commit()
+        self.session.refresh(m)
+        return m
+
+    def delete_message_by_id(self, message_id: int) -> None:
+        """id로 단건 삭제 (빈 placeholder 정리)."""
+        m = self.session.get(ChatMessage, message_id)
+        if m is not None:
+            self.session.delete(m)
+            self.session.commit()
+
+    def abort_stale_generating(self) -> int:
+        """기동 reaper — 재시작으로 고아가 된 generating 메시지 정리 (ADR-0044 §E).
+
+        인메모리 생성 태스크는 재시작 후 재개 불가 → 빈 건은 삭제, 부분 응답은 aborted로 확정한다.
+        전역(테넌트 무관) — 기동 시 1회 호출. 반환: 정리한 행 수.
+        """
+        rows = list(
+            self.session.exec(
+                select(ChatMessage).where(ChatMessage.status == "generating")
+            ).all()
+        )
+        for m in rows:
+            if m.content.strip():
+                m.status = "aborted"
+                self.session.add(m)
+            else:
+                self.session.delete(m)
+        if rows:
+            self.session.commit()
+        return len(rows)
+
     def list_messages(self, session_id: int) -> list[ChatMessage]:
         return list(
             self.session.exec(

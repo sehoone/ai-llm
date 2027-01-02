@@ -3,16 +3,14 @@
 
 # Except these files & folders
 !/src
-!index.html
 !package.json
-!tailwind.config.js
 !tsconfig.json
-!tsconfig.node.json
-!vite.config.ts
+!components.json
+!next.config.*
+!postcss.config.*
+!eslint.config.js
 !.prettierrc
 !README.md
-!eslint.config.js
-!postcss.config.js
 
-# Ignore auto generated routeTree.gen.ts
-/src/routeTree.gen.ts
+# Generated contracts types (gen-types 생성물 — 커밋 안 함)
+/src/types/api-schema.d.ts

@@ -17,10 +17,12 @@ export function ClarificationCard({
   const sending = useChatStore((s) => s.sending);
   const [text, setText] = React.useState('');
 
-  // 되묻기가 바뀌면 입력 초기화.
-  React.useEffect(() => {
+  // 되묻기가 바뀌면 입력 초기화 — 렌더 중 이전값 비교로 처리(effect 불필요).
+  const [prevToolCallId, setPrevToolCallId] = React.useState(pending?.toolCallId);
+  if (pending?.toolCallId !== prevToolCallId) {
+    setPrevToolCallId(pending?.toolCallId);
     setText('');
-  }, [pending?.toolCallId]);
+  }
 
   if (!pending) return null;
 

@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import { usersApi } from '@/api/users';
+import { useAuthStore } from '@/stores/auth-store';
 import { useChatStore } from '@/stores/chat-store';
 import { useUiStore } from '@/stores/ui-store';
 import { useChat } from '@/hooks/use-chat';
@@ -23,6 +25,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     loadSessions();
   }, [loadSessions]);
+
+  // 콜드 로드 시 사용자 정보 복원(ADR-0045): httpOnly 토큰은 JS가 못 읽으므로 /me로 표시용 user를 채운다.
+  // 실패(401)는 axios 인터셉터가 로그인으로 보낸다.
+  React.useEffect(() => {
+    let cancelled = false;
+    usersApi
+      .me()
+      .then((me) => {
+        if (cancelled) return;
+        useAuthStore.getState().auth.setUser({
+          sub: String(me.id),
+          username: me.username,
+          email: me.email,
+          roles: [me.role],
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 챗 외 화면(아티팩트·설정)에서 대화를 선택/새로 시작하면 챗으로 이동시킨다.
   // 대화 id를 경로(`/chat/<id>`)에 실어 새로고침 시에도 활성 대화가 복원되게 한다.

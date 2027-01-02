@@ -45,11 +45,25 @@ export function ArtifactViewPanel({
     version: number;
   } | null>(null);
 
-  // 다른 아티팩트/버전으로 바뀌면 미리보기 초기화.
-  React.useEffect(() => {
+  // 다른 아티팩트/버전으로 바뀌면 미리보기 초기화 — 렌더 중 이전값 비교(effect 불필요).
+  const [seen, setSeen] = React.useState({
+    id: artifact.id,
+    content: artifact.content,
+    token: artifact.publicToken,
+  });
+  if (
+    seen.id !== artifact.id ||
+    seen.content !== artifact.content ||
+    seen.token !== artifact.publicToken
+  ) {
+    setSeen({
+      id: artifact.id,
+      content: artifact.content,
+      token: artifact.publicToken,
+    });
     setPreview(null);
     setPublicToken(artifact.publicToken ?? null);
-  }, [artifact.id, artifact.content, artifact.publicToken]);
+  }
 
   const displayContent = preview?.content ?? artifact.content;
   const displayVersion = preview?.version ?? artifact.currentVersion;

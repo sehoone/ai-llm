@@ -21,19 +21,23 @@ export function PluginDetailSheet({
   onClose: () => void;
   onInstalledChange: (id: string, installed: boolean) => void;
 }) {
-  const [items, setItems] = React.useState<PluginItem[]>([]);
+  // 로드 결과를 소속 pluginId와 함께 보관 → pluginId가 바뀌면 렌더 중 파생으로 즉시 비우고
+  // (이전 플러그인 항목 깜빡임 방지) 새 로드가 끝날 때까지 빈 목록을 보인다.
+  const [loaded, setLoaded] = React.useState<{
+    id: string;
+    items: PluginItem[];
+  } | null>(null);
   const [busy, setBusy] = React.useState(false);
 
   // 연결 토글만으로 plugin 참조가 바뀌어도 재조회하지 않도록 id에만 의존.
   const pluginId = plugin?.id ?? null;
   React.useEffect(() => {
     if (!pluginId) return;
-    setItems([]);
     let cancelled = false;
     pluginsApi
       .detail(pluginId)
       .then((d) => {
-        if (!cancelled) setItems(d.items);
+        if (!cancelled) setLoaded({ id: pluginId, items: d.items });
       })
       .catch(() => {
         /* 기본 정보만 */
@@ -42,6 +46,8 @@ export function PluginDetailSheet({
       cancelled = true;
     };
   }, [pluginId]);
+
+  const items = loaded?.id === pluginId ? loaded.items : [];
 
   async function connect(p: Plugin) {
     setBusy(true);

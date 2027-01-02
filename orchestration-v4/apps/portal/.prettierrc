@@ -19,6 +19,7 @@
     "^react/(.*)$",
     "^next$",
     "^next/(.*)$",
+    "^globals$",
     "^zod$",
     "^axios$",
     "^date-fns$",
@@ -27,12 +28,19 @@
     "^@hookform/resolvers/zod$",
     "^@tanstack/(.*)$",
     "<THIRD_PARTY_MODULES>",
+    "^@/assets/(.*)",
     "^@/api/(.*)$",
     "^@/stores/(.*)$",
     "^@/lib/(.*)$",
+    "^@/utils/(.*)$",
+    "^@/constants/(.*)$",
+    "^@/context/(.*)$",
     "^@/hooks/(.*)$",
+    "^@/components/layout/(.*)$",
     "^@/components/ui/(.*)$",
+    "^@/components/errors/(.*)$",
     "^@/components/(.*)$",
+    "^@/features/(.*)$",
     "^[./]"
   ]
 }

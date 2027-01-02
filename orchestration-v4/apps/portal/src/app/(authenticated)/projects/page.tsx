@@ -33,21 +33,24 @@ export default function ProjectsPage() {
   const [saving, setSaving] = React.useState(false);
   const [deleteTarget, setDeleteTarget] = React.useState<Project | null>(null);
 
-  const load = React.useCallback(async () => {
-    try {
-      const [owned, sharedIn] = await Promise.all([
-        projectsApi.list(),
-        projectsApi.listShared().catch(() => []),
-      ]);
-      setProjects(owned);
-      setShared(sharedIn);
-    } catch {
-      toast.error('프로젝트 목록을 불러오지 못했습니다.');
-    }
-  }, []);
   React.useEffect(() => {
-    load();
-  }, [load]);
+    let cancelled = false;
+    Promise.all([
+      projectsApi.list(),
+      projectsApi.listShared().catch(() => []),
+    ])
+      .then(([owned, sharedIn]) => {
+        if (cancelled) return;
+        setProjects(owned);
+        setShared(sharedIn);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('프로젝트 목록을 불러오지 못했습니다.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function create() {
     if (!name.trim()) {

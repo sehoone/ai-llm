@@ -121,6 +121,43 @@ export function useChat() {
     [startFlushing, stopFlushing, flush]
   );
 
+  /** 새로고침 후 진행 중 생성 복원(ADR-0044 폴링 방식) — 라이브 재접속 대신 getMessages를 폴링한다.
+   *  마지막 assistant가 generating인 동안 `resuming`으로 "생성 중"을 표시하고, 완료/중단/오류로
+   *  바뀌면 최종 상태를 반영하고 멈춘다. 콜드 로드 직후 placeholder 미커밋(last=user) 레이스는
+   *  짧은 grace로 흡수한다. 다른 세션으로 이동하면 중단한다. */
+  const resume = useCallback(async (id: string) => {
+    const st = getState();
+    if (st.sending || st.resuming) return;
+    st.setResuming(true);
+    const started = Date.now();
+    const TIMEOUT_MS = 3 * 60 * 1000; // 안전장치 — 고아/장애 시 무한 폴링 방지
+    const GRACE_MS = 6000; // last=user(placeholder 미커밋) 허용 구간
+    try {
+      for (;;) {
+        if (getState().activeId !== id) return; // 세션 이동 → 중단
+        let msgs: Awaited<ReturnType<typeof chatApi.getMessages>>;
+        try {
+          msgs = await chatApi.getMessages(id);
+        } catch {
+          return;
+        }
+        if (getState().activeId !== id) return;
+        getState().setMessages(msgs);
+        const last = msgs[msgs.length - 1];
+        const generating =
+          !!last && last.role === 'assistant' && last.status === 'generating';
+        const userPending =
+          !!last && last.role === 'user' && Date.now() - started < GRACE_MS;
+        if (!generating && !userPending) return; // 완료/중단/오류 — 최종 반영됨
+        if (Date.now() - started > TIMEOUT_MS) return;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    } finally {
+      getState().setResuming(false);
+      void loadArtifacts(id);
+    }
+  }, []);
+
   const loadSessions = useCallback(async () => {
     try {
       getState().setSessions(await chatApi.listSessions());
@@ -148,7 +185,18 @@ export function useChat() {
       getState().setMessagesLoading(false);
     }
     void loadArtifacts(id);
-  }, []);
+    // 진행 중이던 생성 재접속(ADR-0044): 마지막이 user(답변 전)거나 generating이면 resume 시도.
+    // 그 외(complete·aborted)는 이미 최종 상태라 재접속 불필요.
+    const loaded = getState().messages;
+    const last = loaded[loaded.length - 1];
+    if (
+      last &&
+      (last.role === 'user' ||
+        (last.role === 'assistant' && last.status === 'generating'))
+    ) {
+      void resume(id);
+    }
+  }, [resume]);
 
   const newChat = useCallback(() => {
     const st = getState();
@@ -213,7 +261,7 @@ export function useChat() {
     async (content: string, files: File[] = []) => {
       const text = content.trim();
       const st = getState();
-      if ((!text && files.length === 0) || st.sending) return;
+      if ((!text && files.length === 0) || st.sending || st.resuming) return;
       // 승인·되묻기 대기 중엔 새 전송을 막는다 — 응답 카드로만 진행.
       if (st.pendingApproval || st.pendingClarification) return;
       st.setSending(true);
@@ -294,7 +342,7 @@ export function useChat() {
 
   const regenerate = useCallback(async () => {
     const st = getState();
-    if (st.activeId == null || st.sending) return;
+    if (st.activeId == null || st.sending || st.resuming) return;
     const sessionId = st.activeId;
     st.setSending(true);
     getState().dropLastAssistant();
@@ -369,8 +417,12 @@ export function useChat() {
     [drive]
   );
 
+  // 중단(ADR-0044): 연결 끊김은 더 이상 생성을 멈추지 않으므로 서버 cancel을 호출한다.
+  // 로컬 abort는 즉시 UI 반영(구독 해제)용 — 서버 부분응답 영속은 cancel이 담당.
   const stop = useCallback(() => {
+    const id = getState().activeId;
     abortRef.current?.abort();
+    if (id) void chatApi.cancel(id);
   }, []);
 
   const rename = useCallback(async (id: string, title: string) => {

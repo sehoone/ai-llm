@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth-store';
+import { useMounted } from '@/hooks/use-mounted';
 import { tenantBaseFromPathname, tenantFromPathname } from '@/lib/tenant-path';
 
 // 백엔드가 ID/PW를 검증하고 HS256 JWT를 발급 (ADR-0009). 전역 401 인터셉터를 피하려고
@@ -23,35 +24,39 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  // 테넌트 식별자 + 브랜딩(회사명). URL path `/t/<tenant>`에서 읽는다(쿠키·쿼리 없음). 미지정=기본.
-  const [tenant, setTenant] = useState<string | null>(null);
+  // 테넌트 식별자는 URL path `/t/<tenant>`에서 파생한다(쿠키·쿼리 없음). 미지정=기본.
+  const tenant = tenantFromPathname(pathname ?? '');
   const [companyName, setCompanyName] = useState<string | null>(null);
   // 존재하지 않는 테넌트 path로 진입하면 로그인 폼 대신 안내를 띄운다.
   const [invalidTenant, setInvalidTenant] = useState(false);
   // 테넌트 검증 중에는 폼을 그리지 않는다(폼 깜빡임·존재하지 않는 테넌트에 입력 방지).
-  // 초기값은 반드시 서버/클라 동일해야 한다(hydration) → 항상 true로 시작하고, 아래 effect가
-  // 쿠키·쿼리를 읽어(클라 전용) 테넌트가 없으면 즉시 false, 있으면 브랜딩 조회 후 확정한다.
-  const [checking, setChecking] = useState(true);
+  // hydration 안전: 마운트 전에는 항상 checking=true(서버/클라 동일한 null 렌더). 마운트 후에는
+  // 테넌트가 없으면 즉시 노출, 있으면 브랜딩 조회가 끝날 때까지 대기.
+  const mounted = useMounted();
+  const [brandingResolved, setBrandingResolved] = useState(false);
+  const checking = !mounted || (!!tenant && !brandingResolved);
 
   useEffect(() => {
-    const t = tenantFromPathname(pathname ?? '');
-    setTenant(t);
-    if (!t) {
-      setChecking(false);
-      return;
-    }
+    if (!tenant) return;
+    let cancelled = false;
     axios
-      .get(`${API_BASE}/api/v1/public/tenants/by-path/${t}`)
+      .get(`${API_BASE}/api/v1/public/tenants/by-path/${tenant}`)
       .then((res) => {
+        if (cancelled) return;
         const data = res.data?.data ?? res.data;
         setCompanyName(data?.name ?? null);
       })
       .catch(() => {
         // 존재하지 않는 테넌트 path → 로그인 폼을 숨기고 안내.
-        setInvalidTenant(true);
+        if (!cancelled) setInvalidTenant(true);
       })
-      .finally(() => setChecking(false));
-  }, [pathname]);
+      .finally(() => {
+        if (!cancelled) setBrandingResolved(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tenant]);
 
   if (invalidTenant) {
     return (
@@ -78,7 +83,13 @@ function LoginForm() {
         password,
       });
       const data = res.data?.data ?? res.data; // ApiResponse<T> 수동 언랩
-      auth.setSession(data.access_token);
+      // 토큰은 httpOnly 쿠키(Set-Cookie)로 받았다(ADR-0045) — 앱은 표시용 사용자 정보만 저장.
+      auth.setUser({
+        sub: String(data.user.id),
+        username: data.user.username,
+        email: data.user.email,
+        roles: [data.user.role],
+      });
       // redirect 있으면 그 경로로, 없으면 현재 테넌트 홈(`/t/<tenant>/` 또는 기본 `/`)으로.
       const base = tenantBaseFromPathname(pathname ?? '');
       router.replace(searchParams.get('redirect') || `${base}/`);

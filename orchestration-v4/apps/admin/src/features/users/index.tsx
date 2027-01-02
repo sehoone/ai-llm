@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Users as UsersIcon } from 'lucide-react';
 import { rolesApi, type Role } from '@/api/roles';
 import { Button } from '@/components/ui/button';
@@ -18,13 +18,18 @@ export function Users() {
     user: null,
   });
 
-  const loadRoles = useCallback(async () => {
-    const rs = await rolesApi.list().catch(() => []);
-    setRoles(rs);
-  }, []);
   useEffect(() => {
-    loadRoles();
-  }, [loadRoles]);
+    let cancelled = false;
+    rolesApi
+      .list()
+      .then((rs) => {
+        if (!cancelled) setRoles(rs);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const close = () => setDialog({ open: false, user: null });
   const reloadAndClose = () => {

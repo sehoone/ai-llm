@@ -26,6 +26,13 @@ from starlette.concurrency import run_in_threadpool
 from src.core.config import settings
 from src.core.db import engine
 from src.core.storage import get_storage
+from src.core.tenant import (
+    capabilities_var,
+    home_tenant_var,
+    platform_scope_var,
+    set_request_context,
+    tenant_id_var,
+)
 from src.domains.access.model import ResourceGrant, ResourceType
 from src.domains.access.schema import GrantInput
 from src.domains.access.sharing import PersonalSharing
@@ -35,6 +42,7 @@ from src.domains.assistant.service import AssistantService
 from src.domains.auth.dependencies import assert_owner_or_admin
 from src.domains.chat.model import ApprovalStatus, ChatSession
 from src.domains.chat.repository import ChatRepository
+from src.domains.chat.runhub import Run, run_hub
 from src.domains.chat.schema import (
     ALL_SUPPORTED_TYPES,
     MAX_FILE_SIZE,
@@ -232,6 +240,37 @@ async def stop_checkpointer() -> None:
 
 def _sse(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+# ── 생성 분리(ADR-0044): 백그라운드 producer용 테넌트 컨텍스트 스냅샷/복원 ──
+# producer 태스크는 요청 수명을 벗어나므로 요청이 세팅한 테넌트·권한 contextvar를 포착해
+# 태스크 안에서 재수립한다(리포 스코프·before_flush 스탬프가 올바로 동작하게).
+def _snapshot_context() -> dict[str, Any]:
+    return {
+        "tenant_id": tenant_id_var.get(),
+        "home_tenant_id": home_tenant_var.get(),
+        "platform_scope": platform_scope_var.get(),
+        "capabilities": capabilities_var.get(),
+    }
+
+
+def _restore_context(snap: dict[str, Any]) -> None:
+    set_request_context(**snap)
+
+
+def abort_stale_generating_runs() -> None:
+    """기동 시 reaper — 재시작으로 고아가 된 generating 메시지를 정리 (ADR-0044 §E).
+
+    인메모리 producer 태스크는 재시작 후 재개 불가. 전역(테넌트 무관) 1회. 멀티 레플리카에선
+    한 인스턴스 재시작이 타 인스턴스 진행 중 생성을 건드릴 수 있음(§F — 단일 인스턴스 가정).
+    """
+    try:
+        with Session(engine) as db:
+            n = ChatRepository(db).abort_stale_generating()
+            if n:
+                logger.info("chat_generating_reaped", extra={"count": n})
+    except Exception:
+        logger.exception("chat_generating_reap_failed")
 
 
 def _chunk_text(chunk: Any) -> str:
@@ -471,10 +510,19 @@ class ChatService:
             raise HTTPException(status_code=404, detail="File not found on server")
         return storage.open_stream(att.storage_path), att.filename, att.content_type
 
-    # ── 메시지 전송 (SSE) ──
-    # async (ADR-0026): 토큰 루프가 await astream이라 클라이언트 중단이 모델까지 전파된다.
-    # 블로킹 사이드콜(첨부 저장·RAG·추출·메모리)은 run_in_threadpool로 이벤트 루프를 보호한다.
-    async def stream_message(
+    # ── 생성 런 제어 (ADR-0044) ──
+    def _thread_id(self, session: ChatSession) -> str:
+        return f"{session.id}:{session.thread_rev}"
+
+    def cancel_run(self, session_id: int, user: User) -> bool:
+        """진행 중인 생성을 중단 — producer 태스크 취소 → 부분응답 aborted 영속. idempotent."""
+        session = self.get_session_owned(session_id, user)
+        return run_hub.cancel(self._thread_id(session))
+
+    # ── 메시지 전송 (ADR-0044 — 생성을 연결에서 분리) ──
+    # 요청은 사용자 메시지를 영속하고 백그라운드 producer를 기동한 뒤 Run을 돌려준다. 라우터가
+    # Run.stream()을 SSE로 흘린다. 연결이 끊겨도 producer는 계속 돈다(cancel로만 중단, 복원은 폴링).
+    def begin_message_run(
         self,
         session_id: int,
         user: User,
@@ -483,8 +531,52 @@ class ChatService:
         rag_group_id: str | None = None,
         files: list[FileAttachment] | None = None,
         skill_ids: list[str] | None = None,
-    ) -> AsyncIterator[str]:
+    ) -> Run:
         session = self.get_session_owned(session_id, user)
+        thread_id = self._thread_id(session)
+        existing = run_hub.active(thread_id)
+        if existing is not None:
+            return existing  # 중복 전송 가드 — 이미 생성 중이면 같은 런에 붙인다
+        # 첫 왕복 판정은 사용자 메시지 추가 전에(이 턴 전 메시지 0건).
+        is_first = len(self.repo.list_messages(session.id)) == 0
+        # 사용자 메시지는 요청 세션에서 즉시 영속(커밋) — 빠른 새로고침에도 getMessages가 본다.
+        user_msg = self.repo.add_message(session.id, "user", content)
+        ctx = _snapshot_context()
+        sid, uid, umid = session.id, user.id, user_msg.id
+
+        async def producer(run: Run) -> None:
+            # 요청 밖 태스크 — 테넌트 컨텍스트 재수립 + 자체 DB 세션(요청 세션은 이미 닫힘).
+            _restore_context(ctx)
+            with Session(engine) as db:
+                svc = ChatService(db)
+                u = db.get(User, uid)
+                if u is None:
+                    return
+                await svc._produce_message(
+                    run, sid, u, umid, content, llm_resource_id, rag_group_id,
+                    files, skill_ids, is_first,
+                )
+
+        return run_hub.start(thread_id, producer)
+
+    # async (ADR-0026): 토큰 루프가 await astream이라 cancel이 모델까지 전파된다.
+    # 블로킹 사이드콜(첨부 저장·RAG·추출·메모리)은 run_in_threadpool로 이벤트 루프를 보호한다.
+    async def _produce_message(
+        self,
+        run: Run,
+        session_id: int,
+        user: User,
+        user_msg_id: int,
+        content: str,
+        llm_resource_id: int | None,
+        rag_group_id: str | None,
+        files: list[FileAttachment] | None,
+        skill_ids: list[str] | None,
+        is_first: bool,
+    ) -> None:
+        session = self.repo.get_session(session_id)
+        if session is None:
+            return
         # 소속 어시스턴트: 바인딩 시 프롬프트·모델·지식·도구를 강제(한정 이용).
         # 요청 override(llm_resource_id·rag_group_id·skill_ids)는 무시한다 — 서버에서 강제.
         assistant = self._resolve_assistant(session)
@@ -498,25 +590,22 @@ class ChatService:
         elif project is not None and not rag_group_id:
             # 프로젝트에 지식이 있고 요청이 group을 명시하지 않으면 프로젝트 지식베이스로 자동 설정.
             rag_group_id = project.rag_group_id
-        # 첫 왕복(이 턴 전 메시지 0건)이면 종료 후 제목 자동생성.
-        is_first = len(self.repo.list_messages(session.id)) == 0
-        # 원문(clean)만 영속 — 사전 주입 컨텍스트·첨부 바이트는 그래프 입력/스토리지에만.
-        user_msg = self.repo.add_message(session.id, "user", content)
         # 진행 단계 신호 — 첫 토큰 이전의 서버 작업을 사용자에게 표시.
-        # 각 yield는 즉시 flush되므로 뒤따르는 blocking 작업(추출 등) 전에 클라이언트에 도달한다.
+        # 각 프레임은 즉시 브로드캐스트되므로 뒤따르는 blocking 작업(추출 등) 전에 구독자에 도달한다.
         if files:
-            yield _sse("status", {"phase": "uploading"})
-        await run_in_threadpool(self._persist_attachments, session, user_msg.id, files)
+            run.publish(_sse("status", {"phase": "uploading"}))
+        # 첨부는 요청에서 영속한 사용자 메시지(user_msg_id)에 링크.
+        await run_in_threadpool(self._persist_attachments, session, user_msg_id, files)
         llm_config = self._resolve_llm_config(llm_resource_id)
         # 커넥터·플러그인 도구 레지스트리 조립. 실모델일 때만(MCP 로드는 스레드로).
         # 어시스턴트 세션이면 어시스턴트 도구로 치환(한정 이용).
         registry = await self._registry_for_run(user, llm_config, assistant)
         text = await run_in_threadpool(self._augment_with_rag, user, content, rag_group_id)
         if files:
-            yield _sse(
+            run.publish(_sse(
                 "status",
                 {"phase": "extracting", "filename": files[0].filename if len(files) == 1 else None},
-            )
+            ))
         # 파일 있으면 멀티모달. 추출(markitdown)은 블로킹이라 스레드로.
         graph_content = await run_in_threadpool(_build_graph_content, text, files)
         # 장기 메모리 주입: 관련 메모리를 system prompt로 렌더해 맨 앞에 둔다.
@@ -533,7 +622,7 @@ class ChatService:
             graph_messages.append(SystemMessage(content=load_system_prompt(long_term_memory=mem_str)))
         graph_messages.append(HumanMessage(content=graph_content))
         graph_input: Any = {"messages": graph_messages}
-        yield _sse("status", {"phase": "thinking"})  # 그래프 실행 직전 — 첫 토큰 대기
+        run.publish(_sse("status", {"phase": "thinking"}))  # 그래프 실행 직전 — 첫 토큰 대기
         async for frame in self._run(
             session,
             user,
@@ -543,19 +632,13 @@ class ChatService:
             llm_config=llm_config,
             registry=registry,
         ):
-            yield frame
+            run.publish(frame)
 
-    async def regenerate(
+    # ── 재생성 (ADR-0044 — 생성 런으로 기동) ──
+    def begin_regenerate_run(
         self, session_id: int, user: User, llm_resource_id: int | None = None
-    ) -> AsyncIterator[str]:
-        """마지막 답변을 새로 생성 — 직전 assistant 턴을 교체.
-
-        마지막 user 메시지 U 이후(직전 답변)를 DB에서 제거하고, 스레드 리비전을 +1 해 체크포인터
-        브랜치를 포크한 뒤, 재구성한 히스토리 [m0..U]를 새 스레드에 seed해 재실행한다. 이후 일반
-        전송은 새 리비전 스레드를 이어가므로 맥락이 유지된다.
-
-        제약(1차): tool/HITL이 섞인 턴의 LangChain 메시지 복원은 생략(best-effort — 텍스트 턴 기준).
-        """
+    ) -> Run:
+        """직전 답변 턴을 제거·포크하고(요청에서) 재실행 producer를 기동한다."""
         session = self.get_session_owned(session_id, user)
         messages = self.repo.list_messages(session.id)
         last_user_idx = next(
@@ -563,19 +646,51 @@ class ChatService:
         )
         if last_user_idx is None:
             raise HTTPException(status_code=400, detail="재생성할 사용자 메시지가 없습니다.")
-
-        # 직전 답변 턴(마지막 user 이후) 제거 + 스레드 포크.
+        # 직전 답변 턴(마지막 user 이후) 제거 + 스레드 포크 — 요청 세션에서 즉시 반영.
         self.repo.delete_messages(messages[last_user_idx + 1 :])
         session = self.repo.bump_thread_rev(session)
-
-        # 재구성 히스토리 [m0..U] → 새 스레드 seed (tool 메시지는 생략).
-        graph_messages: list = []
-        for m in messages[: last_user_idx + 1]:
-            if m.role == "user":
-                graph_messages.append(HumanMessage(content=m.content))
-            elif m.role == "assistant":
-                graph_messages.append(AIMessage(content=m.content))
         last_user_content = messages[last_user_idx].content
+        prior = [(m.role, m.content) for m in messages[: last_user_idx + 1]]
+        ctx = _snapshot_context()
+        sid, uid = session.id, user.id
+
+        async def producer(run: Run) -> None:
+            _restore_context(ctx)
+            with Session(engine) as db:
+                svc = ChatService(db)
+                u = db.get(User, uid)
+                if u is None:
+                    return
+                await svc._produce_regenerate(run, sid, u, prior, last_user_content, llm_resource_id)
+
+        return run_hub.start(self._thread_id(session), producer)
+
+    async def _produce_regenerate(
+        self,
+        run: Run,
+        session_id: int,
+        user: User,
+        prior: list[tuple[str, str]],
+        last_user_content: str,
+        llm_resource_id: int | None,
+    ) -> None:
+        """재생성 producer — 재구성 히스토리 [m0..U]를 포크된 새 스레드에 seed해 재실행한다.
+
+        직전 답변 턴 제거·스레드 리비전 +1(포크)은 요청(begin_regenerate_run)에서 이미 수행됐다.
+        이후 일반 전송은 새 리비전 스레드를 이어가므로 맥락이 유지된다.
+
+        제약(1차): tool/HITL이 섞인 턴의 LangChain 메시지 복원은 생략(best-effort — 텍스트 턴 기준).
+        """
+        session = self.repo.get_session(session_id)
+        if session is None:
+            return
+        # 재구성 히스토리 [m0..U] → 새 스레드 seed (tool 메시지는 생략 — 직전 턴 제거·포크는 요청에서 완료).
+        graph_messages: list = []
+        for role, content in prior:
+            if role == "user":
+                graph_messages.append(HumanMessage(content=content))
+            elif role == "assistant":
+                graph_messages.append(AIMessage(content=content))
         # 어시스턴트 세션(한정 이용): 모델·도구·지침을 강제, 요청 override 무시.
         assistant = self._resolve_assistant(session)
         if assistant is not None:
@@ -585,7 +700,7 @@ class ChatService:
                 graph_messages.insert(0, SystemMessage(content=system_text))
         llm_config = self._resolve_llm_config(llm_resource_id)
         registry = await self._registry_for_run(user, llm_config, assistant)
-        yield _sse("status", {"phase": "thinking"})
+        run.publish(_sse("status", {"phase": "thinking"}))
         async for frame in self._run(
             session,
             user,
@@ -595,7 +710,7 @@ class ChatService:
             llm_config=llm_config,
             registry=registry,
         ):
-            yield frame
+            run.publish(frame)
 
     def delete_memory(self, user: User) -> None:
         """현재 사용자의 모든 장기 메모리 삭제. LLM·임베더는 DB 리소스에서 해석."""
@@ -900,6 +1015,25 @@ class ChatService:
         streamed_any = False                   # 현재 assistant 턴에 토큰이 흘렀는지(fake 폴백 판정)
         full_answer = ""                       # 전체 답변(제목 입력)
 
+        # 생성 placeholder(ADR-0044 §C): 이 턴의 assistant 버블을 generating으로 선생성한다.
+        # 첫 assistant 노드 완료 때 이 행을 확정하고, 이후 툴 루프 세그먼트는 새 행으로 쌓는다.
+        # 재접속(resume)·기동 reaper가 이 상태로 진행 중/고아를 판정한다.
+        pending_ph_id: int | None = self.repo.add_message(
+            session.id, "assistant", "", status="generating"
+        ).id
+
+        def _finalize_ph(status: str) -> None:
+            """대기 중 placeholder를 현재 display_parts로 확정(빈 건 삭제)."""
+            nonlocal pending_ph_id
+            if pending_ph_id is None:
+                return
+            body = "".join(display_parts)
+            if body.strip():
+                self.repo.finalize_message(pending_ph_id, body, None, status)
+            else:
+                self.repo.delete_message_by_id(pending_ph_id)
+            pending_ph_id = None
+
         def _emit(events: Any) -> Iterator[str]:
             """파서 이벤트 → SSE. ARTIFACT_END에서 버전 영속."""
             nonlocal current_artifact
@@ -977,6 +1111,7 @@ class ChatService:
                     # 되묻기: 승인과 달리 감사 테이블 없이 대화 메시지로만 영속.
                     # 질문·보기를 그대로 내고 스트림 종료 → /clarify POST로 재개.
                     if payload.get("type") == "clarification_required":
+                        _finalize_ph("complete")  # 중단 전 부분 텍스트 확정(generating 잔류 방지)
                         yield _sse("clarification_required", payload["requests"][0])
                         return
                     # approval_required — tool call 승인 중단.
@@ -988,6 +1123,7 @@ class ChatService:
                         payload["requests"],
                         settings.chat_approval_ttl_seconds,
                     )
+                    _finalize_ph("complete")  # 중단 전 부분 텍스트 확정(generating 잔류 방지)
                     yield _sse("approval_required", {"group_key": group_key, **payload})
                     return  # 스트림 종료 → 승인 POST로 재개
 
@@ -1005,8 +1141,17 @@ class ChatService:
                             display = "".join(display_parts)
                             full_answer += display
                             tool_calls = getattr(msg, "tool_calls", None) or None
-                            saved = self.repo.add_message(session.id, "assistant", display, tool_calls)
-                            if created_version_rows:
+                            # 첫 세그먼트는 generating placeholder를 확정, 이후(툴 루프)는 새 행.
+                            if pending_ph_id is not None:
+                                saved = self.repo.finalize_message(
+                                    pending_ph_id, display, tool_calls, "complete"
+                                )
+                                pending_ph_id = None
+                            else:
+                                saved = self.repo.add_message(
+                                    session.id, "assistant", display, tool_calls
+                                )
+                            if saved is not None and created_version_rows:
                                 try:
                                     art_repo.set_versions_message_id(created_version_rows, saved.id)
                                 except Exception:
@@ -1021,6 +1166,8 @@ class ChatService:
                             self.repo.add_message(session.id, "tool", msg.content or "", None)
                             yield _sse("message", {"role": "tool", "content": msg.content, "tool_calls": None})
 
+            # 노드가 assistant 메시지를 못 남긴 희귀 경로 — 남은 placeholder 정리(generating 잔류 방지).
+            _finalize_ph("complete")
             # 스트림 정상 종료 — 첫 대화면 제목 자동생성. 제목 LLM = 이번 턴 DB 설정.
             # 제목 생성은 블로킹 LLM 호출이라 스레드로 격리.
             if is_first and user_content and full_answer.strip():
@@ -1045,21 +1192,38 @@ class ChatService:
             # 사용자 중단(ADR-0025 §5 / ADR-0026): 클라이언트 연결 종료 시 async 태스크가 취소되면
             # await astream에서 CancelledError가, Starlette의 aclose()에선 GeneratorExit가 올라온다.
             # 취소는 모델 astream까지 전파돼 토큰 생성·과금이 멈춘다. 진행 중이던 assistant 토큰(미영속)을
-            # status="aborted"로 저장해 새로고침 후에도 보이게 한다. display_parts는 노드 완료 시 리셋되므로
-            # 비어 있으면(=이미 완결·영속) 저장 안 함 → 중복 방지("표시용", 체크포인트 미커밋).
+            # status="aborted"로 저장해 새로고침 후에도 보이게 한다. 대기 중 placeholder가 있으면
+            # 그 행을 확정(빈 건 삭제)하고, 없으면(툴 루프 후속 세그먼트) 새 aborted 행으로 저장한다.
             # 취소 컨텍스트라 await/yield 금지 — **별도 세션**으로 동기 저장 후 재전파만(teardown 경합 회피).
             partial = "".join(display_parts)
-            if partial.strip():
-                try:
-                    with Session(engine) as abort_session:
-                        ChatRepository(abort_session).add_message(
-                            session.id, "assistant", partial, None, status="aborted"
-                        )
-                except Exception:
-                    logger.exception("aborted_partial_persist_failed")
+            try:
+                with Session(engine) as abort_session:
+                    r = ChatRepository(abort_session)
+                    if pending_ph_id is not None:
+                        if partial.strip():
+                            r.finalize_message(pending_ph_id, partial, None, "aborted")
+                        else:
+                            r.delete_message_by_id(pending_ph_id)
+                    elif partial.strip():
+                        r.add_message(session.id, "assistant", partial, None, status="aborted")
+            except Exception:
+                logger.exception("aborted_partial_persist_failed")
             raise
         except Exception as e:  # noqa: BLE001 — SSE로 오류 통지 후 종료
             logger.exception("chat_stream_failed")
+            # 대기 중 placeholder를 error로 확정(빈 건 삭제) — generating 고아 방지.
+            # 별도 세션(producer 세션 오염 회피).
+            if pending_ph_id is not None:
+                try:
+                    with Session(engine) as err_session:
+                        r = ChatRepository(err_session)
+                        body = "".join(display_parts)
+                        if body.strip():
+                            r.finalize_message(pending_ph_id, body, None, "error")
+                        else:
+                            r.delete_message_by_id(pending_ph_id)
+                except Exception:
+                    logger.exception("placeholder_error_finalize_failed")
             yield _sse("error", {"detail": str(e)})
 
     def _maybe_generate_title(

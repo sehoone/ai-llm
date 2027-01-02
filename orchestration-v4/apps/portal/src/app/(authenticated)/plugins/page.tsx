@@ -81,25 +81,28 @@ export default function PluginsPage() {
   const [sharedSkills, setSharedSkills] = React.useState<Skill[]>([]);
   const [detail, setDetail] = React.useState<Plugin | null>(null);
 
-  const load = React.useCallback(async () => {
-    try {
-      const [secs, conns, sks, sharedSks] = await Promise.all([
-        pluginsApi.marketplace(),
-        connectorsApi.list(),
-        skillsApi.list(),
-        skillsApi.listShared().catch(() => [] as Skill[]),
-      ]);
-      setSections(secs);
-      setConnectors(conns);
-      setSkills(sks);
-      setSharedSkills(sharedSks);
-    } catch {
-      toast.error('플러그인 정보를 불러오지 못했습니다.');
-    }
-  }, []);
   React.useEffect(() => {
-    load();
-  }, [load]);
+    let cancelled = false;
+    Promise.all([
+      pluginsApi.marketplace(),
+      connectorsApi.list(),
+      skillsApi.list(),
+      skillsApi.listShared().catch(() => [] as Skill[]),
+    ])
+      .then(([secs, conns, sks, sharedSks]) => {
+        if (cancelled) return;
+        setSections(secs);
+        setConnectors(conns);
+        setSkills(sks);
+        setSharedSkills(sharedSks);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('플러그인 정보를 불러오지 못했습니다.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   usePageHeader({ title: '플러그인' }, []);
 

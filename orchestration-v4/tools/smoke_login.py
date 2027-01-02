@@ -4,7 +4,8 @@
 
 동작:
   1. api가 뜰 때까지 로그인 엔드포인트를 재시도(연결 거부·5xx·503은 대기).
-  2. seed 관리자 자격으로 POST /api/v1/auth/login → 200 + access_token 이면 성공.
+  2. seed 관리자 자격으로 POST /api/v1/auth/login → 200 + httpOnly 쿠키(Set-Cookie: access_token)
+     + 바디 user 이면 성공 (ADR-0045 — 토큰은 바디가 아닌 쿠키로 발급).
   3. 401(자격 불일치)·토큰 없음은 즉시 실패(대기해도 안 고쳐짐).
 
 SMOKE_BASE_URL, SMOKE_USERNAME, SMOKE_PASSWORD 환경변수를 명시해야 한다.
@@ -63,11 +64,18 @@ def main(expected_env: str | None = None) -> int:
             )
             with urllib.request.urlopen(req, timeout=10) as res:
                 payload = json.loads(res.read().decode("utf-8"))
-            token = (payload.get("data") or {}).get("access_token")
-            if token:
-                print(f"[smoke] OK — 토큰 발급 확인 (len={len(token)})")
+                set_cookies = res.headers.get_all("Set-Cookie") or []
+            # ADR-0045: 토큰은 httpOnly 쿠키(Set-Cookie: access_token)로 발급된다(바디엔 user만).
+            token = ""
+            for c in set_cookies:
+                if c.startswith("access_token="):
+                    token = c.split("=", 1)[1].split(";", 1)[0]
+                    break
+            has_user = bool((payload.get("data") or {}).get("user"))
+            if payload.get("success") and token and has_user:
+                print(f"[smoke] OK — httpOnly 인증 쿠키 발급 확인 (len={len(token)})")
                 return 0
-            print(f"[smoke] 실패 — 200이지만 access_token 없음: {payload}")
+            print(f"[smoke] 실패 — 200이지만 인증 쿠키/user 없음: cookies={set_cookies} body={payload}")
             return 1
         except urllib.error.HTTPError as e:
             if e.code == 401:

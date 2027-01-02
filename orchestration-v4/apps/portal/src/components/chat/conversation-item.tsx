@@ -33,9 +33,10 @@ export function ConversationItem({
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(session.title);
 
-  React.useEffect(() => {
-    if (!editing) setDraft(session.title);
-  }, [session.title, editing]);
+  // 편집 중이 아니면 draft가 항상 최신 제목을 반영하도록 렌더 중 보정(effect 불필요).
+  if (!editing && draft !== session.title) {
+    setDraft(session.title);
+  }
 
   function commit() {
     setEditing(false);

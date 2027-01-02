@@ -39,9 +39,11 @@ _SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 def _sse_response(stream: AsyncIterator[str]) -> StreamingResponse:
     """async 제너레이터를 SSE 응답으로 감싼다.
 
-    서비스 스트림이 async 제너레이터라, 클라이언트 연결 종료 시 Starlette가 이 응답 태스크를
-    취소한다. 취소는 `astream` await를 통해 모델까지 전파돼 생성이 멈추고, 서비스의
-    취소 핸들러가 부분 응답을 영속한다 — 별도 disconnect 폴링이 불필요하다.
+    메시지 전송·재생성(ADR-0044)은 RunHub 생성 런의 큐(`Run.stream()`)를 흘린다. 클라이언트 연결
+    종료 시 Starlette가 이 **소비 제너레이터**를 취소하지만, 생성 producer는 별도 태스크라 계속 돌아
+    답변을 끝까지 영속한다 — 연결 끊김 ≠ 중단. 새로고침 후 복원은 프론트가 `GET .../messages`를
+    **폴링**해 완료를 감지한다(라이브 재접속 없음). 중단은 `/cancel`로만. (승인·되묻기 재개는 아직
+    요청 수명에 직접 묶인 스트림이라 연결 종료 시 취소가 모델까지 전파된다 — Phase 1 범위.)
     """
     return StreamingResponse(stream, media_type="text/event-stream", headers=_SSE_HEADERS)
 
@@ -143,14 +145,18 @@ async def send_message(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
-    """메시지 전송. CONFIRM 도구를 만나면 `event: approval_required`를 내고 스트림을 닫는다."""
+    """메시지 전송. 생성은 백그라운드 런으로 분리(ADR-0044) — 응답은 그 런 구독 스트림.
+
+    CONFIRM 도구를 만나면 `event: approval_required`를 내고 스트림을 닫는다. 연결이 끊겨도
+    생성은 계속되며, 새로고침 후 `GET .../messages` 폴링으로 완료를 받아본다.
+    """
     svc = ChatService(session)
     session_id = svc.resolve_session_id(public_id)
-    svc.validate_files(req.files)  # 스트림 시작 전 검증 → 깔끔한 400
-    stream = svc.stream_message(
+    svc.validate_files(req.files)  # 런 시작 전 검증 → 깔끔한 400
+    run = svc.begin_message_run(
         session_id, user, req.content, req.llm_resource_id, req.rag_group_id, req.files, req.skill_ids
     )
-    return _sse_response(stream)
+    return _sse_response(run.stream())
 
 
 @router.post("/sessions/{public_id}/regenerate")
@@ -160,10 +166,22 @@ async def regenerate_message(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> StreamingResponse:
-    """마지막 답변을 새로 생성(SSE) — 직전 assistant 턴 교체."""
+    """마지막 답변을 새로 생성(SSE) — 직전 assistant 턴 교체. 생성은 백그라운드 런(ADR-0044)."""
     svc = ChatService(session)
-    stream = svc.regenerate(svc.resolve_session_id(public_id), user, req.llm_resource_id)
-    return _sse_response(stream)
+    run = svc.begin_regenerate_run(svc.resolve_session_id(public_id), user, req.llm_resource_id)
+    return _sse_response(run.stream())
+
+
+@router.post("/sessions/{public_id}/cancel", response_model=ApiResponse[None])
+async def cancel_stream(
+    public_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiResponse[None]:
+    """진행 중인 생성을 중단(ADR-0044) — producer 취소 → 부분응답 aborted. idempotent."""
+    svc = ChatService(session)
+    svc.cancel_run(svc.resolve_session_id(public_id), user)
+    return ApiResponse.ok(None)
 
 
 @router.delete("/memory", response_model=ApiResponse[None])

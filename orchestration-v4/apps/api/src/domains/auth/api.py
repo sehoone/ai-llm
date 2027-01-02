@@ -7,10 +7,10 @@
 from datetime import UTC, datetime
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlmodel import Session
 
+from src.core.config import settings
 from src.core.db import get_session
 from src.core.response import ApiResponse
 from src.core.security import (
@@ -45,7 +45,36 @@ from src.domains.user.repository import UserRepository
 from src.domains.user.schema import UserResponse
 
 router = APIRouter()
-_bearer = HTTPBearer()
+
+# ── 인증 쿠키(httpOnly) — ADR-0045 ──
+_AUTH_COOKIE = "access_token"
+
+
+def _set_auth_cookie(response: Response, token: str) -> None:
+    """JWT를 httpOnly 쿠키로 설정. JS 미접근 → XSS 탈취 차단. Secure는 env-gated(운영만)."""
+    response.set_cookie(
+        key=_AUTH_COOKIE,
+        value=token,
+        max_age=settings.access_token_expire_minutes * 60,
+        httponly=True,
+        samesite="lax",
+        secure=settings.auth_cookie_secure,
+        path="/",
+    )
+
+
+def _clear_auth_cookie(response: Response) -> None:
+    response.delete_cookie(
+        key=_AUTH_COOKIE, path="/", samesite="lax", secure=settings.auth_cookie_secure
+    )
+
+
+def _bearer_or_cookie_token(request: Request) -> str | None:
+    """요청에서 토큰 추출 — Authorization: Bearer(있으면) 또는 access_token 쿠키(브라우저)."""
+    auth = request.headers.get("authorization")
+    if auth and auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return request.cookies.get(_AUTH_COOKIE)
 
 
 def _tenant_slug(session: Session, tenant_id: str | None) -> str | None:
@@ -74,10 +103,10 @@ def _resolve_tenant(
     return resolve_tenant_id(session, slug or request.headers.get("x-tenant-slug"))
 
 
-def _issue_login(session: Session, user: User) -> ApiResponse[LoginResponse]:
-    """user → JWT 발급 + LoginResponse.
+def _issue_login(session: Session, user: User, response: Response) -> ApiResponse[LoginResponse]:
+    """user → JWT 발급 + httpOnly 쿠키 설정(ADR-0045) + LoginResponse(user만).
 
-    subject=user id, 클레임에 테넌트·역할(프론트 표시·라우팅).
+    subject=user id, 클레임에 테넌트·역할(서버 게이트·표시용). 토큰은 바디로 내보내지 않는다.
     """
     token = create_access_token(
         subject=str(user.id),
@@ -90,7 +119,8 @@ def _issue_login(session: Session, user: User) -> ApiResponse[LoginResponse]:
             "role_slug": user.role.value.lower(),
         },
     )
-    return ApiResponse.ok(LoginResponse(access_token=token, user=UserResponse.model_validate(user)))
+    _set_auth_cookie(response, token)
+    return ApiResponse.ok(LoginResponse(user=UserResponse.model_validate(user)))
 
 
 # 레이트리밋은 nginx limit_req(zone=login)로 이전
@@ -98,6 +128,7 @@ def _issue_login(session: Session, user: User) -> ApiResponse[LoginResponse]:
 def login(
     req: LoginRequest,
     request: Request,
+    response: Response,
     session: Session = Depends(get_session),
 ) -> ApiResponse[LoginResponse]:
     tenant_id = _resolve_tenant(
@@ -108,7 +139,7 @@ def login(
     user = authenticate(session, tenant_id, req.username, req.password)
     if user is None:
         raise HTTPException(status_code=401, detail="아이디 또는 비밀번호가 올바르지 않습니다.")
-    return _issue_login(session, user)
+    return _issue_login(session, user, response)
 
 
 @router.get("/me", response_model=ApiResponse[MeResponse])
@@ -161,16 +192,19 @@ def change_password(
 
 @router.post("/logout", response_model=ApiResponse[None])
 def logout(
-    credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    request: Request,
+    response: Response,
     session: Session = Depends(get_session),
 ) -> ApiResponse[None]:
-    """현재 JWT를 폐기(블랙리스트 등록) — 만료 전이라도 이후 인증을 차단.
+    """현재 JWT를 폐기(블랙리스트) + httpOnly 쿠키 제거 — 만료 전이라도 이후 인증 차단(ADR-0045).
 
-    API 키(sk-)는 로그아웃 대상이 아니다(활성/만료로 관리). 토큰이 유효하지 않으면 멱등하게 ok.
+    토큰은 쿠키(브라우저) 또는 Authorization 헤더에서 읽는다. API 키(sk-)는 로그아웃 대상이 아니다.
+    토큰이 없거나 무효여도 **쿠키는 지우고** 멱등하게 ok(JS가 httpOnly 쿠키를 못 지우므로 서버가 제거).
     """
-    token = credentials.credentials
-    if token.startswith("sk-"):
-        raise HTTPException(status_code=400, detail="API 키는 로그아웃 대상이 아닙니다.")
+    _clear_auth_cookie(response)
+    token = _bearer_or_cookie_token(request)
+    if not token or token.startswith("sk-"):
+        return ApiResponse.ok(message="로그아웃되었습니다.")  # 토큰 없음/‌API키 — 쿠키만 정리, 멱등
     try:
         claims = decode_access_token(token)
     except jwt.PyJWTError:

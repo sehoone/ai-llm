@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { tokenHasAdminRole } from '@/lib/auth';
+import { isTokenExpired, tokenHasAdminRole } from '@/lib/auth';
 import { getTenantBase } from '@/lib/tenant-server';
 import { type Collapsible, type Variant } from '@/context/layout-provider';
 import { AuthenticatedLayout } from '@/components/layout/authenticated-layout';
@@ -16,7 +16,8 @@ export default async function Layout({
   const base = await getTenantBase();
 
   const token = cookieStore.get('access_token');
-  if (!token) {
+  // 쿠키가 없거나 JWT가 만료됐으면 로그인으로 — 만료 토큰 쿠키가 남아도 화면을 유지하지 않는다.
+  if (!token || isTokenExpired(token.value)) {
     redirect(`${base}/login`);
   }
   // admin은 SYSADMIN만. admin·portal이 같은 호스트라 access_token 쿠키가 공유될 수 있어

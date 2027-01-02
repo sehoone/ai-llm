@@ -11,12 +11,14 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  // 인증은 httpOnly 쿠키 자동 전송(ADR-0045). 동일출처라 사실상 항상 전송되지만 명시.
+  withCredentials: true,
 });
 
 let redirecting = false;
 
-/** 토큰 만료/무효 → 로그인 페이지로 이동. refresh 자작 없음 — 재로그인. */
-function reauthenticate() {
+/** 401 → 로그인 페이지로 이동. refresh 자작 없음 — 재로그인(ADR-0045: 클라 만료 워처 제거, 401에 의존). */
+export function reauthenticate() {
   if (redirecting || typeof window === 'undefined') return;
   redirecting = true;
   useAuthStore.getState().auth.reset();
@@ -31,12 +33,8 @@ function reauthenticate() {
   window.location.href = `/admin${base}/login?redirect=${redirect}`;
 }
 
-// 요청: access token을 Bearer로 첨부 + 바디 camelCase→snake_case (FormData는 제외)
+// 요청: 인증은 httpOnly 쿠키(자동 전송)라 Authorization 미첨부. 바디 camelCase→snake_case (FormData 제외).
 api.interceptors.request.use((config) => {
-  const token = useAuthStore.getState().auth.accessToken;
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
   // 교차 테넌트 주체의 작업 대상 전환 (ADR-0037 §F2·§G3) — 선택 시 X-Act-As-Tenant 첨부.
   const actAs = useTenantStore.getState().actAsTenant;
   if (actAs) {
